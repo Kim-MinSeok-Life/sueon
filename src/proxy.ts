@@ -8,4 +8,5 @@ export function proxy(_request: NextRequest) {
   }
   return NextResponse.next();
 }
-export const config = { matcher: ["/motions/sample/:path*", "/motions/stabilized/:path*", "/motions/extsrc_real02/:path*", "/motions/extsrc_gloss/:path*"] };
+// 시나리오 문장 통째 동작(/motions/scenario)과 카메라 인식 견본(/signs)도 외부 데이터 파생 데이터라 같은 규칙으로 막는다
+export const config = { matcher: ["/motions/sample/:path*", "/motions/stabilized/:path*", "/motions/extsrc_real02/:path*", "/motions/extsrc_gloss/:path*", "/motions/scenario/:path*", "/signs/:path*"] };
