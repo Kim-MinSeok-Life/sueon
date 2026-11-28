@@ -1,12 +1,32 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// 공개 배포 권한을 확인하지 않은 AI-Hub 파생 모션은 기본적으로 외부 접근을 막는다.
-// 이 파일은 Next.js 16의 proxy 규약을 따른다.
-export function proxy(_request: NextRequest) {
-  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC !== "true") {
+// 이 파일은 Next.js 16의 proxy 규약을 따른다. 모든 요청(화면·정적 파일 포함)에서 실행된다.
+//
+// ① 접근 잠금(선택): 환경 변수 SUEON_ACCESS_PASSWORD가 있으면 모든 요청에 비밀번호(HTTP 기본 인증)를 요구한다.
+//    공개 전 시험 서버를 정해진 사람만 쓰게 할 때 배포 설정에만 넣는다. 값이 없으면(로컬 개발 등) 잠그지 않는다.
+// ② AI-Hub 파생 데이터 차단: 공개 배포 권한을 확인하지 않은 AI-Hub 파생 동작·견본은 운영 모드에서 기본적으로 막는다.
+//    시나리오 문장 통째 동작(/motions/scenario)과 카메라 인식 견본(/signs)도 같은 규칙.
+const AIHUB_DERIVED = ["/motions/sample/", "/motions/stabilized/", "/motions/aihub_real02/", "/motions/aihub_gloss/", "/motions/scenario/", "/signs/"];
+
+function authorized(request: NextRequest, password: string) {
+  const header = request.headers.get("authorization") ?? "";
+  if (!header.startsWith("Basic ")) return false;
+  try {
+    const decoded = atob(header.slice(6));
+    return decoded.slice(decoded.indexOf(":") + 1) === password; // 아이디는 아무거나, 비밀번호만 확인
+  } catch {
+    return false;
+  }
+}
+
+export function proxy(request: NextRequest) {
+  const password = process.env.SUEON_ACCESS_PASSWORD;
+  if (password && !authorized(request, password)) {
+    return new NextResponse("비밀번호가 필요합니다.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="SUEON test", charset="UTF-8"' } });
+  }
+  const path = request.nextUrl.pathname;
+  if (AIHUB_DERIVED.some((p) => path.startsWith(p)) && process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC !== "true") {
     return new NextResponse("AI-Hub 파생 모션은 외부 배포 권한 검증 전입니다.", { status: 403 });
   }
   return NextResponse.next();
 }
-// 시나리오 문장 통째 동작(/motions/scenario)과 카메라 인식 견본(/signs)도 AI-Hub 파생 데이터라 같은 규칙으로 막는다
-export const config = { matcher: ["/motions/sample/:path*", "/motions/stabilized/:path*", "/motions/aihub_real02/:path*", "/motions/aihub_gloss/:path*", "/motions/scenario/:path*", "/signs/:path*"] };
