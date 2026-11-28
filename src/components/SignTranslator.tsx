@@ -8,10 +8,15 @@ import { loadClipForEntry, MotionDataError } from "@/lib/motion";
 import type { MotionPlayer, PlayerState } from "@/lib/MotionPlayer";
 import type { ExpressionEntry, MatchSegment, MotionClip } from "@/lib/types";
 import { QUESTION_EXPRESSION, type StageStatus } from "./AvatarStage";
-import { buildLexicon, describePlan, planSentence, type DictEntry, type Lexicon, type PlanToken, type SignPlan } from "@/lib/ksl/planner";
+import { buildLexicon, describePlan, planSentence, type DictEntry, type Lexicon, type MotionSenses, type PlanToken, type SignPlan } from "@/lib/ksl/planner";
 import { parseCandidate, ruleIsConfident, verifyCandidate } from "@/lib/ksl/llm";
+import { getSignLanguage, loadSignLanguageChoice, saveSignLanguageChoice, type SignLanguageCode } from "@/lib/signLanguages";
+import LanguagePicker from "./LanguagePicker";
+import { matchScenarioLine, type ScenarioLine, type ScenarioSet } from "@/lib/scenarios";
 
 const AvatarStage = dynamic(() => import("./AvatarStage"), { ssr: false });
+// 카메라 수어 인식은 버튼을 눌렀을 때만 불러온다(MediaPipe 용량이 커서 첫 화면을 느리게 하지 않도록)
+const CameraSign = dynamic(() => import("./CameraSign"), { ssr: false });
 // 사용권한 확인 전에는 배포 빌드에서 AI-Hub 파생 모션을 보이지 않게 한다.
 const SHOW_SAMPLES = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC === "true";
 const ENTRIES = (registry.entries as ExpressionEntry[]).filter((e) => SHOW_SAMPLES || !e.expression_id.startsWith("AIHUB-SAMPLE-"));
@@ -20,8 +25,10 @@ const PUBLIC_ENTRIES = ENTRIES.filter((e) => e.kind === "ksl" || (SHOW_SAMPLES &
 const DEMO_ENTRIES = ENTRIES.filter((e) => e.kind === "test");
 // ?debug=1&legacy=1: 이전 변환식(REAL01 근사) 모션과 새 REAL02 리타기팅 모션 비교
 const legacyMotion = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("legacy") === "1";
-// 예시 문장: 지하철역 길 안내 시연 대사(모든 단어가 원본 촬영 영상과 대조 가능한 동작)
-const EXAMPLES = SHOW_SAMPLES ? ["안녕하세요, 도와줄까요?", "고속터미널은 3호선을 타고 가세요.", "교통카드는 편의점에서 사세요.", "화장실은 왼쪽에 있어요.", "천천히 조심해서 가세요."] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
+// 예시 문장: 국립국어원 사전·문법과 대조해 검증한 시나리오 문장(public/scenarios/ksl/scenarios.json).
+// 앞 3개는 실제 농인 문장 촬영을 통째로 재생, 뒤 3개는 같은 말의 다른 뜻을 맥락으로 고르는 문장
+// (예전 예시의 '왼쪽'은 표준과 달라, '3호선'은 사전에 없어 뺐다)
+const EXAMPLES = SHOW_SAMPLES ? ["여기서 내리는 거 맞아요?", "엘리베이터가 어디 있어요?", "감사합니다", "눈이 아파요", "버스에서 내려요", "화장실은 여기 있어요"] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
 
 type Recognition = {
   lang: string;
@@ -55,6 +62,8 @@ const tokenLabel = (t: PlanToken) => t.sense && t.alternatives?.length
   ? `${t.lemma} (${t.sense.category.split(" > ").at(-1)})` : t.lemma;
 const tokenNote = (t: PlanToken) => [
   t.note,
+  // 국립국어원 사전 영상과 대조한 판정(senses.json). 없으면 아직 대조하지 않은 동작
+  t.motion ? (t.motion.verdict ? `표준 대조: ${t.motion.verdict}` : "표준 대조 전") : null,
   t.sense && t.alternatives?.length ? `의미 선택: ${t.sense.reason} · 수어사전 ${t.sense.id}` : null,
   t.sense && t.status !== "playable" && t.sense.handshape ? `수형: ${t.sense.handshape}` : null,
 ].filter(Boolean).join(" · ");
@@ -88,6 +97,14 @@ export default function SignTranslator() {
   const [awaitingConfirm, setAwaitingConfirm] = useState(false);
   // LLM 판단 계층(선택): 서버에 키가 있을 때만 켜진다. 없으면 규칙 분석만 쓴다
   const [llm, setLlm] = useState<{ enabled: boolean; provider: string | null }>({ enabled: false, provider: null });
+  // 수어 종류(국가 키). null = 아직 고르지 않음(처음 방문) → 선택 화면을 띄운다
+  const [signLangCode, setSignLangCode] = useState<SignLanguageCode | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  // 시연 시나리오 문장표와, 지금 문장이 맞은 시나리오 줄(원본 문장 통째 재생)
+  const [scenarios, setScenarios] = useState<ScenarioSet | null>(null);
+  const [scenarioHit, setScenarioHit] = useState<ScenarioLine | null>(null);
+  const signLang = getSignLanguage(signLangCode);
   const playerRef = useRef<MotionPlayer | null>(null);
   const latestClipsRef = useRef<MotionClip[]>([]);
   const unsubRef = useRef<(() => void) | null>(null);
@@ -104,19 +121,42 @@ export default function SignTranslator() {
   }, []);
 
   useEffect(() => {
+    const saved = loadSignLanguageChoice();
+    setSignLangCode(saved);
+    setPickerOpen(!saved);
+  }, []);
+
+  function pickSignLanguage(code: SignLanguageCode) {
+    saveSignLanguageChoice(code);
+    setSignLangCode(code);
+    setPickerOpen(false);
+  }
+
+  const dataPaths = signLang.data;
+  useEffect(() => {
+    if (!dataPaths) return;
     let alive = true;
     const get = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     // 운영 모드에서는 AI-Hub 파생 동작 경로가 차단되어 사전 분석만 동작한다.
-    void Promise.all([SHOW_SAMPLES ? get("/motions/aihub_gloss/index.json") : null, get("/ksl/dictionary.json")]).then(([gloss, dict]) => {
+    // 사전·동작 경로는 고른 수어 종류(국가 키)에서 가져온다
+    void Promise.all([
+      SHOW_SAMPLES ? get(dataPaths.glossIndex) : null,
+      get(dataPaths.dictionary),
+      SHOW_SAMPLES ? get(dataPaths.motionSenses) : null,
+      SHOW_SAMPLES ? get(dataPaths.scenarios) : null,
+    ]).then(([gloss, dict, senses, scen]) => {
       if (!alive) return;
+      setScenarios((scen as ScenarioSet | null) ?? null);
       setLexicon(buildLexicon({
         glossItems: gloss?.items ?? {},
         words: ENTRIES.filter((e) => e.expression_id.startsWith("AIHUB-SAMPLE-WORD")),
         dictionary: (dict?.entries ?? []) as DictEntry[],
+        // 사전 영상과 대조한 뜻 번호·판정: 동음이의어를 문맥에 맞는 동작으로 고르고, '다름' 동작은 재생하지 않는다
+        motionSenses: (senses as MotionSenses | null) ?? undefined,
       }));
     });
     return () => { alive = false; };
-  }, []);
+  }, [dataPaths?.glossIndex, dataPaths?.dictionary, dataPaths?.motionSenses, dataPaths?.scenarios]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     fetch("/api/analyze").then((r) => (r.ok ? r.json() : null)).then((info: { enabled?: boolean; provider?: string | null } | null) => {
@@ -177,8 +217,20 @@ export default function SignTranslator() {
     setErrors([]);
     setAwaitingConfirm(false);
     let toLoad: ExpressionEntry[];
-    // '#'로 시작하는 개발 명령은 기존 사전 매칭, 그 외 문장은 문장 분석기로 처리
-    if (lexicon && !trimmed.startsWith("#")) {
+    setScenarioHit(null);
+    // 시나리오 문장이면 AI-Hub 실제 농인의 문장 촬영을 통째로 재생한다(단어 이어 붙이기·LLM 호출 없음)
+    const rulePlan = lexicon && !trimmed.startsWith("#") ? planSentence(trimmed, lexicon) : null;
+    const hit = rulePlan ? matchScenarioLine(trimmed, rulePlan.order.map((t) => t.lemma), scenarios) : null;
+    if (hit?.line.motion) {
+      setPlan(rulePlan);
+      setSegments([]);
+      setScenarioHit(hit.line);
+      toLoad = [{
+        expression_id: `AIHUB-SAMPLE-SENTENCE-${hit.line.sentence}`, kind: "test", korean: hit.line.korean, match: [],
+        motion_path: hit.line.motion, source: `AI-Hub 실제 농인 문장 촬영(${hit.line.sentence}) 통째 재생`,
+        verification_status: "not_sign_language", supported: true,
+      }];
+    } else if (lexicon && !trimmed.startsWith("#")) {
       const p = await analyze(trimmed, lexicon);
       if (requestSeq !== seqRef.current) return;
       setPlan(p);
@@ -253,7 +305,7 @@ export default function SignTranslator() {
     if (Speech) {
       try {
         const rec = new Speech();
-        rec.lang = "ko-KR";
+        rec.lang = signLang.speechLang;
         rec.continuous = false;
         rec.interimResults = false;
         rec.onresult = (event) => {
@@ -306,7 +358,7 @@ export default function SignTranslator() {
     if (!("speechSynthesis" in window)) { setVoiceMessage("이 브라우저는 음성 출력을 지원하지 않습니다."); return; }
     window.speechSynthesis.cancel();
     if (!reply.trim()) return;
-    const utterance = new SpeechSynthesisUtterance(reply.trim()); utterance.lang = "ko-KR";
+    const utterance = new SpeechSynthesisUtterance(reply.trim()); utterance.lang = signLang.speechLang;
     utterance.rate = 0.94; window.speechSynthesis.speak(utterance);
   }
 
@@ -361,7 +413,11 @@ export default function SignTranslator() {
     <header className="masthead">
       <div className="brand-mark" aria-hidden="true">S:</div>
       <div><h1>SUEO:N <small>수어온</small></h1><p>손으로 전하는 더 가까운 소통</p></div>
+      <button type="button" className="lang-btn" onClick={() => setPickerOpen(true)} aria-label={`수어 종류 바꾸기 (지금: ${signLang.country} ${signLang.nameKo})`}>
+        🌐 {signLang.country} · {signLang.nameKo}
+      </button>
     </header>
+    {pickerOpen && <LanguagePicker current={signLangCode} onPick={pickSignLanguage} onClose={signLangCode ? () => setPickerOpen(false) : undefined} />}
 
     <div className="layout">
       <section className="panel input-panel" aria-labelledby="input-title">
@@ -419,7 +475,11 @@ export default function SignTranslator() {
       <div className="more-panel">
         {plan && <section className="result" aria-live="polite">
           <h2>이렇게 이해했어요</h2>
-          <p className="summary">{summary}</p>
+          {scenarioHit ? <div className="scenario-hit">
+            <p className="summary">실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요.</p>
+            <p className="scenario-glosses">수어 순서: {scenarioHit.glosses?.join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>
+            {debugMode && <ul className="plan-notes">{Object.entries(scenarioHit.verification).map(([k, v]) => <li key={k}>{k}: {v}</li>)}</ul>}
+          </div> : <p className="summary">{summary}</p>}
           {debugMode && (plan.source === "llm" || plan.llmNotes?.length) && <p className="plan-source">
             {plan.source === "llm" ? `분석: LLM 후보(${llm.provider}) + 규칙·사전 검증` : "분석: 규칙 기반"}
           </p>}
@@ -428,7 +488,7 @@ export default function SignTranslator() {
             {debugMode && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
           </li>)}</ul>
           {debugMode && (plan.question || plan.negation || plan.corrections.length > 0) && <ul className="plan-notes">
-            {plan.question && <li>{plan.question === "wh" ? "의문사 질문 → 의문사를 문장 끝에 두고 눈썹을 모으는 표정(근사, 미검증)" : "예/아니요 질문 → 눈썹을 올리는 표정(근사, 미검증)"}</li>}
+            {plan.question && <li>{plan.question === "wh" ? "의문사 질문 → 의문사를 문장 끝에 두고 눈썹을 올리는 표정(문법 보고서 기준, 아바타 표정은 근사)" : "예/아니요 질문 → 눈썹을 올리는 표정(문법 보고서 기준, 아바타 표정은 근사)"}</li>}
             {plan.negation && <li>부정 표현 → 동사 뒤에 부정 수어</li>}
             {plan.corrections.length > 0 && <li>정리: {plan.corrections.map(correctionText).join(", ")}</li>}
           </ul>}
@@ -456,6 +516,9 @@ export default function SignTranslator() {
           <label htmlFor="reply" className="sr-only">답변</label>
           <input id="reply" value={reply} onChange={(e) => setReply(e.target.value)} maxLength={200} placeholder="답변을 입력하세요" />
           <button type="button" onClick={speakReply} disabled={!reply.trim()}>🔊 입력한 말 읽어주기</button>
+          {signLang.data && (cameraOpen
+            ? <CameraSign basePath={signLang.data.signs} onText={(t) => setReply((r) => (r ? `${r} ${t}` : t).slice(0, 200))} />
+            : <button type="button" className="camsign-open" onClick={() => setCameraOpen(true)}>✋ 수어로 답하기 (카메라)</button>)}
         </section>
         {debugMode && <details className="dev-tools">
           <summary>관절 동작 확인 (개발용)</summary>
