@@ -1,0 +1,21 @@
+{
+ "format": "sueon-sign-vocabulary/v1",
+ "note": "카메라가 알아볼 말. verified=true는 국립국어원 한국수어사전과 대조해 최종 '일치'(작업자·독립 검토자·원본 좌표 수치)인 것만. korean은 인식 결과로 입력칸에 넣을 한국어.",
+ "entries": [
+  { "gloss": "맞다", "korean": "맞아요", "verified": true, "evidence": "사전 #11077 일치(2인 판정)" },
+  { "gloss": "여기", "korean": "여기요", "verified": true, "evidence": "사전 #8472 일치(2인 판정)" },
+  { "gloss": "있다", "korean": "있어요", "verified": true, "evidence": "사전 #8966·#6281 두 뜻 모두 일치" },
+  { "gloss": "여기 있다", "korean": "여기 있어요", "verified": true, "evidence": "문장 견본(외부 데이터 SEN0175·0176). 여기 #8472, 있다(존재) #6281 일치" },
+  { "gloss": "괜찮다", "korean": "괜찮아요", "verified": true, "evidence": "사전 #9466 일치(소지만 펴서 턱에, 수치 확인)" },
+  { "gloss": "무엇", "korean": "뭐예요?", "verified": true, "evidence": "사전 #7224 일치(수치 확인)" },
+  { "gloss": "곳", "korean": "곳", "verified": true, "evidence": "사전 #4623 일치(2인 판정)" },
+  { "gloss": "내리다", "korean": "내려요", "verified": true, "evidence": "사전 #6177(하차) 일치(2인 판정)" },
+  { "gloss": "감사합니다", "korean": "감사합니다", "verified": false, "evidence": "애매: '두 번 댄다' 확인 안 됨" },
+  { "gloss": "알다", "korean": "알아요", "verified": false, "evidence": "1인 판정만(독립 검토 전)" },
+  { "gloss": "모르다", "korean": "몰라요", "verified": false, "evidence": "1인 판정만, 견본 1개" },
+  { "gloss": "좋다", "korean": "좋아요", "verified": false, "evidence": "1인 판정만" },
+  { "gloss": "기다리다", "korean": "기다려요", "verified": false, "evidence": "1인 판정만" },
+  { "gloss": "화장실", "korean": "화장실", "verified": false, "evidence": "1인 판정만" },
+  { "gloss": "지하철", "korean": "지하철", "verified": false, "evidence": "1인 판정만" }
+ ]
+}

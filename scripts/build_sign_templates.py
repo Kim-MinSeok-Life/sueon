@@ -1,0 +1,186 @@
+"""
+카메라 수어 인식용 단어 견본 만들기 (외부 데이터 원본 영상 → MediaPipe 관절 → 몸 기준 특징 열).
+
+앱(브라우저)과 똑같은 MediaPipe 모델 파일(public/models/mediapipe/*.task)과 똑같은 특징 계산
+(src/lib/signRecognition/features.ts)을 써서, 카메라 입력과 견본 사이에 '측정 도구 차이'가 생기지 않게 한다.
+
+준비: Python 3.10 + mediapipe==0.10.14 + opencv-python-headless (PYTHONPATH로 지정 가능)
+실행: py -3.10 scripts/build_sign_templates.py --words 괜찮다,감사합니다,... [--max 6]
+결과: public/signs/ksl/templates.json  (외부 데이터 파생 데이터 — 원본 영상·이미지는 저장하지 않음)
+"""
+import argparse, json, math, os, re, sys, tempfile, zipfile
+import numpy as np
+import cv2
+import mediapipe as mp
+from mediapipe.tasks.python import vision, BaseOptions
+
+sys.stdout.reconfigure(encoding='utf-8')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, 'extsrc_data', '수어 영상', '1.Training')
+VIDEO = {'REAL02': os.path.join(DATA, '[원천]03_real_sen_video.zip'), 'REAL01': os.path.join(DATA, '[원천]02_real_sen_video.zip')}
+MORPH = os.path.join(DATA, '[라벨]01_real_sen_morpheme.zip')
+MODELS = os.path.join(ROOT, 'public', 'models', 'mediapipe')
+OUT = os.path.join(ROOT, 'public', 'signs', 'ksl', 'templates.json')
+FPS_OUT = 15          # 견본 프레임 간격(초당). 앱도 같은 간격으로 특징을 뽑는다
+FINGERS = [(1, 2, 3, 4), (5, 6, 7, 8), (9, 10, 11, 12), (13, 14, 15, 16), (17, 18, 19, 20)]
+
+# ---------------------------------------------------------------- 특징 (features.ts와 같은 식)
+def body_frame(P):
+    """P: pose 33점 (x,y,z 화면 정규화·픽셀 비율 보정). 원점=어깨 가운데, X=오른어깨→왼어깨, Y=어깨 가운데→코(직교화), Z=X×Y. 단위=어깨너비"""
+    ls, rs, nose = P[11], P[12], P[0]
+    O = (ls + rs) / 2; s = np.linalg.norm(ls - rs)
+    X = (ls - rs) / s
+    up = nose - O; Y = up - X * (up @ X); Y /= np.linalg.norm(Y)
+    Z = np.cross(X, Y)
+    return O, s, np.stack([X, Y, Z])
+
+def finger_angles(h):
+    out = []
+    for f in FINGERS:
+        c = [h[0]] + [h[i] for i in f]
+        for j in range(1, 4):
+            a = c[j] - c[j - 1]; b = c[j + 1] - c[j]
+            out.append(math.degrees(math.acos(max(-1, min(1, (a @ b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))))))
+    return out
+
+def frame_feature(P, hands):
+    """hands: {'R': 21x3 또는 None, 'L': ...} (수어자 기준 손). 반환: 특징 벡터(list) 또는 None"""
+    if P is None or hands.get('R') is None and hands.get('L') is None:
+        return None
+    O, s, R = body_frame(P)
+    to = lambda pts: ((pts - O) @ R.T) / s
+    feat = []
+    for side in ('R', 'L'):
+        h = hands.get(side)
+        if h is None:
+            feat += [0.0] * (1 + 3 + 15 + 3)
+            continue
+        # 영점 맞춤: 손 좌표의 깊이는 '손목 기준 상대값'이라 몸 좌표의 깊이와 기준이 다르다 → 몸 좌표의 같은 손목 깊이로 옮겨 붙인다
+        h = h.copy(); h[:, 2] += P[16 if side == 'R' else 15][2] - h[0, 2]
+        hb = to(h)
+        n = np.cross(hb[5] - hb[0], hb[17] - hb[0]); n = n / (np.linalg.norm(n) + 1e-9)
+        if side == 'L': n = -n
+        feat += [1.0] + hb[0].tolist() + [a / 180 for a in finger_angles(hb)] + n.tolist()
+    return [round(float(v), 4) for v in feat]
+
+# ---------------------------------------------------------------- MediaPipe (앱과 같은 모델)
+def landmarkers():
+    hand = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
+        base_options=BaseOptions(model_asset_path=os.path.join(MODELS, 'hand_landmarker.task')),
+        running_mode=vision.RunningMode.VIDEO, num_hands=2, min_hand_detection_confidence=0.5))
+    pose = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+        base_options=BaseOptions(model_asset_path=os.path.join(MODELS, 'pose_landmarker_lite.task')),
+        running_mode=vision.RunningMode.VIDEO))
+    return hand, pose
+
+def to_px(lms, W, H):
+    return np.array([[p.x * W, p.y * H, p.z * W] for p in lms])
+
+def measure(path, a, b, hand, pose, ts0):
+    cap = cv2.VideoCapture(path); fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)); H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    step = max(1, round(fps / FPS_OUT)); seq = []; i = 0
+    while True:
+        ok, im = cap.read()
+        if not ok: break
+        t = i / fps
+        if a - 0.05 <= t <= b + 0.05 and i % step == 0:
+            img = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
+            ts = ts0 + int(t * 1000)
+            pr = pose.detect_for_video(img, ts); hr = hand.detect_for_video(img, ts)
+            P = to_px(pr.pose_landmarks[0], W, H) if pr.pose_landmarks else None
+            hands = {'R': None, 'L': None}
+            if P is not None:
+                for hl in hr.hand_landmarks:
+                    h = to_px(hl, W, H)
+                    # 수어자 기준 오른손/왼손: 손 손목이 pose의 오른손목(16)·왼손목(15) 중 가까운 쪽.
+                    # MediaPipe 손의 Left/Right 표시는 거울 영상 기준이라 카메라 방향에 따라 뒤바뀌므로 쓰지 않는다
+                    # 화면 평면(x,y)에서만 잰다: 손 좌표의 깊이는 손목 기준 상대값이라 몸 깊이와 섞으면 엉뚱한 손으로 배정됨
+                    side = 'R' if np.linalg.norm(h[0, :2] - P[16, :2]) < np.linalg.norm(h[0, :2] - P[15, :2]) else 'L'
+                    if hands[side] is None: hands[side] = h
+            f = frame_feature(P, hands)
+            if f: seq.append(f)
+        i += 1
+        if t > b + 0.2: break
+    cap.release()
+    return seq
+
+# ---------------------------------------------------------------- 데이터
+def occurrences(words, actor, limit):
+    z = zipfile.ZipFile(MORPH); names = [n for n in z.namelist() if f'_{actor}_F_' in n]
+    vz = zipfile.ZipFile(VIDEO[actor]); vids = {re.search(r'(NIA_SL_SEN\d+_' + actor + r'_F)\.mp4', n).group(1): n for n in vz.namelist() if re.search(r'SEN\d+_' + actor + r'_F\.mp4', n)}
+    found = {w: [] for w in words}
+    for n in sorted(names):
+        take = re.search(r'(NIA_SL_SEN\d+_' + actor + '_F)', n).group(1)
+        if take not in vids: continue
+        for s in json.loads(z.read(n))['data']:
+            g = s['attributes'][0]['name']
+            if g in found and len(found[g]) < limit:
+                found[g].append((take, vids[take], s['start'], s['end']))
+    return vz, found
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--words', required=True)
+    ap.add_argument('--max', type=int, default=6)
+    ap.add_argument('--sentences', default='', help='문장 견본: "SEN0175=여기 있다,SEN1771=맞다" — 문장 전체(첫 형태소~끝 형태소)를 한 견본으로')
+    ap.add_argument('--append', action='store_true', help='기존 templates.json에 더한다')
+    a = ap.parse_args()
+    words = [w.strip() for w in a.words.split(',') if w.strip()]
+    if a.sentences:
+        return build_sentences(a)
+    hand, pose = landmarkers(); ts0 = 0
+    out = {'format': 'sueon-sign-templates/v1', 'sign_language': 'ksl', 'fps': FPS_OUT,
+           'source': '외부 데이터 수어 영상(데이터셋 103) REAL01·REAL02 정면 문장 영상의 해당 형태소 구간을 MediaPipe(앱과 같은 모델)로 측정',
+           'feature': 'per hand: present, wrist xyz(몸 기준, 어깨너비=1), 손가락 마디 굽힘 15(/180), 손바닥 법선 xyz — 오른손, 왼손 순',
+           'words': {}}
+    for actor in ('REAL02', 'REAL01'):
+        vz, found = occurrences(words, actor, a.max)
+        for w, occ in found.items():
+            for take, entry, s0, s1 in occ:
+                tmp = os.path.join(tempfile.gettempdir(), f'tpl_{take}.mp4')
+                open(tmp, 'wb').write(vz.read(entry))
+                try:
+                    seq = measure(tmp, s0, s1, hand, pose, ts0)
+                finally:
+                    os.remove(tmp)
+                ts0 += 100000
+                if len(seq) >= 3:
+                    out['words'].setdefault(w, []).append({'signer': actor, 'take': take, 'segment': [s0, s1], 'frames': seq})
+                print(actor, w, take, len(seq), flush=True)
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
+    print('saved', OUT, {w: len(v) for w, v in out['words'].items()})
+
+def build_sentences(a):
+    """시나리오 농인 대사처럼 여러 단어를 손을 내리지 않고 이어 하는 경우를 위해, 문장 전체를 한 견본으로 만든다.
+    견본 이름은 수어 순서(예: '여기 있다'). REAL02·REAL01 영상이 있으면 둘 다."""
+    out = json.load(open(OUT, encoding='utf-8')) if a.append and os.path.exists(OUT) else {'format': 'sueon-sign-templates/v1', 'sign_language': 'ksl', 'fps': FPS_OUT, 'words': {}}
+    hand, pose = landmarkers(); ts0 = 10 ** 9
+    z = zipfile.ZipFile(MORPH); mnames = z.namelist()
+    items = [x.split('=') for x in a.sentences.split(',')]
+    for name in {n for _, n in items}:  # 이름별로 한 번만: 이전에 만든 문장 견본을 지우고 새로 만든다
+        out['words'][name] = [t for t in out['words'].get(name, []) if t.get('kind') != 'sentence']
+    for sid, name in items:
+        for actor in ('REAL02', 'REAL01'):
+            take = f'NIA_SL_{sid}_{actor}_F'
+            vz = zipfile.ZipFile(VIDEO[actor]); entry = next((n for n in vz.namelist() if n.endswith(take + '.mp4')), None)
+            mn = next((n for n in mnames if f'{take}_morpheme' in n), None)
+            if not entry or not mn: print(actor, sid, '영상·형태소 없음'); continue
+            segs = json.loads(z.read(mn))['data']
+            s0, s1 = min(s['start'] for s in segs), max(s['end'] for s in segs)
+            tmp = os.path.join(tempfile.gettempdir(), f'tpl_{take}.mp4'); open(tmp, 'wb').write(vz.read(entry))
+            try:
+                seq = measure(tmp, s0, s1, hand, pose, ts0)
+            finally:
+                os.remove(tmp)
+            ts0 += 100000
+            if len(seq) >= 3:
+                out['words'][name].append({'signer': actor, 'take': take, 'segment': [s0, s1], 'kind': 'sentence', 'frames': seq})
+            print(actor, sid, name, len(seq), flush=True)
+    json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
+    print('saved', {k: len(v) for k, v in out['words'].items()})
+
+
+if __name__ == '__main__':
+    main()
