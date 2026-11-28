@@ -407,7 +407,8 @@ avatar.vrm(T-포즈 뼈 위치) + data/avatar_body_front.json ──────
 
 | 장치 | 동작 |
 |---|---|
-| `src/proxy.ts` | 운영(`NODE_ENV=production`)에서 `/motions/{sample,stabilized,extsrc_real02,extsrc_gloss}`를 403. 예외는 `NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC=true`뿐이며, 켜려면 권리 확인 필요 |
+| `src/proxy.ts` 접근 잠금 | `SUEON_ACCESS_PASSWORD`가 있으면 모든 요청에 비밀번호(HTTP 기본 인증). 공개 전 시험 서버용, 배포 설정에만 넣음 |
+| `src/proxy.ts` 파생 데이터 차단 | 운영(`NODE_ENV=production`)에서 `/motions/{sample,stabilized,extsrc_real02,extsrc_gloss,scenario}`, `/signs`를 403. 예외는 `NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC=true`뿐이며, 공개 배포에 켜려면 권리 확인 필요(시험 서버는 접근 잠금과 함께만) |
 | `/api/extsrc-video*`, `/compare` | 운영에서 404 또는 안내문만 |
 | `/api/analyze`, `/api/transcribe` | 키가 없으면 503. 운영에서는 `SUEON_ENABLE_PAID_API_PUBLIC=true`가 아니면 차단. `/api/analyze` GET은 사용 가능 여부·공급자 이름만 알려 주고 키 값은 보내지 않는다 |
 | `.gitignore` | 외부 데이터 원본·발췌 키포인트·비교표·참고 문서(PDF·PPTX·DOCX·CSV)·`.env*`·IDE 개인 설정 제외. 파생 동작(`public/motions/*`)은 2026-11-02부터 **포함**(2026-11-03 공개 저장소) |
