@@ -51,11 +51,13 @@ test("미확인 표현을 자동으로 수어 표현에 치환하지 않는다",
 // 정적 경로 검증이다. 실제 Next.js proxy 차단 확인은 빌드된 서버에서 수행해야 한다.
 test("기존 원본과 새 안정화 파생 모션 모두 공개 배포 차단 경로에 포함된다", () => {
   const proxySource = readFileSync(new URL("../src/proxy.ts", import.meta.url), "utf8");
-  assert.match(proxySource, /\/motions\/sample\/:path\*/);
-  assert.match(proxySource, /\/motions\/stabilized\/:path\*/);
-  assert.match(proxySource, /\/motions\/aihub_real02\/:path\*/);
-  assert.match(proxySource, /\/motions\/aihub_gloss\/:path\*/);
+  // 차단 목록(AIHUB_DERIVED)에 AI-Hub 파생 경로가 모두 있어야 한다
+  const list = proxySource.match(/AIHUB_DERIVED = \[([^\]]*)\]/)?.[1] ?? "";
+  for (const p of ["/motions/sample/", "/motions/stabilized/", "/motions/aihub_real02/", "/motions/aihub_gloss/", "/motions/scenario/", "/signs/"]) {
+    assert.ok(list.includes(`"${p}"`), `${p} 차단 경로 누락`);
+  }
   assert.match(proxySource, /NODE_ENV === "production"/);
+  assert.ok(!/export const config/.test(proxySource), "proxy는 모든 요청에서 실행되어야 함(matcher가 있으면 접근 잠금이 일부 경로에만 걸림)");
 });
 
 // 실제 촬영 문장(REAL SEN) 클립: 검색·재생일 뿐 번역·생성이 아님을 데이터로 보장한다
