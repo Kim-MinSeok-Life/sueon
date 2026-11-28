@@ -27,6 +27,13 @@ export interface MotionRef {
   /** 원래 촬영 문장의 문맥으로 정한 수어사전 의미 번호(동음이의어 판별용) */
   senseId?: number;
   senseCategory?: string;
+  /** 국립국어원 사전 영상과 대조한 판정(senses.json). '다름'은 재생하지 않는다. 없으면 아직 대조 안 함 */
+  verdict?: "일치" | "애매" | "다름";
+}
+/** public/motions/aihub_gloss/senses.json: 사람이 사전 영상과 대조해 정한 동작별 뜻 번호와 판정, 같은 단어의 다른 뜻 동작 */
+export interface MotionSenses {
+  motions: Record<string, { sense_id: number | null; verdict: string }>;
+  variants: { gloss: string; id: string; path: string; sense_id: number; verdict: string; duration?: number }[];
 }
 export interface Lexicon {
   motions: Map<string, MotionRef[]>;
@@ -123,7 +130,9 @@ const COMMON_PARTICLE = new Set(["이", "가", "을", "를", "은", "는", "도"
 const ENDING_HEAD = /^(다|요|고|서|니|는|은|을|면|으|지|죠|네|나|까|세|시|셔|습|ㅂ|어|아|야|도|게|기|던|든|자|려|러|며|냐|래|군|구|ㄴ|ㄹ|드리|드릴|드려|드립|드렸)/;
 const NOUN_VERB = /^(하|해|했|합|한|할|함|하세|되|돼|됐|된|될|됩|나|났|난|날)/;
 // 요청·보조 표현: 수어 단어가 아니라 높임·부탁의 말씨(표정·자세로 표현)
-const AUX = new Set(["주세요", "줘요", "줘", "주십시오", "주실래요", "주시겠어요", "주실", "주시면", "줄래요", "주세용", "있어요", "있습니까"]);
+const AUX = new Set(["주세요", "줘요", "줘", "주십시오", "주실래요", "주시겠어요", "주실", "주시면", "줄래요", "주세용", "있어요", "있습니까",
+  // 용언 뒤 의존명사("내리는 거 맞아요", "가는 게 좋아요"): 한국어 문법 장치라 수어 단어로 옮기지 않는다
+  "거", "것", "게", "건", "걸"]);
 // AI-Hub 교통 문장에서 같은 뜻을 나타낸 수어 단어(동작이 있는 쪽)로 바꾼다
 // 도움·구매·구입: 국립국어원 사전에서 '돕다', '사다'와 같은 항목(같은 수어)
 export const SYNONYMS: Record<string, string> = { "돕다": "도와주다", "도움": "도와주다", "구매": "사다", "구입": "사다", "구매하다": "사다", "구입하다": "사다", "오다": "오다오다", "요금": "돈", "운임": "돈", "역": "곳", "정류장": "곳", "정거장": "곳", "이후": "후", "뒤": "후", "어떻게": "방법" };
@@ -134,26 +143,49 @@ function isEnding(rest: string) {
 
 // ---------------------------------------------------------------- 사전 구성
 export function buildLexicon(input: {
-  glossItems: Record<string, { path: string; duration?: number; context?: string[] }>;
+  glossItems: Record<string, { id?: string; path: string; duration?: number; context?: string[] }>;
   words?: { korean: string; motion_path: string | null }[];
   dictionary?: DictEntry[];
+  motionSenses?: MotionSenses;
 }): Lexicon {
   const senses = new Map<string, DictEntry[]>();
-  for (const e of input.dictionary ?? []) for (const [w] of e.w) {
-    const k = strip(w);
-    if (k) senses.set(k, [...(senses.get(k) ?? []), e]);
+  const byId = new Map<number, DictEntry>();
+  for (const e of input.dictionary ?? []) {
+    byId.set(e.id, e);
+    for (const [w] of e.w) {
+      const k = strip(w);
+      if (k) senses.set(k, [...(senses.get(k) ?? []), e]);
+    }
   }
   const lex: Lexicon = { motions: new Map(), senses, nouns: new Set(), predStems: new Map(), predLemmas: new Set() };
-  const add = (g: string, ref: MotionRef, context: string[] = []) => {
+  /** 사람이 사전 영상과 대조해 정한 뜻 번호를 동작에 붙인다(자동 추정보다 우선).
+   *  사전에서 그 뜻이 다른 표제어로 올라 있으면(예: 자동차 = '승용차' #6956) 이 단어의 뜻 후보에도 넣는다 */
+  const applyVerified = (k: string, ref: MotionRef, v: { sense_id: number | null; verdict: string }) => {
+    ref.verdict = (["일치", "애매", "다름"].includes(v.verdict) ? v.verdict : undefined) as MotionRef["verdict"];
+    const e = v.sense_id != null ? byId.get(v.sense_id) : undefined;
+    if (!e) return false;
+    ref.senseId = e.id; ref.senseCategory = e.c;
+    const list = senses.get(k) ?? [];
+    if (!list.some((x) => x.id === e.id)) senses.set(k, [...list, e]);
+    return true;
+  };
+  const add = (g: string, ref: MotionRef, context: string[] = [], verified?: { sense_id: number | null; verdict: string }) => {
     const k = strip(g);
     if (!k) return;
-    const s = chooseSense(k, context, lex, ref.source === "sentence-gloss" ? /교통/ : undefined);
-    // 단서도 영역 기본값도 없으면 뜻을 정하지 않는다(재생을 막지 않음)
-    if (s.sense && (s.cued || s.domain)) { ref.senseId = s.sense.id; ref.senseCategory = s.sense.category; }
+    if (!(verified && applyVerified(k, ref, verified))) {
+      const s = chooseSense(k, context, lex, ref.source === "sentence-gloss" ? /교통/ : undefined);
+      // 단서도 영역 기본값도 없으면 뜻을 정하지 않는다(재생을 막지 않음)
+      if (s.sense && (s.cued || s.domain)) { ref.senseId = s.sense.id; ref.senseCategory = s.sense.category; }
+    }
     lex.motions.set(k, [...(lex.motions.get(k) ?? []), ref]);
   };
   for (const [g, it] of Object.entries(input.glossItems)) {
-    add(g, { gloss: g, path: it.path, source: "sentence-gloss", duration: it.duration }, (it.context ?? []).map(strip));
+    add(g, { gloss: g, path: it.path, source: "sentence-gloss", duration: it.duration }, (it.context ?? []).map(strip),
+      it.id ? input.motionSenses?.motions[it.id] : undefined);
+  }
+  // 같은 단어의 다른 뜻 동작(예: 눈(신체) v0001 — 기본 '눈' 동작은 눈(날씨))
+  for (const v of input.motionSenses?.variants ?? []) {
+    add(v.gloss, { gloss: v.gloss, path: v.path, source: "word", duration: v.duration }, [], v);
   }
   for (const w of input.words ?? []) if (w.motion_path && !w.korean.startsWith("#")) add(w.korean, { gloss: w.korean, path: w.motion_path, source: "word" });
   for (const w of new Set([...lex.motions.keys(), ...senses.keys()])) {
@@ -226,6 +258,8 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
     if (!pred) pred = { lemma, kind: "pred", rest };
     if (lex.motions.has(pred.lemma)) break;
     if (lex.motions.has(lemma) && /^(시|셔|세)/.test(rest)) { pred = { lemma, kind: "pred", rest }; break; }
+    // "가는 게": 긴 어간 '가늘다'(동작 없음)보다 짧은 어간 '가다'+'-는'(동작 있음)을 쓴다
+    if (lex.motions.has(lemma) && !lex.motions.has(pred.lemma) && rest) { pred = { lemma, kind: "pred", rest }; break; }
   }
   if (noun && pred) {
     // "전하기·위해": '전(앞)+하기', '위(신체)+해'가 아니라 사전에 있는 용언 '전하다·위하다'. 명사 동작은 findMotion이 뜻이 같을 때만 빌려 씀
@@ -279,9 +313,19 @@ function parseFuzzy(tok: string, lex: Lexicon): Parsed | null {
 const CATEGORY_CUES: [RegExp, string[]][] = [
   [/교통/, ["타다", "내리다", "차내리다", "갈아타다", "가다", "오다", "운전", "항구", "바다", "섬", "여행", "출발", "도착", "버스", "지하철", "택시", "기차", "곳", "역"]],
   [/식생활|과일|음식/, ["먹다", "맛있다", "맛없다", "사다", "깎다", "달다", "시다", "과일", "마시다", "요리", "맛", "디저트"]],
-  [/신체/, ["아프다", "고프다", "부르다", "다치다", "병원", "약", "통증", "배부르다", "배고프다", "수술", "위쪼이다"]],
+  [/신체/, ["아프다", "고프다", "부르다", "다치다", "병원", "약", "통증", "배부르다", "배고프다", "수술", "위쪼이다", "감다", "뜨다", "깜빡이다", "가렵다", "충혈", "안경"]],
+  [/날씨/, ["오다", "내리다", "쌓이다", "춥다", "겨울", "녹다", "하얗다", "그치다", "많이", "펑펑"]],
   [/개념 > 수/, ["두", "세", "몇", "숫자", "곱하다", "많다"]],
 ];
+
+/**
+ * 단어별 뜻 단서(국립국어원 사전 번호 → 함께 쓰이면 그 뜻으로 보는 말).
+ * 사전 분류만으로 갈리지 않는 경우에 쓴다. 예: '있다' — 장소에 있음(존재·머무르다 #6281, 두 주먹을 내림)과
+ * 사전의 '있다'(#8966, 엄지·새끼를 코끝에)가 다른 수어다. AI-Hub 농인도 "여기 있다"에서 #6281을 썼다(SEN0175).
+ */
+const LEMMA_CUES: Record<string, { id: number; cues: string[] }[]> = {
+  "있다": [{ id: 6281, cues: ["여기", "저기", "거기", "곳", "안", "밖", "집", "화장실", "역", "학교", "앞", "뒤", "옆", "위", "아래", "엘리베이터", "계단", "어디"] }],
+};
 
 export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon, "senses">, domain?: RegExp):
   Pick<PlanToken, "sense" | "alternatives"> & { ambiguous: boolean; cued: boolean; domain?: boolean } {
@@ -301,6 +345,11 @@ export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon,
       if (!re.test(e.c)) continue;
       const hit = context.find((c) => cues.includes(c));
       if (hit) { score += 2; reasons.push(`'${hit}'와 함께 쓰임`); }
+    }
+    for (const rule of LEMMA_CUES[lemma] ?? []) {
+      if (rule.id !== e.id) continue;
+      const hit = context.find((c) => rule.cues.includes(c));
+      if (hit) { score += 3; reasons.push(`'${hit}'와 함께 쓰임(장소)`); }
     }
     if (strip(e.w[0][0]) === lemma) score += 0.3;
     // AI-Hub 문장은 교통·길 안내 영역: 단서가 없을 때만 영역 뜻을 약하게 우선
@@ -340,6 +389,8 @@ const WH_WORDS = new Set(["무엇", "뭐", "어디", "언제", "누구", "왜", 
 const ADVERB: Record<string, string> = { "조심히": "조심", "조심해서": "조심" };
 const PRONOUN: Record<string, string> = { "저": "나", "제": "나", "내": "나", "뭐": "무엇" };
 const QUESTION_END = /(까|까요|나요|니|냐|가요|ㄹ까|죠)$/;
+// 내리는 동작이 수어 안에 들어 있는 날씨 표제어(국립국어원 사전 번호): 눈(날씨) #5398
+const WEATHER_FALL = new Set([5398]);
 
 export function planSentence(text: string, lex: Lexicon): SignPlan {
   const corrections: Correction[] = [];
@@ -426,8 +477,20 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
   });
   // 단어 하나만 입력하면 단독 촬영(word) 동작을 우선
   if (tokens.length === 1 && tokens[0].status === "playable") {
-    const word = findMotion(tokens[0].lemma, lex)?.find((m) => m.source === "word");
+    // 뜻이 정해진 동작이면 같은 뜻의 단독 동작만(눈(날씨)를 눈(신체) 단독 동작으로 바꾸지 않도록)
+    const sid = tokens[0].motion?.senseId;
+    const word = findMotion(tokens[0].lemma, lex)?.find((m) => m.source === "word" && m.verdict !== "다름" && (!sid || m.senseId === sid));
     if (word) tokens[0].motion = word;
+  }
+  // 날씨 수어 합치기: 눈(날씨, 사전 #5398)은 '손가락을 움직이며 아래로 내린다'까지가 한 수어라
+  // "눈이 와요/내려요"의 '오다·내리다'를 따로 하면 한국어를 그대로 옮긴 꼴이 된다 → 앞 수어에 포함시키고 뺀다
+  for (let i = tokens.length - 1; i > 0; i--) {
+    const prev = tokens[i - 1], cur = tokens[i];
+    if (WEATHER_FALL.has(prev.sense?.id ?? -1) && (cur.lemma === "오다" || cur.lemma === "내리다")) {
+      corrections.push({ from: cur.surface, to: "", reason: "aux" });
+      reasons.push(`'${prev.lemma}' 수어에 내리는 동작이 들어 있어 '${cur.lemma}'를 따로 하지 않음(사전 #${prev.sense!.id})`);
+      tokens.splice(i, 1);
+    }
   }
   const order = orderTokens(tokens, negation, lex);
   const wh = tokens.filter((t) => WH_WORDS.has(t.lemma));
@@ -455,13 +518,19 @@ export function resolveToken(surface: string, p: { lemma: string; kind: PlanToke
   const t: PlanToken = { surface, lemma, kind, status: "no_motion" };
   let ambiguous = false;
   const s = chooseSense(lemma, context, lex);
-  const motions = findMotion(lemma, lex);
+  const found = findMotion(lemma, lex);
+  // 국립국어원 사전과 대조해 '다름'으로 판정된 동작은 재생하지 않는다(표준과 다른 수어를 보여 주지 않음)
+  const motions = found?.filter((m) => m.verdict !== "다름");
   let motion = motions?.[0];
+  if (found?.length && !motions?.length) t.note = "표준 사전(국립국어원)과 다른 동작이라 재생하지 않음";
   if (s.sense) {
     // 의미가 여러 개인 단어: 문맥 단서가 없으면 보유 동작의 의미(교통 문장 영역)를 기본값으로 따른다
     // 단, 단어 하나만 입력해 문맥이 전혀 없으면 기본값을 쓰지 않고 확인을 요청한다("배" 단독)
-    const fallback = !s.cued && context.length > 0 && motion?.senseId ? lex.senses.get(lemma)?.find((e) => e.id === motion!.senseId) : undefined;
-    t.sense = fallback ? { id: fallback.id, category: fallback.c, handshape: fallback.h, reason: "보유 동작의 의미(문맥 단서 없음)" } : s.sense;
+    // 예외: 문맥이 전혀 없어도, 보유 동작이 표준 사전과 '일치'로 확인된 뜻이면 그 뜻을 쓴다
+    //   ("맞아요" 단독 → 사실·맞다 #11077. 대답으로 쓰는 뜻이고 검증된 동작이 있음. '애매'·'다름' 동작은 해당 없음)
+    const verifiedAlone = context.length === 0 && motion?.verdict === "일치";
+    const fallback = !s.cued && (context.length > 0 || verifiedAlone) && motion?.senseId ? lex.senses.get(lemma)?.find((e) => e.id === motion!.senseId) : undefined;
+    t.sense = fallback ? { id: fallback.id, category: fallback.c, handshape: fallback.h, reason: context.length ? "보유 동작의 의미(문맥 단서 없음)" : "문맥 없음: 표준 대조 '일치' 동작의 뜻" } : s.sense;
     t.alternatives = s.alternatives?.filter((a) => a.id !== t.sense!.id);
     // 동작은 있는데 그 동작의 뜻이 정해지지 않았다면 어느 뜻이든 같은 동작을 재생하므로 확인하지 않는다
     if (s.ambiguous && !fallback && !(motion && !motion.senseId)) ambiguous = true;
