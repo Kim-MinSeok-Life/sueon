@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildLexicon, planSentence, type DictEntry, type MotionSenses } from "../src/lib/ksl/planner.ts";
+import { matchScenarioLine, type ScenarioSet } from "../src/lib/scenarios.ts";
+
+const read = (p: string) => JSON.parse(readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8"));
+const set = read("scenarios/ksl/scenarios.json") as ScenarioSet;
+const lex = buildLexicon({ glossItems: read("motions/aihub_gloss/index.json").items, dictionary: read("ksl/dictionary.json").entries as DictEntry[],
+  motionSenses: read("motions/aihub_gloss/senses.json") as MotionSenses });
+const match = (s: string) => matchScenarioLine(s, planSentence(s, lex).order.map((t) => t.lemma), set);
+
+test("시나리오 청인 줄: 표현이 조금 달라도 같은 원본 문장 동작으로 이어진다", () => {
+  assert.equal(match("여기서 내리는 거 맞아요?")?.line.sentence, "SEN0788");
+  assert.equal(match("여기서  내리는 게 맞아요")?.line.sentence, "SEN0788");
+  assert.equal(match("엘리베이터는 어디예요?")?.line.sentence, "SEN0996");
+  assert.equal(match("고맙습니다")?.line.sentence, "SEN0355");
+});
+
+test("시나리오에 없는 문장은 원본 문장 재생으로 넘기지 않는다", () => {
+  assert.equal(match("버스 정류장은 어디예요?"), null);
+  assert.equal(match("여기서 타는 거 맞아요?"), null);
+});
+
+test("시나리오 원본 문장 동작 파일과 수어 순서가 데이터와 맞다", () => {
+  for (const sc of set.scenarios) for (const line of sc.lines) {
+    if (line.type !== "sentence" || !line.motion) continue;
+    const clip = read(line.motion.slice(1));
+    assert.equal(clip.retarget.source_sentence, `NIA_SL_${line.sentence}_REAL02_F`);
+    assert.deepEqual(clip.retarget.gloss_segments.map((g: [string, number, number]) => g[0]), line.glosses, line.korean);
+  }
+});
+
+test("맥락 시나리오(조합 문장): 분석기가 기대한 뜻 번호를 고른다", () => {
+  const sc = set.scenarios.find((s) => s.id === "homonym")!;
+  for (const line of sc.lines) {
+    const order = planSentence(line.korean, lex).order;
+    assert.deepEqual(order.map((t) => [t.lemma, t.sense?.id]), line.expect, line.korean);
+  }
+});
+
+test("원본 얼굴 트랙: 의문 문장은 눈썹이 올라가고(최대 0.4 이상), 평서 문장은 0.3 이하 (기준: 의문형 표시 문장 평균 +30%, 평서 +8% → 가중치 0.86 vs 0.23)", () => {
+  for (const sc of set.scenarios) for (const line of sc.lines) {
+    if (line.type !== "sentence" || !line.motion) continue;
+    const clip = read(line.motion.slice(1));
+    assert.ok(clip.face?.frames?.length, `${line.korean}: 얼굴 트랙 없음`);
+    assert.equal(clip.face.frames.length, clip.keyframes.length, `${line.korean}: 얼굴 트랙과 동작 프레임 수가 다름`);
+    const brow = Math.max(...clip.face.frames.map((f: number[]) => f[0]));
+    if (line.question) assert.ok(brow >= 0.4, `${line.korean}: 의문인데 눈썹 최대 ${brow}`);
+  }
+  for (const sid of ["SEN0175", "SEN0187", "SEN1771"]) {
+    const brow = Math.max(...read(`motions/scenario/${sid}.json`).face.frames.map((f: number[]) => f[0]));
+    assert.ok(brow <= 0.3, `${sid} 평서인데 눈썹 최대 ${brow}`);
+  }
+});

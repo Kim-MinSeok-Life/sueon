@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
 import { MotionPlayer } from "@/lib/MotionPlayer";
 import { SkeletonOverlay } from "@/lib/SkeletonOverlay";
+import { validateClip } from "@/lib/motion";
 
 const AVATAR_URL = "/models/avatar.vrm";
 
@@ -24,13 +25,15 @@ interface Props {
 }
 
 /**
- * 비수지 표정 근사(규칙, 미검증): 아바타에 눈썹 전용 표정이 없어 VRM 기본 표정을 약하게 섞는다.
- * 예/아니요 의문 → surprised(눈썹 올림), 의문사 의문 → angry(눈썹 모음). 얼굴 키포인트에서 옮긴 값이 아니다.
+ * 비수지 표정 근사(규칙): 아바타에 눈썹 전용 표정이 없어 VRM 기본 표정(surprised = 눈썹 올림·눈 크게)을 약하게 섞는다.
+ * 국립국어원 「한국수어 문법」(2021): 설명의문문(의문사)은 눈썹을 올리고 눈을 크게 뜨고, 판정의문문(예/아니요)도
+ * 같은 표지에 턱을 몸 쪽으로 당기는 경우가 많다. AI-Hub 원본 얼굴 좌표도 같다(판정의문 38/38쌍 눈썹 올림, 의문사 문장 +24~41%).
+ * ※ 예전에는 의문사 질문에 angry(눈썹 모음)를 썼는데, 이는 한국수어 기준과 달라 고쳤다. 얼굴 좌표를 그대로 옮긴 값은 아니다.
  */
 export interface StageExpression { name: "surprised" | "angry"; weight: number }
 export const QUESTION_EXPRESSION: Record<"yesno" | "wh", StageExpression> = {
   yesno: { name: "surprised", weight: 0.45 },
-  wh: { name: "angry", weight: 0.35 },
+  wh: { name: "surprised", weight: 0.4 },
 };
 const EXPRESSION_RATE = 3; // 초당 표정 변화량(약 0.15초 만에 들어오고 빠짐)
 
@@ -66,6 +69,15 @@ function installDebugHook(vrm: VRM, player: MotionPlayer, skeleton: SkeletonOver
     },
     playerState: () => player.getState(),
     seek: (t: number) => player.seek(t),
+    /** 동작 파일 하나를 바로 올리고 0초 자세에서 멈춘다 (검증용: 이후 seek + bonePositions로 프레임별 관절 위치 측정) */
+    async loadClipUrl(url: string) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const clip = validateClip(await res.json());
+      player.load([clip]);
+      player.seek(0);
+      return { duration: clip.duration, keyframes: clip.keyframes.length };
+    },
     currentClip: () => player.getCurrentClip(),
     poseSafetyStats: () => player.getPoseSafetyStats(),
     setPoseSafetyEnabled: (value: boolean) => player.setPoseSafetyEnabled(value),
@@ -209,16 +221,33 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
 
     const clock = new THREE.Clock();
     // 표정 가중치: 재생(일시정지 포함) 중에만 목표값으로, 끝나면 0으로 서서히
-    const faceWeights: Record<string, number> = { surprised: 0, angry: 0 };
+    const faceWeights: Record<string, number> = { surprised: 0, angry: 0, aa: 0, blink: 0 };
+    const headQ = new THREE.Quaternion();
+    let headTouched = false;
     const updateFace = (dt: number) => {
       const em = vrm?.expressionManager;
       if (!em || !player) return;
-      const status = player.getState().status;
-      const want = expressionRef.current && (status === "playing" || status === "paused") ? expressionRef.current : null;
+      const state = player.getState();
+      const active = state.status === "playing" || state.status === "paused";
+      // 원본 얼굴 트랙이 있는 동작(문장 통째 재생): AI-Hub 얼굴 좌표에서 뽑은 눈썹·눈·입·고개 값을 그대로 쓴다
+      const clip = active ? player.getCurrentClip() : null;
+      const face = clip?.face;
+      const head = vrm?.humanoid.getNormalizedBoneNode("head");
+      let targets: Record<string, number> | null = null;
+      if (face?.frames.length) {
+        const fr = face.frames[Math.min(face.frames.length - 1, Math.max(0, Math.round(state.time * face.fps)))];
+        targets = { surprised: fr[0] * 0.8, angry: 0, blink: fr[1], aa: fr[2] };
+        if (head) { headQ.set(fr[3], fr[4], fr[5], fr[6]); head.quaternion.slerp(headQ, Math.min(1, dt * 12)); headTouched = true; }
+      } else if (head && headTouched) {
+        head.quaternion.slerp(headQ.identity(), Math.min(1, dt * 6));
+        if (head.quaternion.angleTo(headQ) < 1e-3) { head.quaternion.identity(); headTouched = false; }
+      }
+      const want = !targets && expressionRef.current && active ? expressionRef.current : null;
       for (const name of Object.keys(faceWeights)) {
-        const target = want?.name === name ? want.weight : 0;
+        const target = targets ? targets[name] ?? 0 : want?.name === name ? want.weight : 0;
         const cur = faceWeights[name];
-        const step = EXPRESSION_RATE * dt;
+        // 원본 얼굴 트랙은 빠르게 따라가고(초당 10), 규칙 표정은 부드럽게(초당 3) 들어오고 빠진다
+        const step = (targets ? 10 : EXPRESSION_RATE) * dt;
         const next = Math.abs(target - cur) <= step ? target : cur + Math.sign(target - cur) * step;
         if (next !== cur) { faceWeights[name] = next; em.setValue(name, next); }
       }

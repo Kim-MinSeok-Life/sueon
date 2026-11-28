@@ -76,6 +76,11 @@ export interface MotionClip {
   duration: number;
   source: string;
   keyframes: MotionKeyframe[];
+  /**
+   * 표정·고개 트랙(선택). AI-Hub 원본 얼굴 좌표에서 프레임마다 뽑은 값(scripts/build_scenario_sentences.py).
+   * frames[i] = [눈썹 올림 0~1, 눈 감음 0~1, 입 벌림 0~1, 고개 회전 쿼터니언 x, y, z, w] — 클립 시작부터 1/fps초 간격
+   */
+  face?: { fps: number; channels: string[]; frames: number[][]; source: string };
   /** scripts/retarget_vrm.py로 만든 클립의 처리 정보 (선택) */
   retarget?: {
     method: string;
