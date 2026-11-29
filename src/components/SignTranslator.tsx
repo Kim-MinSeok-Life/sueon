@@ -193,7 +193,7 @@ export default function SignTranslator() {
     if (cached) return { ...cached, llmNotes: [...(cached.llmNotes ?? []), "같은 문장의 이전 LLM 결과 사용(캐시)"] };
     try {
       const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: input }), signal: AbortSignal.timeout(8000) });
+        body: JSON.stringify({ text: input }), signal: AbortSignal.timeout(6000) });
       const payload = await res.json() as { candidate?: unknown; error?: string };
       if (!res.ok) return { ...rule, llmNotes: [`LLM 사용 못 함(${payload.error ?? res.status}) → 규칙 분석`] };
       const plan = verifyCandidate(input, parseCandidate(payload.candidate), lex, rule).plan;
