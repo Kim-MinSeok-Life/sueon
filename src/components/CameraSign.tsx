@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import type { HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { assignHands, frameFeature, handsRaised, toPx } from "@/lib/signRecognition/features";
 import { SignSegmenter } from "@/lib/signRecognition/segmenter";
-import { classifyContinuous, type TemplateSet } from "@/lib/signRecognition/classifier";
+import { classify, classifyContinuous, type TemplateSet } from "@/lib/signRecognition/classifier";
 
 interface VocabEntry { gloss: string; korean: string; verified: boolean }
 type Phase = "intro" | "loading" | "running" | "denied" | "unsupported" | "error";
@@ -76,9 +76,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       if (!tplRes.ok) throw new Error("인식 견본을 불러오지 못했어요.");
       const set = (await tplRes.json()) as TemplateSet;
       const vocab = vocabRes.ok ? ((await vocabRes.json()).entries as VocabEntry[]) : [];
-      const verified = vocab.filter((v) => v.verified && set.words[v.gloss]);
-      if (!verified.length) throw new Error("아직 검증을 통과한 인식 단어가 없어요.");
-      const korean = new Map(verified.map((v) => [v.gloss, v.korean]));
+      // 견본이 있는 말은 모두 알아본다. 국립국어원 사전 대조를 통과한 말(verified)은 그대로, 아닌 말은 '(표준 대조 전)'을 붙여 구분한다
+      const all = Object.keys(set.words);
+      if (!all.length) throw new Error("인식 견본이 비어 있어요.");
+      const korean = new Map(vocab.map((v) => [v.gloss, v.korean]));
+      const isVerified = new Set(vocab.filter((v) => v.verified).map((v) => v.gloss));
+      // 손을 내리지 않고 이어 한 여러 단어 나누기는 계산이 많아, 검증된 말·문장 견본·시나리오 말로만 시험한다
+      const splitVocab = all.filter((g) => isVerified.has(g) || korean.has(g) || g.includes(" "));
       const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
       const make = async <T,>(fn: (delegate: "GPU" | "CPU") => Promise<T>) => { try { return await fn("GPU"); } catch { return fn("CPU"); } };
       const hand: HandLandmarker = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, {
@@ -111,10 +115,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         }
         setSigning(seg.isSigning);
         if (done) {
-          // 손을 내리지 않고 이어서 한 여러 단어도 나눠 본다(짧은 구간은 한 단어로만 비교)
-          const { words: found } = classifyContinuous(done, set, { vocabulary: verified.map((v) => v.gloss), maxDistance: MAX_DISTANCE });
+          // ① 전체 견본과 한 단어(또는 문장 견본)로 비교 ② 이어 한 여러 단어로 나눠 비교 → 더 잘 맞는 쪽
+          const one = classify(done, set, { vocabulary: all, maxDistance: MAX_DISTANCE }).best;
+          const multi = classifyContinuous(done, set, { vocabulary: splitVocab, maxDistance: MAX_DISTANCE }).words;
+          const mean = multi.length ? multi.reduce((a, b) => a + b.distance, 0) / multi.length : Infinity;
+          const found = multi.length > 1 && (!one || mean < one.distance - 0.02) ? multi : one ? [one] : [];
           if (found.length) {
-            setLast(found.map((b) => `${b.word} (차이 ${b.distance.toFixed(2)})`).join(" · "));
+            setLast(found.map((b) => `${b.word}${isVerified.has(b.word) ? "" : " (표준 대조 전)"} (차이 ${b.distance.toFixed(2)})`).join(" · "));
             setWords((ws) => [...ws, ...found.map((b) => b.word)]);
           } else {
             setLast("알아보지 못했어요. 다시 해 주세요.");

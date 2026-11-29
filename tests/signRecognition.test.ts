@@ -97,8 +97,9 @@ test("여러 단어 나누기: 손을 내리지 않고 이어 한 실제 문장(
   const fx = JSON.parse(readFileSync(new URL("./fixtures/continuous_signs.json", import.meta.url), "utf8")) as { items: { take: string; gloss: string[]; frames: number[][] }[] };
   const vocab = ["맞다", "여기", "있다", "여기 있다", "괜찮다", "무엇", "곳", "내리다"];
   for (const it of fx.items) {
-    assert.ok(!Object.values(set.words).flat().some((t) => t.take === it.take), `${it.take}는 견본에 없어야 함`);
-    const r = classifyContinuous(it.frames, set, { vocabulary: vocab, maxDistance: 0.6 }).words.map((w) => w.word);
+    // 시험 촬영본으로 만든 견본(문장 견본 포함)은 빼고 비교한다(정답을 미리 본 시험이 되지 않게)
+    const held: TemplateSet = { ...set, words: Object.fromEntries(Object.entries(set.words).map(([w, ts]) => [w, ts.filter((t) => t.take !== it.take)])) };
+    const r = classifyContinuous(it.frames, held, { vocabulary: vocab, maxDistance: 0.6 }).words.map((w) => w.word);
     assert.deepEqual(r, it.gloss, it.take);
   }
 });
