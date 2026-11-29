@@ -14,7 +14,7 @@
  *
  * 공급자별 호출 코드는 서버 전용 파일 llmProviders.ts에 있다. 이 파일은 브라우저·서버·테스트 어디서나 쓴다.
  */
-import { findMotion, isWhWord, numberGloss, orderTokens, predicateStems, resolveToken, strip, SYNONYMS, type Lexicon, type PlanToken, type SignPlan } from "./planner.ts";
+import { findMotion, isWhWord, numberGloss, orderTokens, predicateStems, resolveToken, senseLabels, strip, SYNONYMS, type Lexicon, type PlanToken, type SignPlan } from "./planner.ts";
 
 /** LLM이 돌려줘야 하는 형식(정리 후) */
 export interface LlmCandidate {
@@ -68,6 +68,7 @@ export function buildSystemPrompt(allowed: string[]): string {
     "4. 사람·장소 이름처럼 지문자가 필요한 고유명사는 fingerspell: true로 표시한다.",
     "5. 어순: 시간 표현은 앞, 의문사(무엇·어디·언제·누구·왜·얼마·몇·방법)는 끝, 부정은 동사 뒤. 방향·방면·쪽은 단어로 쓰지 않는다('가다'로 나타냄).",
     "6. 뜻이 여러 개인 단어(예: 배)에만 sense에 분류 한 단어를 적는다(예: 교통, 신체, 과일). 다른 단어에는 sense를 쓰지 않는다.",
+    "6-1. '시간'은 걸리는 길이·늦어짐(한 시간, 지연)이면 sense를 '길이', 정해진 시각(도착 시간, 막차 시간)이면 '시각'으로 적는다.",
     "7. 같은 단어가 문장에 여러 번 나오면 나온 만큼 따로 쓰고 각각 sense를 적는다. 한 단어를 겹쳐 쓰지 않는다(오다오다 ✗).",
     "8. 음성 인식 오류·오타·띄어쓰기 오류(예: 택씨→택시, 학교를간다→학교 가다, 휴정합니다→추정합니다)는 문맥에 맞게 고쳐서 쓴다.",
     "8-1. 대화는 주로 지하철·버스·길 안내 상황이다. 소리가 비슷해 잘못 들린 말은 지우지 말고 이 상황에 맞는 말로 고친다(예: 박명·방명→방면, 구호선→9호선, 편이점→편의점, 지현→지연).",
@@ -140,11 +141,13 @@ function sameOnset(a: string, b: string) {
 function applySenseHint(t: PlanToken, hint: string, lex: Lexicon): string | null {
   const entries = lex.senses.get(t.lemma);
   if (!entries || entries.length < 2) return null;
-  const hit = entries.find((e) => e.c.includes(hint));
+  // ① 사전 분류(교통·신체…)로 맞춰 본다 ② 분류가 같은 말(시간: 길이/시각)은 뜻 이름으로 맞춰 본다
+  const byLabel = senseLabels(t.lemma).find((l) => l.label.includes(hint) || hint.includes(l.label));
+  const hit = entries.find((e) => e.c.includes(hint)) ?? (byLabel ? entries.find((e) => e.id === byLabel.id) : undefined);
   if (!hit) return `'${t.lemma}' 뜻 힌트 '${hint}'가 사전 분류와 맞지 않아 규칙 선택을 유지`;
   if (t.sense?.id === hit.id) return null;
   const prev = t.sense;
-  t.sense = { id: hit.id, category: hit.c, handshape: hit.h, reason: `LLM 뜻 제안(사전 분류 '${hint}' 일치)` };
+  t.sense = { id: hit.id, category: hit.c, handshape: hit.h, reason: byLabel && !hit.c.includes(hint) ? `LLM 뜻 제안('${hint}' → 사전 #${hit.id} ${byLabel.label})` : `LLM 뜻 제안(사전 분류 '${hint}' 일치)` };
   t.alternatives = entries.filter((e) => e.id !== hit.id).map((e) => ({ id: e.id, category: e.c }));
   // 동작의 뜻이 바뀐 뜻과 다르면 재생하지 않는다(규칙 분석과 같은 원칙)
   const borrowed = !lex.motions.has(strip(t.lemma));
@@ -155,7 +158,8 @@ function applySenseHint(t: PlanToken, hint: string, lex: Lexicon): string | null
     t.motion = undefined;
     t.note = `보유 동작은 다른 뜻이라 재생하지 않음`;
   }
-  return `'${t.lemma}' 뜻을 ${prev?.category.split(" > ").at(-1) ?? "미정"} → ${hit.c.split(" > ").at(-1)}(으)로 바꿈(LLM 제안, 사전 확인)`;
+  const name = (id?: number, c?: string) => senseLabels(t.lemma).find((l) => l.id === id)?.label ?? c?.split(" > ").at(-1) ?? "미정";
+  return `'${t.lemma}' 뜻을 ${name(prev?.id, prev?.category)} → ${name(hit.id, hit.c)}(으)로 바꿈(LLM 제안, 사전 확인)`;
 }
 
 /**
