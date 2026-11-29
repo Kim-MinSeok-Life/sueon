@@ -19,9 +19,13 @@ function authorized(request: NextRequest, password: string) {
   }
 }
 
+// 앱 설치(홈 화면에 추가)에 필요한 파일은 비밀번호 없이 받게 둔다: 브라우저가 이 파일들을 로그인 정보 없이 요청하기 때문. 민감한 내용 없음
+const INSTALL_FILES = ["/manifest.webmanifest", "/sw.js", "/icons/"];
+
 export function proxy(request: NextRequest) {
   const password = process.env.SUEON_ACCESS_PASSWORD;
-  if (password && !authorized(request, password)) {
+  const installFile = INSTALL_FILES.some((p) => request.nextUrl.pathname === p || (p.endsWith("/") && request.nextUrl.pathname.startsWith(p)));
+  if (password && !installFile && !authorized(request, password)) {
     return new NextResponse("비밀번호가 필요합니다.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="SUEON test", charset="UTF-8"' } });
   }
   const path = request.nextUrl.pathname;
