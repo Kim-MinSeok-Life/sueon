@@ -33,7 +33,7 @@ test("시나리오에 없는 문장은 원본 문장 재생으로 넘기지 않�
 
 test("시나리오 1: 모든 수어 줄의 단어가 사전 대조 2인 일치로 기록되어 있다", () => {
   const sc = set.scenarios.find((s) => s.id === "subway")!;
-  assert.deepEqual(sc.lines.map((l) => l.korean), ["도움이 필요하세요?", "서울역 가는 방향이 여기예요?", "반대편으로 가셔야 해요", "반대편으로 어떻게 가요?", "길 안내해 드릴까요?", "감사합니다"]);
+  assert.deepEqual(sc.lines.map((l) => l.korean), ["도움이 필요하세요?", "서울역 가는 방향이 여기예요?", "반대편으로 건너가셔야 해요", "반대편으로 어떻게 건너가요?", "길 안내해 드릴까요?", "감사합니다"]);
   for (const l of sc.lines) assert.ok(!/애매|다름/.test(l.verification.words), `${l.korean}: ${l.verification.words}`);
 });
 
