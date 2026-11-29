@@ -166,12 +166,48 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
       // 세로 화면에서는 전신 대신 상반신을 보여 주고, 손 확대는 사용자에게 선택권을 준다.
       const narrow = w < 500;
       const middle = w >= 500 && w < 800;
-      const close = viewModeRef.current === "hands";
-      camera.position.z = narrow ? (close ? 1.95 : 2.4) : middle ? (close ? 1.75 : 2.2) : (close ? 1.55 : 1.95);
-      const focusY = close ? 1.28 : 1.27;
-      camera.position.y = focusY + 0.04;
-      camera.lookAt(0, focusY, 0);
       camera.updateProjectionMatrix();
+      // 손 확대 모드에서는 매 프레임 손을 따라가는 카메라(followHands)가 위치를 정한다
+      if (viewModeRef.current === "hands") { handCam.snap = true; return; }
+      camera.position.set(0, 1.31, narrow ? 2.4 : middle ? 2.2 : 1.95);
+      camera.lookAt(0, 1.27, 0);
+    };
+    // 손 확대: 두 손(손목·손가락 끝)을 감싸는 상자를 매 프레임 계산해 손만 화면을 채우게 카메라를 옮긴다.
+    // 손이 빠르게 움직여도 화면이 흔들리지 않게 목표 위치로 부드럽게 따라가고, 모드를 켠 직후에는 바로 맞춘다.
+    const HAND_POINTS = ["Hand", "ThumbDistal", "IndexDistal", "MiddleDistal", "LittleDistal"] as const;
+    const handCam = { snap: true, center: new THREE.Vector3(0, 1.1, 0), dist: 0.8 };
+    const tmpV = new THREE.Vector3();
+    const box = new THREE.Box3();
+    const followHands = (dt: number) => {
+      const model = vrm;
+      if (!model || viewModeRef.current !== "hands") return;
+      // 쉬고 있는 손(손목이 엉덩이 높이 근처로 내려간 손)은 빼고 수어 중인 손만 잡는다. 둘 다 쉬면 둘 다 잡는다
+      const hipsY = model.humanoid.getRawBoneNode("hips")?.getWorldPosition(tmpV).y ?? 0.9;
+      const sides = (["left", "right"] as const).map((side) => {
+        const b = new THREE.Box3();
+        for (const p of HAND_POINTS) {
+          const node = model.humanoid.getRawBoneNode(`${side}${p}` as Parameters<typeof model.humanoid.getRawBoneNode>[0]);
+          if (node) b.expandByPoint(node.getWorldPosition(tmpV));
+        }
+        return { b, resting: b.isEmpty() || b.getCenter(tmpV).y < hipsY + 0.12 };
+      });
+      const active = sides.filter((s) => !s.b.isEmpty() && !s.resting);
+      box.makeEmpty();
+      for (const s of active.length ? active : sides) if (!s.b.isEmpty()) box.union(s.b);
+      if (box.isEmpty()) return;
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      // 손 하나도 화면 높이의 절반 이상을 차지하도록 최소 크기를 두고, 가장자리 여유를 조금 준다
+      const halfH = Math.max(0.12, size.y / 2 + 0.05);
+      const halfW = Math.max(0.12, size.x / 2 + 0.05);
+      const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const dist = Math.max(halfH / tanHalf, halfW / (tanHalf * camera.aspect)) + size.z / 2;
+      const k = handCam.snap ? 1 : Math.min(1, dt * 5);
+      handCam.snap = false;
+      handCam.center.lerp(center, k);
+      handCam.dist += (dist - handCam.dist) * k;
+      camera.position.set(handCam.center.x, handCam.center.y + 0.02, handCam.center.z + handCam.dist);
+      camera.lookAt(handCam.center);
     };
     const ro = new ResizeObserver(resize);
     ro.observe(mount);
@@ -262,6 +298,7 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
         updateFace(Math.min(dt, 0.05));
         vrm?.update(Math.min(dt, 0.05));
         skeleton?.update(player);
+        followHands(Math.min(dt, 0.05));
       }
       renderer.render(scene, camera);
     };
