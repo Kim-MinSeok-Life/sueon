@@ -13,8 +13,10 @@ const match = (s: string) => matchScenarioLine(s, planSentence(s, lex).order.map
 test("시나리오 청인 줄: 표현이 조금 달라도 같은 원본 문장 동작으로 이어진다", () => {
   assert.equal(match("길 안내해 드릴까요?")?.line.sentence, "SEN0387");
   assert.equal(match("반대편으로 건너가셔야 해요")?.line.sentence, "SEN0283");
-  // 농인 줄(서울역 가는 방향이 여기예요?)은 음성 입력이 아니라 카메라로 받으므로 음성 연결 대상이 아니다
-  assert.equal(match("서울역 가는 방향이 여기예요?"), null);
+  // 농인 줄도 정방향(글 → 수어)으로 같은 수어가 나와야 한다
+  assert.deepEqual(match("서울역 가는 방향이 여기예요?")?.line.parts?.map((p) => p.gloss), ["서울", "기차역", "가다", "여기", "맞다"]);
+  assert.equal(match("반대편으로 어떻게 건너가요?")?.line.sentence, "SEN0284");
+  assert.equal(match("감사합니다")?.line.sentence, "SEN0355");
   // 단어 동작을 잇는 줄: 사전 대조 일치 단어 동작을 순서대로
   assert.deepEqual(match("도움이 필요하세요?")?.line.parts?.map((p) => p.gloss), ["도움받다", "필요"]);
   assert.equal(match("열차 시간이 지연되고 있어요")?.line.sentence, "SEN0127");
