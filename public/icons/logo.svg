@@ -1,20 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="수어온 로고">
-  <!-- 수어온 로고: 펼친 손(수어)과 그 옆 말소리 물결(음성·글) — 손과 말이 서로 이어진다는 뜻 -->
-  <rect width="512" height="512" rx="112" fill="#0b8f86"/>
-  <g fill="#ffffff">
-    <!-- 손바닥 -->
-    <path d="M152 236 C152 214 166 204 186 204 L314 204 C334 204 346 218 346 240 L346 330 C346 392 304 432 246 432 L224 432 C178 432 152 398 152 352 Z"/>
-    <!-- 손가락 4개 -->
-    <rect x="160" y="96"  width="40" height="158" rx="20"/>
-    <rect x="210" y="70"  width="40" height="180" rx="20"/>
-    <rect x="260" y="82"  width="40" height="172" rx="20"/>
-    <rect x="310" y="118" width="36" height="140" rx="18"/>
-    <!-- 엄지 -->
-    <rect x="118" y="246" width="44" height="132" rx="22" transform="rotate(-34 160 330)"/>
-  </g>
-  <!-- 말소리 물결 -->
-  <g fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round">
-    <path d="M384 210 Q412 256 384 302"/>
-    <path d="M420 178 Q462 256 420 334" opacity=".7"/>
+  <!-- 수어온 로고: 마주한 두 손(수어로 나누는 대화). 왼손은 편 손, 오른손은 검지·중지를 편 손 -->
+  <defs>
+    <linearGradient id="hand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a8f96"/>
+      <stop offset="1" stop-color="#4b5056"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#ffffff"/>
+  <g fill="url(#hand)" transform="translate(256 262) scale(0.9) translate(-264 -290)">
+    <!-- 왼손(편 손): 손바닥 + 네 손가락 + 엄지, 오른쪽으로 살짝 기울임 -->
+    <g transform="rotate(-14 170 330)">
+      <path d="M96 300 C96 270 112 258 136 258 L214 258 C236 258 248 272 248 296 L248 368 C248 420 214 452 168 452 C124 452 96 420 96 376 Z"/>
+      <rect x="98"  y="130" width="34" height="150" rx="17"/>
+      <rect x="138" y="104" width="34" height="170" rx="17"/>
+      <rect x="178" y="112" width="34" height="164" rx="17"/>
+      <rect x="216" y="140" width="32" height="140" rx="16"/>
+      <rect x="236" y="276" width="34" height="96" rx="17" transform="rotate(38 253 324)"/>
+    </g>
+    <!-- 오른손(검지·중지를 편 손): 손바닥 + 두 손가락 + 접은 엄지 -->
+    <g transform="rotate(12 360 340)">
+      <path d="M292 330 C292 300 306 290 330 290 L398 290 C420 290 432 304 432 326 L432 384 C432 430 402 458 360 458 C320 458 292 430 292 390 Z"/>
+      <rect x="320" y="150" width="36" height="170" rx="18" transform="rotate(-16 338 310)"/>
+      <rect x="364" y="140" width="36" height="180" rx="18" transform="rotate(14 382 310)"/>
+      <rect x="270" y="300" width="34" height="88" rx="17" transform="rotate(-40 287 344)"/>
+    </g>
   </g>
 </svg>

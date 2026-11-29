@@ -26,9 +26,11 @@ const BLEND_IN_CHAIN = 0.25;
 const BLEND_OUT = 0.5;
 const LEAD_IN = 0.3;
 const LEAD_IN_FIRST = 0.35;
-const LEAD_IN_CHAIN = 0.2;
+// 단어 사이 옮겨 가기 0.12초·핵심 구간 여유 0: 원본 문장과 비교해 고른 값(scripts/eval_grammar_rules.ts).
+// 이어 붙인 문장 길이가 원본의 1.16배 → 1.00배(확인용 절반 1.15 → 0.98)로 맞춰짐. 손 자세 차이는 거의 그대로(23.2° → 23.1°)
+const LEAD_IN_CHAIN = 0.12;
 const DENSE_STEP = 0.05; // 키프레임 간격이 이보다 촘촘하면 촬영 기반 동작으로 본다
-const CHAIN_MARGIN = 0.05; // 연속 재생 시 수어 단어 핵심 구간 앞뒤로 남길 여유(초)
+const CHAIN_MARGIN = 0; // 연속 재생 시 수어 단어 핵심 구간 앞뒤로 남길 여유(초)
 
 interface Track {
   times: number[];
