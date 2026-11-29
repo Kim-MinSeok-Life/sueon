@@ -19,8 +19,8 @@ const FRAME_MS = 1000 / 15; // 견본과 같은 초당 15장
 // 이보다 멀면 '모르겠음'. 촬영자 교차 평가에서 정답 거리 중앙값 0.32~0.39 → 여유를 두어 0.6
 const MAX_DISTANCE = 0.6;
 
-// 몸 연결선(MediaPipe Pose 번호): 어깨-팔꿈치-손목, 어깨끼리, 코-어깨 가운데
-const POSE_LINKS: [number, number][] = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24]];
+// 몸 연결선(MediaPipe Pose 번호): 어깨끼리, 어깨-팔꿈치-손목. 엉덩이는 가까이 찍으면 화면 밖이라 그리지 않는다
+const POSE_LINKS: [number, number][] = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
 // 손 연결선(MediaPipe Hand 21점): 손목에서 손가락마다
 const HAND_LINKS: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 type Pt = [number, number, number];
@@ -63,6 +63,15 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // 지금 왜 '대기'인지 알려 주는 안내(몸이 안 보임 / 손이 안 보임 / 손을 올려야 함)
   const [hint, setHint] = useState("");
+  // 카메라 확대·축소(기기가 지원할 때만): 시작은 가장 넓게. 가까이 마주 선 상대의 상반신과 두 손이 다 들어오게
+  const [zoom, setZoom] = useState<{ min: number; max: number; step: number; value: number } | null>(null);
+  const changeZoom = (dir: 1 | -1) => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || !zoom) return;
+    const step = Math.max(zoom.step, (zoom.max - zoom.min) / 8);
+    const value = Math.min(zoom.max, Math.max(zoom.min, zoom.value + dir * step));
+    track.applyConstraints({ advanced: [{ zoom: value } as MediaTrackConstraintSet] }).then(() => setZoom({ ...zoom, value })).catch(() => {});
+  };
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef(0);
   const stopRef = useRef(false);
@@ -103,6 +112,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: face, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
         streamRef.current = stream;
         video.srcObject = stream;
+        setZoom(null);
+        const track = stream.getVideoTracks()[0];
+        const zc = (track.getCapabilities?.() as { zoom?: { min: number; max: number; step: number } } | undefined)?.zoom;
+        if (zc && zc.max > zc.min) {
+          await track.applyConstraints({ advanced: [{ zoom: zc.min } as MediaTrackConstraintSet] }).catch(() => {});
+          setZoom({ min: zc.min, max: zc.max, step: zc.step || 0.1, value: zc.min });
+        }
       }
       const [vision, tplRes, vocabRes] = await Promise.all([
         import("@mediapipe/tasks-vision"),
@@ -121,9 +137,14 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       const splitVocab = all.filter((g) => isVerified.has(g) || korean.has(g) || g.includes(" "));
       const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
       const make = async <T,>(fn: (delegate: "GPU" | "CPU") => Promise<T>) => { try { return await fn("GPU"); } catch { return fn("CPU"); } };
-      const hand: HandLandmarker = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: "/models/mediapipe/hand_landmarker.task", delegate }, runningMode: "VIDEO", numHands: 2,
-      }));
+      // 손 찾기는 기준을 조금 낮춘다(먼 거리·어두운 옷 앞의 손도 잡게). 일부 휴대폰에서 GPU로 몸과 손을 같이 돌리면
+      // 손이 하나도 안 잡히는 경우가 있어, 몸은 보이는데 손이 계속 안 잡히면 손 찾기를 CPU로 바꿔 다시 만든다
+      const handOptions = (delegate: "GPU" | "CPU") => ({
+        baseOptions: { modelAssetPath: "/models/mediapipe/hand_landmarker.task", delegate }, runningMode: "VIDEO" as const, numHands: 2,
+        minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
+      });
+      let hand: HandLandmarker = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, handOptions(delegate)));
+      let handOnCpu = false, bodyNoHand = 0, swapping = false;
       const pose: PoseLandmarker = await make((delegate) => vision.PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: "/models/mediapipe/pose_landmarker_lite.task", delegate }, runningMode: "VIDEO",
       }));
@@ -140,6 +161,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         const w = video.videoWidth, h = video.videoHeight;
         const pr = pose.detectForVideo(video, now);
         const hr = hand.detectForVideo(video, now);
+        if (!handOnCpu && !swapping) {
+          bodyNoHand = pr.landmarks[0] && !hr.landmarks.length ? bodyNoHand + 1 : hr.landmarks.length ? -1e9 : bodyNoHand;
+          if (bodyNoHand > 60) {
+            swapping = true;
+            vision.HandLandmarker.createFromOptions(fileset, handOptions("CPU")).then((h) => { hand.close(); hand = h; handOnCpu = true; }).catch(() => {}).finally(() => { swapping = false; });
+          }
+        }
         const P = pr.landmarks[0] ? toPx(pr.landmarks[0], w, h) : null;
         const hands = P ? assignHands(P, hr.landmarks.map((l) => toPx(l, w, h))) : { R: null, L: null };
         const f = P ? frameFeature(P, hands) : null;
@@ -247,6 +275,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             <button type="button" className="primary" disabled={!text} onClick={() => onText(text)}>입력칸으로 보내기</button>
             <button type="button" disabled={!words.length} onClick={() => setWords((w) => w.slice(0, -1))}>한 단어 지우기</button>
             <button type="button" onClick={() => { const f = facing === "user" ? "environment" : "user"; setFacing(f); void start(f); }}>카메라 전환</button>
+            {zoom && (
+              <div className="camsign-zoom">
+                <button type="button" onClick={() => changeZoom(-1)} disabled={zoom.value <= zoom.min}>－ 넓게</button>
+                <span>{zoom.value.toFixed(1)}배</span>
+                <button type="button" onClick={() => changeZoom(1)} disabled={zoom.value >= zoom.max}>＋ 가깝게</button>
+              </div>
+            )}
             <button type="button" onClick={() => { stop(); setPhase("intro"); setMessage(""); setWords([]); setLast(""); }}>끄기</button>
           </div>
         </>
