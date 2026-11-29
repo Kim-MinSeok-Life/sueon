@@ -52,9 +52,26 @@ Part 2. Data derived from third-party datasets
     Text   : public/ksl/dictionary.json is converted (format only) from
              "한국수어사전 한국어대응표현정보", Public Data Portal dataset 15135637,
              published with no restriction on scope of use (이용허락범위 제한 없음).
-    Videos : Dictionary videos are NOT included in this repository or the app.
-             The development-only review screen plays videos directly from
-             sldict.korean.go.kr and does not store them.
+    Videos : Dictionary videos are NOT included in this repository or the app,
+             and no avatar motion was created from them. All avatar motions come
+             from the 외부 데이터 dataset (2.1).
+             The team uses the videos only as the standard for checking whether
+             each avatar motion matches the dictionary sign:
+               - Internal visual comparison on team PCs. For some videos, hand/body
+                 joint coordinates were extracted only to aid this comparison.
+                 Neither the videos nor the extracted coordinates are published,
+                 distributed, or included in the app.
+               - The development-only review screen (src/app/compare/,
+                 src/app/api/nikl-video/route.ts) plays videos directly from
+                 sldict.korean.go.kr and does not store them. It is disabled
+                 in production builds.
+             The verification results (dictionary entry number and a match /
+             unclear / different verdict for each motion) are recorded in
+             public/motions/extsrc_gloss/senses.json. Motions judged "different"
+             from the dictionary are not played in the app.
+             Usage permission for the videos has been requested from the National
+             Institute of Korean Language; this section will be updated according
+             to its answer.
 
 2.3 National Institute of Korean Language — 「한국수어 문법」 (2021)
     Used only as a reference for grammar checks; results are cited, and no text
