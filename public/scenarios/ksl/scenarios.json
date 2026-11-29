@@ -99,27 +99,35 @@
     },
     {
      "speaker": "hearing",
-     "korean": "반대편으로 건너가셔야 해요",
+     "korean": "아니요, 반대편으로 건너가셔야 해요",
      "variants": [
-      "반대편으로 가셔야 해요",
-      "반대편으로 건너가셔야 해요",
-      "아니요 반대편으로 가셔야 해요",
+      "아니요 반대편으로 건너가셔야 해요",
       "아니요, 반대편으로 가셔야 해요",
-      "아니요, 반대편으로 건너가셔야 해요"
+      "아니요 반대편으로 가셔야 해요"
      ],
-     "type": "sentence",
-     "sentence": "SEN0283",
-     "motion": "/motions/scenario/SEN0283.json",
+     "type": "composed",
      "glosses": [
+      "아니요(고개 젓기)",
       "지하철",
       "반대",
       "건너다",
       "가다"
      ],
+     "parts": [
+      {
+       "gloss": "아니요(고개 젓기)",
+       "motion": "/motions/gesture/headshake.json",
+       "dict": 0
+      },
+      {
+       "gloss": "지하철 반대 건너다 가다",
+       "motion": "/motions/scenario/SEN0283.json",
+       "dict": 0
+      }
+     ],
      "verification": {
-      "words": "지하철 #9855·반대 #7790·건너다 #11219·가다 #11796 모두 일치(2인 판정, 촬영자 2명 모두 같음)",
-      "grammar": "평서",
-      "agreement": "14/16"
+      "words": "고개 젓기 = 아니요(「한국수어 문법」 부정 표지 {고개좌우로흔들기}) + 원본 문장 SEN0283(지하철 #9855·반대 #7790·건너다 #11219·가다 #11796 모두 2인 일치)",
+      "grammar": "평서"
      }
     },
     {
@@ -178,6 +186,31 @@
     },
     {
      "speaker": "deaf",
+     "korean": "네",
+     "variants": [
+      "예",
+      "네 좋아요"
+     ],
+     "type": "composed",
+     "glosses": [
+      "네(고개 끄덕임)"
+     ],
+     "parts": [
+      {
+       "gloss": "네(고개 끄덕임)",
+       "motion": "/motions/gesture/nod.json",
+       "dict": 0
+      }
+     ],
+     "recognize": [
+      "네(고개 끄덕임)"
+     ],
+     "verification": {
+      "words": "사전 '예'(#10824)는 있으나 원본 동작이 없어 고개 끄덕임으로(「한국수어 문법」: '네'의 의미로 고개를 끄덕임)"
+     }
+    },
+    {
+     "speaker": "deaf",
      "korean": "감사합니다",
      "type": "sentence",
      "sentence": "SEN0355",
@@ -192,6 +225,54 @@
       "words": "감사합니다 #2372 일치(문장 촬영 기준 재판정)",
       "grammar": "평서",
       "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "아니요",
+     "variants": [
+      "아니에요",
+      "아뇨"
+     ],
+     "type": "composed",
+     "glosses": [
+      "아니요(고개 젓기)"
+     ],
+     "parts": [
+      {
+       "gloss": "아니요(고개 젓기)",
+       "motion": "/motions/gesture/headshake.json",
+       "dict": 0
+      }
+     ],
+     "recognize": [
+      "아니요(고개 젓기)"
+     ],
+     "verification": {
+      "words": "사전 '아니다'(#24036)와 같은 원본 동작이 없어 고개 젓기로(「한국수어 문법」 부정 표지)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "반대편으로 건너가셔야 해요",
+     "variants": [
+      "반대편으로 가셔야 해요",
+      "지하철 반대편으로 건너가세요",
+      "반대편으로 건너가세요"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0283",
+     "motion": "/motions/scenario/SEN0283.json",
+     "glosses": [
+      "지하철",
+      "반대",
+      "건너다",
+      "가다"
+     ],
+     "verification": {
+      "words": "지하철 #9855·반대 #7790·건너다 #11219·가다 #11796 모두 일치(2인 판정, 촬영자 2명 모두 같음)",
+      "grammar": "평서",
+      "agreement": "14/16"
      }
     }
    ],

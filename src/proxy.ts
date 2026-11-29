@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 //    공개 전 시험 서버를 정해진 사람만 쓰게 할 때 배포 설정에만 넣는다. 값이 없으면(로컬 개발 등) 잠그지 않는다.
 // ② 외부 데이터 파생 데이터 차단: 공개 배포 권한을 확인하지 않은 외부 데이터 파생 동작·견본은 운영 모드에서 기본적으로 막는다.
 //    시나리오 문장 통째 동작(/motions/scenario)과 카메라 인식 견본(/signs)도 같은 규칙.
-const ExtSrc_DERIVED = ["/motions/sample/", "/motions/stabilized/", "/motions/extsrc_real02/", "/motions/extsrc_gloss/", "/motions/scenario/", "/signs/"];
+const ExtSrc_DERIVED = ["/motions/sample/", "/motions/stabilized/", "/motions/extsrc_real02/", "/motions/extsrc_gloss/", "/motions/scenario/", "/motions/gesture/", "/signs/"];
 
 function authorized(request: NextRequest, password: string) {
   const header = request.headers.get("authorization") ?? "";
