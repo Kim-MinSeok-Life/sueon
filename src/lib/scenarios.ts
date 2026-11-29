@@ -18,7 +18,7 @@ export interface ScenarioLine {
   verification: Record<string, string>;
   needs_decision?: boolean;
 }
-export interface Scenario { id: string; title: string; status: string; lines: ScenarioLine[] }
+export interface Scenario { id: string; title: string; status: string; setup?: string[]; lines: ScenarioLine[] }
 export interface ScenarioSet { format: string; sign_language: string; scenarios: Scenario[] }
 
 export const normalizeKorean = (s: string) => s.replace(/[\s.,!?~·"'“”‘’]/g, "");
@@ -27,15 +27,18 @@ export function matchScenarioLine(input: string, lemmas: string[], set: Scenario
   { scenario: Scenario; line: ScenarioLine; by: "text" | "glosses" } | null {
   if (!set) return null;
   const n = normalizeKorean(input);
+  // 물음표로 끝난 입력은 질문형 원본 문장에만 잇는다(같은 단어의 평서형 촬영을 질문에 쓰면 질문 표정이 빠진다)
+  const asked = /[?？]\s*$/.test(input.trim());
+  const fits = (line: ScenarioLine) => !asked || !!line.question;
   for (const scenario of set.scenarios) {
     for (const line of scenario.lines) {
-      if (line.speaker !== "hearing" || line.type !== "sentence" || !line.motion) continue;
+      if (line.speaker !== "hearing" || line.type !== "sentence" || !line.motion || !fits(line)) continue;
       if ([line.korean, ...(line.variants ?? [])].some((v) => normalizeKorean(v) === n)) return { scenario, line, by: "text" };
     }
   }
   for (const scenario of set.scenarios) {
     for (const line of scenario.lines) {
-      if (line.speaker !== "hearing" || line.type !== "sentence" || !line.motion || !line.glosses) continue;
+      if (line.speaker !== "hearing" || line.type !== "sentence" || !line.motion || !line.glosses || !fits(line)) continue;
       if (lemmas.length === line.glosses.length && lemmas.every((l, i) => l === line.glosses![i])) return { scenario, line, by: "glosses" };
     }
   }

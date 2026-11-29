@@ -25,7 +25,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const [signing, setSigning] = useState(false);
   const [words, setWords] = useState<string[]>([]);
   const [last, setLast] = useState<string>("");
-  const [facing, setFacing] = useState<"user" | "environment">("user");
+  // 처음에는 상대(농인)를 찍는 뒤쪽 카메라. 노트북처럼 카메라가 하나뿐이면 브라우저가 있는 카메라를 쓴다
+  const [facing, setFacing] = useState<"user" | "environment">("environment");
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef(0);

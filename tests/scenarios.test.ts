@@ -11,10 +11,16 @@ const lex = buildLexicon({ glossItems: read("motions/aihub_gloss/index.json").it
 const match = (s: string) => matchScenarioLine(s, planSentence(s, lex).order.map((t) => t.lemma), set);
 
 test("시나리오 청인 줄: 표현이 조금 달라도 같은 원본 문장 동작으로 이어진다", () => {
+  assert.equal(match("길 안내해 드릴까요?")?.line.sentence, "SEN0387");
+  assert.equal(match("반대편으로 건너가셔야 해요")?.line.sentence, "SEN0283");
+  assert.equal(match("도움이 필요하세요?")?.line.sentence, "SEN0182");
+  assert.equal(match("창문 내려 드릴게요")?.line.sentence, "SEN0501");
+  assert.equal(match("창문 다시 올려 드릴게요")?.line.sentence, "SEN0506");
+});
+
+test("같은 단어라도 질문(물음표)이면 질문형 원본, 평서면 평서형 원본", () => {
   assert.equal(match("여기서 내리는 거 맞아요?")?.line.sentence, "SEN0788");
-  assert.equal(match("여기서  내리는 게 맞아요")?.line.sentence, "SEN0788");
-  assert.equal(match("엘리베이터는 어디예요?")?.line.sentence, "SEN0996");
-  assert.equal(match("고맙습니다")?.line.sentence, "SEN0355");
+  assert.equal(match("네, 여기서 내리는 거 맞아요")?.line.sentence, "SEN0359");
 });
 
 test("시나리오에 없는 문장은 원본 문장 재생으로 넘기지 않는다", () => {
@@ -31,12 +37,12 @@ test("시나리오 원본 문장 동작 파일과 수어 순서가 데이터와 
   }
 });
 
-test("맥락 시나리오(조합 문장): 분석기가 기대한 뜻 번호를 고른다", () => {
-  const sc = set.scenarios.find((s) => s.id === "homonym")!;
-  for (const line of sc.lines) {
-    const order = planSentence(line.korean, lex).order;
-    assert.deepEqual(order.map((t) => [t.lemma, t.sense?.id]), line.expect, line.korean);
-  }
+test("버스 시나리오: 같은 '내리다'가 창문(SEN0501)과 하차(SEN0359)에서 서로 다른 원본 수어로 재생된다", () => {
+  const bus = set.scenarios.find((s) => s.id === "bus")!;
+  const win = bus.lines.find((l) => l.sentence === "SEN0501")!, off = bus.lines.find((l) => l.sentence === "SEN0359")!;
+  assert.ok(win.glosses?.includes("내리다") && off.glosses?.includes("내리다"));
+  const seg = (sid: string) => read(`motions/scenario/${sid}.json`).retarget.gloss_segments.find((g: [string]) => g[0] === "내리다");
+  assert.ok(seg("SEN0501") && seg("SEN0359"), "두 문장 모두 '내리다' 구간이 있어야 함");
 });
 
 test("원본 얼굴 트랙: 의문 문장은 눈썹이 올라가고(최대 0.4 이상), 평서 문장은 0.3 이하 (기준: 의문형 표시 문장 평균 +30%, 평서 +8% → 가중치 0.86 vs 0.23)", () => {

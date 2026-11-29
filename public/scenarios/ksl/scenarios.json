@@ -1,21 +1,301 @@
 {
  "format": "sueon-scenarios/v1",
  "sign_language": "ksl",
- "note": "시연 시나리오. 청인 줄은 아바타가 수어로, 농인 줄은 사람이 수어하고 카메라가 글로 바꾼다. 'sentence' 줄은 AI-Hub 실제 농인 문장 촬영을 통째로 재생(단어 이어 붙이기 아님). 단어 판정: 국립국어원 한국수어사전 영상과 대조(작업자·독립 검토자·원본 좌표 수치). 문법 판정: 국립국어원 「한국수어 문법」(2021) 규칙과 원본 얼굴 좌표.",
+ "note": "시연 시나리오. 청인 줄은 아바타가 수어로, 농인 줄은 사람이 수어하고 카메라가 글로 바꾼다. 모든 줄은 AI-Hub 실제 문장 촬영을 통째로 재생(단어 이어 붙이기 아님). 단어 판정: 국립국어원 한국수어사전 영상과 대조(작업자·독립 검토자). 문법 판정: 국립국어원 「한국수어 문법」(2021) 규칙과 원본 얼굴 좌표. agreement = 같은 문장을 같은 수어 순서로 한 촬영자 수.",
  "scenarios": [
   {
    "id": "subway",
-   "title": "지하철에서 길 묻기",
+   "title": "지하철역에서 길 묻기 (농인이 먼저 말을 검, 청인 혼자 앱 사용)",
    "status": "초안",
+   "setup": [
+    "농인: 청인의 어깨를 가볍게 톡 치거나 손을 흔든다(몸짓)",
+    "청인: \"네?\" 하다가 못 듣는 것을 알아차리고 '잠시만요' 손짓 후 앱을 켠다. 휴대폰 뒤쪽 카메라를 농인에게 향한다"
+   ],
+   "lines": [
+    {
+     "speaker": "hearing",
+     "korean": "도움이 필요하세요?",
+     "variants": [
+      "도움이 필요하세요",
+      "도와드릴까요?",
+      "도와 드릴까요?"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0182",
+     "motion": "/motions/scenario/SEN0182.json",
+     "glosses": [
+      "도움받다",
+      "가능"
+     ],
+     "question": "yesno",
+     "verification": {
+      "words": "도움받다 애매(돕다 #5447의 방향 바뀐 형태인지 미확인), 가능 대조 전",
+      "grammar": "판정의문 표정(눈썹 최대 0.69)",
+      "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "deaf",
+     "korean": "여기서 시청 가는 거 맞아요?",
+     "type": "sentence",
+     "sentence": "SEN0837",
+     "motion": "/motions/scenario/SEN0837.json",
+     "glosses": [
+      "시청",
+      "오케이"
+     ],
+     "question": "yesno",
+     "recognize": [
+      "시청",
+      "오케이"
+     ],
+     "verification": {
+      "words": "시청 #7254 일치(2인), 오케이 대조 전",
+      "grammar": "판정의문 표정(눈썹 최대 0.83)",
+      "agreement": "16/16"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "아니요",
+     "variants": [
+      "아니에요",
+      "아뇨"
+     ],
+     "type": "sentence",
+     "sentence": "SEN1045",
+     "motion": "/motions/scenario/SEN1045.json",
+     "glosses": [
+      "아니다"
+     ],
+     "verification": {
+      "words": "아니다: 애매 — 원본 영상 없이 좌표 그림만 있어 손 모양 확인 부족(#24036 후보)",
+      "grammar": "평서",
+      "agreement": "16/16"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "반대편으로 건너가셔야 해요",
+     "variants": [
+      "지하철 반대편으로 건너가세요",
+      "반대편으로 건너가세요",
+      "반대편으로 가셔야 해요"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0283",
+     "motion": "/motions/scenario/SEN0283.json",
+     "glosses": [
+      "지하철",
+      "반대",
+      "건너다",
+      "가다"
+     ],
+     "verification": {
+      "words": "지하철 #9855·반대 #7790 일치(반대는 구간 짧음), 건너다·가다 애매(움직임 경로 차이)",
+      "grammar": "평서",
+      "agreement": "14/16"
+     }
+    },
+    {
+     "speaker": "deaf",
+     "korean": "반대편으로 어떻게 가요?",
+     "type": "sentence",
+     "sentence": "SEN0284",
+     "motion": "/motions/scenario/SEN0284.json",
+     "glosses": [
+      "지하철",
+      "반대",
+      "건너다",
+      "방법"
+     ],
+     "question": "wh",
+     "recognize": [
+      "지하철",
+      "반대",
+      "건너다",
+      "방법"
+     ],
+     "verification": {
+      "words": "지하철·반대·방법 #8385 일치, 건너다 애매",
+      "grammar": "판정의문 표정(눈썹 최대 0.51)",
+      "agreement": "15/16"
+     },
+     "variants": [
+      "반대편으로 어떻게 건너가요?",
+      "반대편으로 가려면 어떻게 가요?"
+     ]
+    },
+    {
+     "speaker": "hearing",
+     "korean": "길 안내해 드릴까요?",
+     "variants": [
+      "길 안내해 드릴까요",
+      "길을 안내해 드릴까요",
+      "길 안내 도와드릴까요"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0387",
+     "motion": "/motions/scenario/SEN0387.json",
+     "glosses": [
+      "길",
+      "안내하다",
+      "도와주다"
+     ],
+     "question": "yesno",
+     "verification": {
+      "words": "길 #6724·안내하다 #11012·도와주다 #5447 일치(검토자 판정, 안내하다는 구간 짧음)",
+      "grammar": "판정의문 표정(눈썹 최대 0.45)",
+      "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "deaf",
+     "korean": "감사합니다",
+     "type": "sentence",
+     "sentence": "SEN0355",
+     "motion": "/motions/scenario/SEN0355.json",
+     "glosses": [
+      "감사합니다"
+     ],
+     "recognize": [
+      "감사합니다"
+     ],
+     "verification": {
+      "words": "감사합니다 #2372 일치(문장 촬영 기준 재판정)",
+      "grammar": "평서",
+      "agreement": "15/16"
+     }
+    }
+   ],
+   "gestures": [
+    "5번 뒤: 농인이 고개를 끄덕인다",
+    "6번(길 안내) 뒤: 청인이 따라오라는 손짓을 한다(원본 문장 없음 — 몸짓)"
+   ]
+  },
+  {
+   "id": "bus",
+   "title": "버스 안에서 (같은 말 '내리다', 다른 수어)",
+   "status": "초안",
+   "setup": [
+    "농인이 덥다는 듯 창문 쪽을 본다(몸짓)"
+   ],
+   "lines": [
+    {
+     "speaker": "hearing",
+     "korean": "창문 내려 드릴게요",
+     "variants": [
+      "창문 내려 드릴까요",
+      "창문을 내려 드릴게요",
+      "창문 내릴게요"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0501",
+     "motion": "/motions/scenario/SEN0501.json",
+     "glosses": [
+      "유리",
+      "내리다"
+     ],
+     "verification": {
+      "words": "유리 #12010 일치. 내리다(창문을 내림)는 사전 표제어 없음 — 하차(#6177)와 다른 수어임을 확인(검토자)",
+      "grammar": "평서",
+      "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "deaf",
+     "korean": "감사합니다",
+     "type": "sentence",
+     "sentence": "SEN0355",
+     "motion": "/motions/scenario/SEN0355.json",
+     "glosses": [
+      "감사합니다"
+     ],
+     "recognize": [
+      "감사합니다"
+     ],
+     "verification": {
+      "words": "감사합니다 #2372 일치",
+      "grammar": "평서",
+      "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "deaf",
+     "korean": "시청에서 내려요?",
+     "type": "sentence",
+     "sentence": "SEN0833",
+     "motion": "/motions/scenario/SEN0833.json",
+     "glosses": [
+      "시청",
+      "내리다"
+     ],
+     "question": "yesno",
+     "recognize": [
+      "시청",
+      "내리다"
+     ],
+     "verification": {
+      "words": "시청 #7254·내리다(하차 #6177) 일치",
+      "grammar": "판정의문 표정(눈썹 최대 0.86)",
+      "agreement": "16/16"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "네, 여기서 내리는 거 맞아요",
+     "variants": [
+      "네 여기서 내리시면 돼요",
+      "여기서 내리세요",
+      "네, 여기서 내리세요"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0359",
+     "motion": "/motions/scenario/SEN0359.json",
+     "glosses": [
+      "여기",
+      "내리다",
+      "맞다"
+     ],
+     "verification": {
+      "words": "여기 #8472·내리다(하차 #6177)·맞다 #11077 일치",
+      "grammar": "평서(눈썹 최대 0.14)",
+      "agreement": "16/16"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "창문 다시 올려 드릴게요",
+     "variants": [
+      "창문 올려 드릴게요",
+      "창문을 올려 드릴게요"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0506",
+     "motion": "/motions/scenario/SEN0506.json",
+     "glosses": [
+      "유리",
+      "올리다"
+     ],
+     "verification": {
+      "words": "유리 #12010 일치. 올리다는 사전 표제어 없음(창문 내리기와 반대 동작으로 일관)",
+      "grammar": "평서",
+      "agreement": "15/16"
+     }
+    }
+   ]
+  },
+  {
+   "id": "extra",
+   "title": "시나리오 밖 원본 문장(같은 말의 질문형)",
+   "status": "참고",
    "lines": [
     {
      "speaker": "hearing",
      "korean": "여기서 내리는 거 맞아요?",
      "variants": [
-      "여기서 내리는 거 맞아요",
-      "여기서 내리는 게 맞아요",
-      "여기서 내리면 맞아요",
-      "여기 내리는 거 맞아요"
+      "여기서 내리는 게 맞아요?",
+      "여기 내리는 거 맞아요?"
      ],
      "type": "sentence",
      "sentence": "SEN0788",
@@ -28,192 +308,8 @@
      "question": "yesno",
      "verification": {
       "words": "여기·내리다(하차 #6177)·맞다 모두 일치(2인 판정)",
-      "grammar": "판정의문문 표정: 눈썹 +32%, 턱 당김 -43% (평서문 평균 +8%)",
-      "agreement": "같은 순서로 수어한 촬영자 16명 중 16명"
-     }
-    },
-    {
-     "speaker": "deaf",
-     "korean": "맞아요",
-     "type": "sentence",
-     "sentence": "SEN1771",
-     "glosses": [
-      "맞다"
-     ],
-     "recognize": [
-      "맞다"
-     ],
-     "verification": {
-      "words": "맞다 일치(2인 판정)",
-      "grammar": "평서(눈썹 +9%)",
+      "grammar": "판정의문 표정: 눈썹 +32%, 턱 당김 -43%",
       "agreement": "16/16"
-     }
-    },
-    {
-     "speaker": "hearing",
-     "korean": "엘리베이터가 어디 있어요?",
-     "variants": [
-      "엘리베이터가 어디 있어요",
-      "엘리베이터 어디 있어요",
-      "엘리베이터는 어디예요",
-      "엘리베이터가 어디예요",
-      "엘리베이터 어디예요"
-     ],
-     "type": "sentence",
-     "sentence": "SEN0996",
-     "motion": "/motions/scenario/SEN0996.json",
-     "glosses": [
-      "엘리베이터",
-      "곳",
-      "무엇"
-     ],
-     "question": "wh",
-     "verification": {
-      "words": "엘리베이터(수치+문장 속 축소)·곳·무엇 일치",
-      "grammar": "의문사(곳+무엇 = 어디)가 문장 끝, 의문 표정 눈썹 +24% — 문법 보고서 설명의문문 예문 (3나)와 같은 구조",
-      "agreement": "16/16"
-     }
-    },
-    {
-     "speaker": "deaf",
-     "korean": "여기 있어요",
-     "type": "sentence",
-     "sentence": "SEN0175",
-     "glosses": [
-      "여기",
-      "있다"
-     ],
-     "recognize": [
-      "여기",
-      "있다"
-     ],
-     "verification": {
-      "words": "여기 일치, 있다 = 존재(#6281, 두 주먹 내림) 일치",
-      "grammar": "평서(눈썹 +5%)",
-      "agreement": "15/16"
-     }
-    },
-    {
-     "speaker": "hearing",
-     "korean": "감사합니다",
-     "variants": [
-      "감사합니다",
-      "고맙습니다",
-      "감사해요",
-      "고마워요"
-     ],
-     "type": "sentence",
-     "sentence": "SEN0355",
-     "motion": "/motions/scenario/SEN0355.json",
-     "glosses": [
-      "감사합니다"
-     ],
-     "verification": {
-      "words": "애매 — 사전은 '두 번 댄다', 원본은 0.3초 계속 닿음(두 번인지 구분 불가)",
-      "grammar": "—",
-      "agreement": "15/16"
-     },
-     "needs_decision": true
-    },
-    {
-     "speaker": "deaf",
-     "korean": "괜찮아요",
-     "type": "sentence",
-     "sentence": "SEN0187",
-     "glosses": [
-      "괜찮다"
-     ],
-     "recognize": [
-      "괜찮다"
-     ],
-     "verification": {
-      "words": "괜찮다 일치(소지만 펴서 턱에)",
-      "grammar": "평서(눈썹 +3%)",
-      "agreement": "16/16"
-     }
-    }
-   ]
-  },
-  {
-   "id": "homonym",
-   "title": "같은 말, 다른 수어 (맥락 구분)",
-   "status": "초안",
-   "lines": [
-    {
-     "speaker": "hearing",
-     "korean": "눈이 와요",
-     "type": "composed",
-     "expect": [
-      [
-       "눈",
-       5398
-      ]
-     ],
-     "verification": {
-      "words": "눈(날씨 #5398) 애매 — 손가락 번갈아 움직임 미확인",
-      "grammar": "눈(날씨) 수어에 '내림'이 들어 있어 '오다'를 따로 하지 않음(사전 #5398 설명)"
-     },
-     "needs_decision": true
-    },
-    {
-     "speaker": "hearing",
-     "korean": "눈이 아파요",
-     "type": "composed",
-     "expect": [
-      [
-       "눈",
-       5397
-      ],
-      [
-       "아프다",
-       5621
-      ]
-     ],
-     "verification": {
-      "words": "눈(신체 #5397) 일치, 아프다 일치(흔듦 수치 확인)",
-      "grammar": "명사+아프다 어순 = AI-Hub '배 아프다'(SEN0290, 16/16)와 같은 구조"
-     }
-    },
-    {
-     "speaker": "hearing",
-     "korean": "버스에서 내려요",
-     "type": "composed",
-     "expect": [
-      [
-       "버스",
-       11656
-      ],
-      [
-       "내리다",
-       6177
-      ]
-     ],
-     "verification": {
-      "words": "버스 일치(왼손 방향·앞뒤 움직임 수치 확인), 내리다(하차) 일치",
-      "grammar": "장소+내리다 = AI-Hub '명동 내리다'(SEN0416, 16/16)와 같은 구조"
-     }
-    },
-    {
-     "speaker": "hearing",
-     "korean": "화장실은 여기 있어요",
-     "type": "composed",
-     "expect": [
-      [
-       "화장실",
-       971
-      ],
-      [
-       "여기",
-       8472
-      ],
-      [
-       "있다",
-       6281
-      ]
-     ],
-     "verification": {
-      "words": "화장실·여기 일치, 있다 = 장소에 있음(#6281) 일치",
-      "grammar": "AI-Hub '여기 있다'(SEN0175)와 같은 구조에 장소 명사 추가"
      }
     }
    ]
