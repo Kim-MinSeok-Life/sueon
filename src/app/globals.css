@@ -51,7 +51,7 @@ button.primary:hover:not(:disabled) { filter: brightness(.94); background: var(-
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .app { width: min(100%, 1230px); margin: 0 auto; padding: 22px 24px 36px; }
 .masthead { display: flex; align-items: center; gap: 12px; padding: 2px 0 20px; }
-.brand-mark { flex: none; display: grid; place-items: center; width: 49px; height: 49px; border-radius: 15px; color: white; font-weight: 900; font-size: 1.2rem; background: #078e86; }
+.brand-mark { flex: none; display: block; width: 49px; height: 49px; border-radius: 12px; }
 .masthead h1 { font-size: 1.9rem; letter-spacing: -.06em; line-height: 1.1; margin: 0; font-weight: 850; }
 .masthead h1 small { color: var(--ink-soft); font-size: .46em; font-weight: 550; letter-spacing: 0; }
 .masthead p { margin: 4px 0 0; font-size: .85rem; color: var(--ink-soft); }

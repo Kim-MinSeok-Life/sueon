@@ -418,7 +418,7 @@ export default function SignTranslator() {
 
   return <main className="app">
     <header className="masthead">
-      <div className="brand-mark" aria-hidden="true">S:</div>
+      <img className="brand-mark" src="/icons/logo.svg" alt="" aria-hidden="true" />
       <div><h1>SUEO:N <small>수어온</small></h1><p>손으로 전하는 더 가까운 소통</p></div>
       <button type="button" className="lang-btn" onClick={() => setPickerOpen(true)} aria-label={`수어 종류 바꾸기 (지금: ${signLang.country} ${signLang.nameKo})`}>
         🌐 {signLang.country} · {signLang.nameKo}
