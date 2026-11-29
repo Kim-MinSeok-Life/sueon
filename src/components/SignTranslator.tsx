@@ -93,9 +93,8 @@ export default function SignTranslator() {
   const [voiceState, setVoiceState] = useState<"idle" | "listening" | "processing">("idle");
   const [voiceMessage, setVoiceMessage] = useState("");
   const [debugMode, setDebugMode] = useState(false);
-  // 검증 보기: 시험하는 사람이 단어마다 국립국어원 사전 영상·판정·뜻 선택 근거를 직접 확인하는 화면(운영에서도 켤 수 있음)
-  const [showCheck, setShowCheck] = useState(false);
-  const detail = debugMode || showCheck;
+  // 단어별 사전 대조·뜻 선택 근거는 개발 확인용(debug)에서만 보인다
+  const detail = debugMode;
   const [viewMode, setViewMode] = useState<"upper" | "hands">("upper");
   const [reply, setReply] = useState("");
   // 규칙 기반 문장 분석(직접 구현): 국립국어원 사전 + 실제 촬영 문장에서 잘라 낸 수어 단어 동작
@@ -481,8 +480,7 @@ export default function SignTranslator() {
 
       <div className="more-panel">
         {plan && <section className="result" aria-live="polite">
-          <div className="result-head"><h2>이렇게 이해했어요</h2>
-            <button type="button" className="check-toggle" aria-pressed={showCheck} onClick={() => setShowCheck(!showCheck)}>{showCheck ? "검증 숨기기" : "🔍 검증 보기"}</button></div>
+          <div className="result-head"><h2>이렇게 이해했어요</h2></div>
           {scenarioHit ? <div className="scenario-hit">
             <p className="summary">실제 사람이 이 문장을 한 번에 수어한 촬영(외부 데이터)을 그대로 옮겨 보여 드려요.</p>
             <p className="scenario-glosses">수어 순서: {scenarioHit.glosses?.join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>

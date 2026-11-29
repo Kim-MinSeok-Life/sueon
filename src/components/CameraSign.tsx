@@ -24,13 +24,14 @@ const POSE_LINKS: [number, number][] = [[11, 12], [11, 13], [13, 15], [12, 14], 
 // 손 연결선(MediaPipe Hand 21점): 손목에서 손가락마다
 const HAND_LINKS: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 type Pt = [number, number, number];
-/** 영상 위 캔버스에 관절을 그린다. 영상이 칸을 꽉 채우도록 잘려(object-fit: cover) 보이므로 같은 비율로 맞춘다 */
+/** 영상 위 캔버스에 관절을 그린다. 영상 표시 방식(전체 보기=contain, 꽉 채우기=cover)과 같은 비율로 맞춘다 */
 function drawOverlay(cv: HTMLCanvasElement | null, video: HTMLVideoElement, P: Pt[] | null, hands: Pt[][], who: { R: Pt[] | null; L: Pt[] | null }) {
   if (!cv) return;
   const cw = cv.clientWidth, ch = cv.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
   if (!cw || !ch || !vw || !vh) return;
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
-  const k = Math.max(cw / vw, ch / vh), ox = (cw - vw * k) / 2, oy = (ch - vh * k) / 2;
+  const fitAll = video.classList.contains("fit-all");
+  const k = fitAll ? Math.min(cw / vw, ch / vh) : Math.max(cw / vw, ch / vh), ox = (cw - vw * k) / 2, oy = (ch - vh * k) / 2;
   const X = (p: Pt) => ox + p[0] * k, Y = (p: Pt) => oy + p[1] * k;
   const g = cv.getContext("2d")!;
   g.clearRect(0, 0, cw, ch);
@@ -55,7 +56,6 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const [words, setWords] = useState<string[]>([]);
   const [last, setLast] = useState<string>("");
   // 마지막으로 알아본 말의 다른 후보(2·3순위). 단어가 많아 1순위가 틀릴 수 있어 눌러서 바꿀 수 있게 한다
-  const [cands, setCands] = useState<string[]>([]);
   // 처음에는 상대(농인)를 찍는 뒤쪽 카메라. 노트북처럼 카메라가 하나뿐이면 브라우저가 있는 카메라를 쓴다
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -63,6 +63,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // 지금 왜 '대기'인지 알려 주는 안내(몸이 안 보임 / 손이 안 보임 / 손을 올려야 함)
   const [hint, setHint] = useState("");
+  // 화면 보기: 전체(카메라에 찍히는 범위를 자르지 않고 다 보여 줌 = 축소) / 꽉 채우기(가운데를 크게)
+  const [fitAll, setFitAll] = useState(true);
   // 카메라 확대·축소(기기가 지원할 때만): 시작은 가장 넓게. 가까이 마주 선 상대의 상반신과 두 손이 다 들어오게
   const [zoom, setZoom] = useState<{ min: number; max: number; step: number; value: number } | null>(null);
   const changeZoom = (dir: 1 | -1) => {
@@ -193,7 +195,6 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           if (found.length) {
             setLast(found.map((b) => `${b.word}${isVerified.has(b.word) ? "" : " (표준 대조 전)"} (차이 ${b.distance.toFixed(2)})`).join(" · "));
             setWords((ws) => [...ws, ...found.map((b) => b.word)]);
-            setCands(found.length === 1 ? res.ranked.slice(1, 4).filter((c) => c.distance <= MAX_DISTANCE + 0.1).map((c) => c.word) : []);
           } else {
             setLast("알아보지 못했어요. 다시 해 주세요.");
           }
@@ -257,7 +258,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         </div>
       )}
       <div className="camsign-stage" hidden={phase !== "running" && phase !== "loading"}>
-        <video ref={videoRef} playsInline muted autoPlay className={facing === "user" ? "mirror" : ""} />
+        <video ref={videoRef} playsInline muted autoPlay className={`${facing === "user" ? "mirror" : ""}${fitAll ? " fit-all" : ""}`} />
         <canvas ref={canvasRef} className={`camsign-overlay${facing === "user" ? " mirror" : ""}`} aria-hidden="true" />
         {phase === "running" && hint && <p className="camsign-hint">{hint}</p>}
         <span className={`camsign-badge${signing ? " on" : ""}`}>{signing ? "수어 인식 중" : "대기"}</span>
@@ -267,14 +268,12 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         <>
           {knownList}
           {last && <p className="camsign-last">방금: {last}</p>}
-          {cands.length > 0 && <div className="camsign-cands">혹시 이 말인가요?
-            {cands.map((c) => <button type="button" key={c} onClick={() => { setWords((ws) => [...ws.slice(0, -1), c]); setCands([]); setLast(`바꿈: ${c}`); }}>{wordsToTextRef.current([c])}</button>)}
-          </div>}
           <p className="camsign-text" aria-live="polite">{text || "인식된 말이 여기에 나와요"}</p>
           <div className="camsign-actions">
             <button type="button" className="primary" disabled={!text} onClick={() => onText(text)}>입력칸으로 보내기</button>
             <button type="button" disabled={!words.length} onClick={() => setWords((w) => w.slice(0, -1))}>한 단어 지우기</button>
             <button type="button" onClick={() => { const f = facing === "user" ? "environment" : "user"; setFacing(f); void start(f); }}>카메라 전환</button>
+            <button type="button" onClick={() => setFitAll(!fitAll)}>{fitAll ? "꽉 채워 보기" : "전체 보기(축소)"}</button>
             {zoom && (
               <div className="camsign-zoom">
                 <button type="button" onClick={() => changeZoom(-1)} disabled={zoom.value <= zoom.min}>－ 넓게</button>
