@@ -34,13 +34,14 @@ export function matchScenarioLine(input: string, lemmas: string[], set: Scenario
   const fits = (line: ScenarioLine) => !asked || !!line.question;
   for (const scenario of set.scenarios) {
     for (const line of scenario.lines) {
-      if (line.speaker !== "hearing" || !(line.motion || line.parts?.length) || !fits(line)) continue;
+      // 청인 줄·농인 줄 모두: 정방향(글·음성 → 수어)으로도 시나리오의 모든 줄이 같은 수어로 나와야 한다
+      if (!(line.motion || line.parts?.length) || !fits(line)) continue;
       if ([line.korean, ...(line.variants ?? [])].some((v) => normalizeKorean(v) === n)) return { scenario, line, by: "text" };
     }
   }
   for (const scenario of set.scenarios) {
     for (const line of scenario.lines) {
-      if (line.speaker !== "hearing" || !(line.motion || line.parts?.length) || !line.glosses || !fits(line)) continue;
+      if (!(line.motion || line.parts?.length) || !line.glosses || !fits(line)) continue;
       if (lemmas.length === line.glosses.length && lemmas.every((l, i) => l === line.glosses![i])) return { scenario, line, by: "glosses" };
     }
   }
