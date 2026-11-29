@@ -25,6 +25,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const [signing, setSigning] = useState(false);
   const [words, setWords] = useState<string[]>([]);
   const [last, setLast] = useState<string>("");
+  // 마지막으로 알아본 말의 다른 후보(2·3순위). 단어가 많아 1순위가 틀릴 수 있어 눌러서 바꿀 수 있게 한다
+  const [cands, setCands] = useState<string[]>([]);
   // 처음에는 상대(농인)를 찍는 뒤쪽 카메라. 노트북처럼 카메라가 하나뿐이면 브라우저가 있는 카메라를 쓴다
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -117,13 +119,15 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         setSigning(seg.isSigning);
         if (done) {
           // ① 전체 견본과 한 단어(또는 문장 견본)로 비교 ② 이어 한 여러 단어로 나눠 비교 → 더 잘 맞는 쪽
-          const one = classify(done, set, { vocabulary: all, maxDistance: MAX_DISTANCE }).best;
+          const res = classify(done, set, { vocabulary: all, maxDistance: MAX_DISTANCE });
+          const one = res.best;
           const multi = classifyContinuous(done, set, { vocabulary: splitVocab, maxDistance: MAX_DISTANCE }).words;
           const mean = multi.length ? multi.reduce((a, b) => a + b.distance, 0) / multi.length : Infinity;
           const found = multi.length > 1 && (!one || mean < one.distance - 0.02) ? multi : one ? [one] : [];
           if (found.length) {
             setLast(found.map((b) => `${b.word}${isVerified.has(b.word) ? "" : " (표준 대조 전)"} (차이 ${b.distance.toFixed(2)})`).join(" · "));
             setWords((ws) => [...ws, ...found.map((b) => b.word)]);
+            setCands(found.length === 1 ? res.ranked.slice(1, 4).filter((c) => c.distance <= MAX_DISTANCE + 0.1).map((c) => c.word) : []);
           } else {
             setLast("알아보지 못했어요. 다시 해 주세요.");
           }
@@ -195,6 +199,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         <>
           {knownList}
           {last && <p className="camsign-last">방금: {last}</p>}
+          {cands.length > 0 && <div className="camsign-cands">혹시 이 말인가요?
+            {cands.map((c) => <button type="button" key={c} onClick={() => { setWords((ws) => [...ws.slice(0, -1), c]); setCands([]); setLast(`바꿈: ${c}`); }}>{wordsToTextRef.current([c])}</button>)}
+          </div>}
           <p className="camsign-text" aria-live="polite">{text || "인식된 말이 여기에 나와요"}</p>
           <div className="camsign-actions">
             <button type="button" className="primary" disabled={!text} onClick={() => onText(text)}>입력칸으로 보내기</button>
