@@ -76,3 +76,18 @@ test("용언 활용: '가는'을 동작 없는 '가늘다'가 아니라 '가다'
   assert.deepEqual(planSentence("가는 게 좋아요", lex).order.map((t) => t.lemma), ["가다", "좋다"]);
   assert.deepEqual(planSentence("명동 가는 지하철", lex).order.map((t) => t.lemma), ["명동", "가다", "지하철"]);
 });
+
+test("시간: 지연·길이 문맥이면 손목 모양(#24028) 동작 v0003, 시각 문맥이면 #11301 동작 g0005", () => {
+  const long = ["열차 시간이 지연되고 있어요", "한 시간 기다렸어요", "몇 시간 걸려요?"];
+  const clock = ["도착 시간 알려 주실 수 있어요?", "막차 시간이 언제예요?", "시간이 급해요"];
+  for (const s of long) {
+    const t = tok(s, "시간");
+    assert.equal(t?.sense?.id, 24028, s);
+    assert.ok(t?.motion?.path.endsWith("/v0003.json"), `${s}: ${t?.motion?.path}`);
+  }
+  for (const s of clock) {
+    const t = tok(s, "시간");
+    assert.equal(t?.sense?.id, 11301, s);
+    assert.ok(t?.motion?.path.endsWith("/g0005.json"), `${s}: ${t?.motion?.path}`);
+  }
+});

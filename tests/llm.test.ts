@@ -167,3 +167,17 @@ test("LLM 교정 문장(text)과 말 순서가 뒤바뀐 문장", () => {
 test("LLM 후보의 방향·방면·쪽은 수어 단어에서 뺌", () => {
   assert.deepEqual(parseCandidate('{"glosses":[{"word":"종합운동장"},{"word":"방면"},{"word":"가다"}]}')?.glosses.map((g) => g.word), ["종합운동장", "가다"]);
 });
+
+test("뜻 힌트: 분류가 같은 '시간'은 LLM의 '길이/시각' 힌트로 뜻을 고른다(사전 번호로 확인)", () => {
+  const lex2 = buildLexicon({
+    glossItems: { "시간": { path: "/m/time.json" } },
+    dictionary: [
+      { id: 24028, w: [["시간"], ["한 시간"]], c: "개념 > 시간", d: true, h: "", j: null },
+      { id: 11301, w: [["시", "시간"], ["시간"]], c: "개념 > 시간", d: true, h: "", j: null },
+    ],
+  });
+  const r = verifyCandidate("시간", parseCandidate({ text: "시간", glosses: [{ word: "시간", sense: "시각" }], question: null, negation: false }), lex2, planSentence("시간", lex2));
+  const t = r?.plan.order.find((x) => x.lemma === "시간");
+  assert.equal(t?.sense?.id, 11301);
+  assert.match(t?.sense?.reason ?? "", /LLM 뜻 제안/);
+});

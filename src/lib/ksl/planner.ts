@@ -323,9 +323,21 @@ const CATEGORY_CUES: [RegExp, string[]][] = [
  * 사전 분류만으로 갈리지 않는 경우에 쓴다. 예: '있다' — 장소에 있음(존재·머무르다 #6281, 두 주먹을 내림)과
  * 사전의 '있다'(#8966, 엄지·새끼를 코끝에)가 다른 수어다. AI-Hub 농인도 "여기 있다"에서 #6281을 썼다(SEN0175).
  */
-const LEMMA_CUES: Record<string, { id: number; cues: string[] }[]> = {
-  "있다": [{ id: 6281, cues: ["여기", "저기", "거기", "곳", "안", "밖", "집", "화장실", "역", "학교", "앞", "뒤", "옆", "위", "아래", "엘리베이터", "계단", "어디"] }],
+const LEMMA_CUES: Record<string, { id: number; cues: string[]; label?: string }[]> = {
+  "있다": [{ id: 6281, label: "장소", cues: ["여기", "저기", "거기", "곳", "안", "밖", "집", "화장실", "역", "학교", "앞", "뒤", "옆", "위", "아래", "엘리베이터", "계단", "어디"] }],
+  // '시간'은 두 수어가 같은 분류(개념 > 시간)라 분류로는 못 가른다.
+  // 걸리는 길이·늦어짐(#24028, 왼 주먹 손목등에서 검지를 한 바퀴 돌림)과 정해진 시각(#11301, 왼 손바닥에 대고 검지를 돌림).
+  // 근거: AI-Hub 농인은 "열차 시간이 지연되다"(SEN0127)에서 #24028, "시간이 급하다"(SEN0013)·"도착 시간 알려 주다"에서 #11301을 썼다.
+  "시간": [
+    { id: 24028, label: "걸리는 길이", cues: ["지연되다", "지연", "늦다", "늦어지다", "걸리다", "동안", "기다리다", "오래", "길다", "짧다", "한", "두", "세", "몇", "반", "더", "넘다"] },
+    { id: 11301, label: "정해진 시각", cues: ["도착", "도착하다", "출발", "출발하다", "막차", "첫차", "언제", "알려주다", "알려받다", "알다", "모르다", "확인", "약속", "급하다", "맞다", "시계", "정하다", "바뀌다"] },
+  ],
 };
+
+/** 분류로 갈리지 않는 말의 뜻 이름(예: 시간 → 걸리는 길이 #24028 / 정해진 시각 #11301). LLM 뜻 힌트 확인용 */
+export function senseLabels(lemma: string): { id: number; label: string }[] {
+  return (LEMMA_CUES[lemma] ?? []).filter((r) => r.label).map((r) => ({ id: r.id, label: r.label! }));
+}
 
 export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon, "senses">, domain?: RegExp):
   Pick<PlanToken, "sense" | "alternatives"> & { ambiguous: boolean; cued: boolean; domain?: boolean } {
@@ -348,8 +360,9 @@ export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon,
     }
     for (const rule of LEMMA_CUES[lemma] ?? []) {
       if (rule.id !== e.id) continue;
-      const hit = context.find((c) => rule.cues.includes(c));
-      if (hit) { score += 3; reasons.push(`'${hit}'와 함께 쓰임(장소)`); }
+      // 단서가 여러 개면 조금 더 믿는다("도착까지 몇 시간 걸려요": 몇·걸리다 2개 > 도착 1개)
+      const hits = context.filter((c) => rule.cues.includes(c));
+      if (hits.length) { score += 3 + (hits.length - 1) * 0.5; reasons.push(`'${hits.join("·")}'와 함께 쓰임${rule.label ? `(${rule.label})` : ""}`); }
     }
     if (strip(e.w[0][0]) === lemma) score += 0.3;
     // AI-Hub 문장은 교통·길 안내 영역: 단서가 없을 때만 영역 뜻을 약하게 우선
@@ -399,6 +412,11 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
   const parsed: { surface: string; p: Parsed | null; typo: boolean }[] = [];
   for (let i = 0; i < words.length; i++) {
     let w = words[i];
+    // "한 시간": 사전 #24028 수어 하나가 '한 시간'을 뜻하므로 '한'을 따로 하지 않는다
+    if (w === "한" && words[i + 1]?.startsWith("시간")) {
+      reasons.push("'한 시간'은 수어 하나(사전 #24028)로 나타냄");
+      continue;
+    }
     // 더듬은 조각: "택 택시" → 뒤 단어만, "택택시" → "택시"
     if (i + 1 < words.length && words[i + 1].startsWith(w) && w.length < words[i + 1].length && !parseExact(w, lex)) {
       corrections.push({ from: w, to: "", reason: "stutter" });
