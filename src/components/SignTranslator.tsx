@@ -28,7 +28,7 @@ const legacyMotion = () => typeof window !== "undefined" && new URLSearchParams(
 // 예시 문장: 국립국어원 사전·문법과 대조해 검증한 시나리오 문장(public/scenarios/ksl/scenarios.json).
 // 앞 3개는 실제 농인 문장 촬영을 통째로 재생, 뒤 3개는 같은 말의 다른 뜻을 맥락으로 고르는 문장
 // (예전 예시의 '왼쪽'은 표준과 달라, '3호선'은 사전에 없어 뺐다)
-const EXAMPLES = SHOW_SAMPLES ? ["도움이 필요하세요?", "아니요", "반대편으로 건너가셔야 해요", "길 안내해 드릴까요?", "창문 내려 드릴게요", "네, 여기서 내리는 거 맞아요", "창문 다시 올려 드릴게요"] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
+const EXAMPLES = SHOW_SAMPLES ? ["도움이 필요하세요?", "아니요", "반대편으로 건너가셔야 해요", "길 안내해 드릴까요?", "열차 시간이 지연되고 있어요", "5분 정도요"] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
 
 type Recognition = {
   lang: string;

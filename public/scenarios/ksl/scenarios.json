@@ -174,30 +174,138 @@
    ]
   },
   {
-   "id": "bus",
-   "title": "버스 안에서 (같은 말 '내리다', 다른 수어)",
+   "id": "delay",
+   "title": "지하철 승강장: 열차 지연 안내를 못 들은 농인 (같은 말 '시간', 다른 수어)",
    "status": "초안",
    "setup": [
-    "농인이 덥다는 듯 창문 쪽을 본다(몸짓)"
+    "승강장에 열차 지연 안내 방송이 나오지만 농인은 듣지 못한다",
+    "농인이 청인을 톡 치거나 수어로 말을 건다 → 청인이 못 듣는 것을 알아차리고 앱을 켠다"
    ],
    "lines": [
     {
      "speaker": "hearing",
-     "korean": "창문 내려 드릴게요",
+     "korean": "도움이 필요하세요?",
      "variants": [
-      "창문 내려 드릴까요",
-      "창문을 내려 드릴게요",
-      "창문 내릴게요"
+      "도움이 필요하세요",
+      "도와드릴까요?",
+      "도와 드릴까요?"
      ],
      "type": "sentence",
-     "sentence": "SEN0501",
-     "motion": "/motions/scenario/SEN0501.json",
+     "sentence": "SEN0182",
+     "motion": "/motions/scenario/SEN0182.json",
      "glosses": [
-      "유리",
-      "내리다"
+      "도움받다",
+      "가능"
+     ],
+     "question": "yesno",
+     "verification": {
+      "words": "도움받다 #5447(돕다)의 방향 바뀐 형태로 일치(검토자), 가능 #12408은 앞부분(입 앞에 손)만 있고 내미는 동작이 없음 — 애매. 정확한 대체 문장 필요",
+      "grammar": "판정의문 표정(눈썹 최대 0.69)",
+      "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "deaf",
+     "korean": "열차가 아직 안 왔어요?",
+     "type": "sentence",
+     "sentence": "SEN0132",
+     "motion": "/motions/scenario/SEN0132.json",
+     "glosses": [
+      "도착",
+      "아직"
+     ],
+     "question": "yesno",
+     "recognize": [
+      "도착",
+      "아직"
      ],
      "verification": {
-      "words": "유리 #12010 일치. 내리다(창문을 내림)는 사전 표제어 없음 — 하차(#6177)와 다른 수어임을 확인(검토자)",
+      "words": "도착 #10336·아직 #3573 일치(작업자), 도착은 검토자도 일치",
+      "grammar": "판정의문 표정(눈썹 최대 0.82)",
+      "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "deaf",
+     "korean": "왜요?",
+     "type": "sentence",
+     "sentence": "SEN0341",
+     "motion": "/motions/scenario/SEN0341.json",
+     "glosses": [
+      "왜"
+     ],
+     "question": "wh",
+     "recognize": [
+      "왜"
+     ],
+     "verification": {
+      "words": "왜 #7713 일치(검지를 관자놀이에)",
+      "grammar": "의문사 질문 표정(눈썹 최대 0.80)",
+      "agreement": "16/16"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "열차 시간이 지연되고 있어요",
+     "variants": [
+      "열차가 지연되고 있어요",
+      "지연되고 있어요",
+      "열차 시간이 늦어지고 있어요"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0127",
+     "motion": "/motions/scenario/SEN0127.json",
+     "glosses": [
+      "시간",
+      "지연되다"
+     ],
+     "verification": {
+      "words": "시간 = 손목 모양 #24028(시간 길이) 일치. 지연되다: 사전 '지연'(#12486)과 다름 — 촬영자는 두 주먹을 좌우로 번갈아(세 문장 모두 같음)",
+      "grammar": "평서",
+      "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "deaf",
+     "korean": "몇 분 정도 지연돼요?",
+     "type": "sentence",
+     "sentence": "SEN0352",
+     "motion": "/motions/scenario/SEN0352.json",
+     "glosses": [
+      "시간",
+      "지연되다",
+      "몇분"
+     ],
+     "question": "wh",
+     "recognize": [
+      "시간",
+      "지연되다",
+      "몇분"
+     ],
+     "verification": {
+      "words": "시간 #24028 일치, 지연되다 사전과 다름, 몇 분 애매(턱 앞에서 하는 '분')",
+      "grammar": "판정의문 표정(눈썹 최대 0.45)",
+      "agreement": "15/16"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "5분 정도요",
+     "variants": [
+      "5분 정도 지연돼요",
+      "5분 늦어요",
+      "5분이요"
+     ],
+     "type": "sentence",
+     "sentence": "SEN0129",
+     "motion": "/motions/scenario/SEN0129.json",
+     "glosses": [
+      "시간",
+      "지연되다",
+      "5분"
+     ],
+     "verification": {
+      "words": "시간 #24028 일치, 지연되다 사전과 다름, 5분 애매(숫자 5는 엄지로 들어 있음)",
       "grammar": "평서",
       "agreement": "15/16"
      }
@@ -215,75 +323,13 @@
       "감사합니다"
      ],
      "verification": {
-      "words": "감사합니다 #2372 일치",
-      "grammar": "평서",
-      "agreement": "15/16"
-     }
-    },
-    {
-     "speaker": "deaf",
-     "korean": "시청에서 내려요?",
-     "type": "sentence",
-     "sentence": "SEN0833",
-     "motion": "/motions/scenario/SEN0833.json",
-     "glosses": [
-      "시청",
-      "내리다"
-     ],
-     "question": "yesno",
-     "recognize": [
-      "시청",
-      "내리다"
-     ],
-     "verification": {
-      "words": "시청 #7254·내리다(하차 #6177) 일치",
-      "grammar": "판정의문 표정(눈썹 최대 0.86)",
-      "agreement": "16/16"
-     }
-    },
-    {
-     "speaker": "hearing",
-     "korean": "네, 여기서 내리는 거 맞아요",
-     "variants": [
-      "네 여기서 내리시면 돼요",
-      "여기서 내리세요",
-      "네, 여기서 내리세요"
-     ],
-     "type": "sentence",
-     "sentence": "SEN0359",
-     "motion": "/motions/scenario/SEN0359.json",
-     "glosses": [
-      "여기",
-      "내리다",
-      "맞다"
-     ],
-     "verification": {
-      "words": "여기 #8472·내리다(하차 #6177)·맞다 #11077 일치",
-      "grammar": "평서(눈썹 최대 0.14)",
-      "agreement": "16/16"
-     }
-    },
-    {
-     "speaker": "hearing",
-     "korean": "창문 다시 올려 드릴게요",
-     "variants": [
-      "창문 올려 드릴게요",
-      "창문을 올려 드릴게요"
-     ],
-     "type": "sentence",
-     "sentence": "SEN0506",
-     "motion": "/motions/scenario/SEN0506.json",
-     "glosses": [
-      "유리",
-      "올리다"
-     ],
-     "verification": {
-      "words": "유리 #12010 일치. 올리다는 사전 표제어 없음(창문 내리기와 반대 동작으로 일관)",
+      "words": "감사합니다 #2372 일치(2인)",
       "grammar": "평서",
       "agreement": "15/16"
      }
     }
-   ]
+   ],
+   "contrast": "같은 '시간': 시각을 물을 때(도착 시간 알려 주세요, SEN0396)는 시계 모양 #11301, 지연·길이를 말할 때(위 4~6줄)는 손목 모양 #24028"
   },
   {
    "id": "extra",
