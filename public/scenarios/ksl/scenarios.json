@@ -29,29 +29,29 @@
      ],
      "question": "yesno",
      "verification": {
-      "words": "도움받다 애매(돕다 #5447의 방향 바뀐 형태인지 미확인), 가능 대조 전",
+      "words": "도움받다 #5447(돕다)의 방향 바뀐 형태로 일치(검토자), 가능 #12408은 앞부분(입 앞에 손)만 있고 내미는 동작이 없음 — 애매. 정확한 대체 문장 필요",
       "grammar": "판정의문 표정(눈썹 최대 0.69)",
       "agreement": "15/16"
      }
     },
     {
      "speaker": "deaf",
-     "korean": "여기서 시청 가는 거 맞아요?",
+     "korean": "시청에서 내려요?",
      "type": "sentence",
-     "sentence": "SEN0837",
-     "motion": "/motions/scenario/SEN0837.json",
+     "sentence": "SEN0833",
+     "motion": "/motions/scenario/SEN0833.json",
      "glosses": [
       "시청",
-      "오케이"
+      "내리다"
      ],
      "question": "yesno",
      "recognize": [
       "시청",
-      "오케이"
+      "내리다"
      ],
      "verification": {
-      "words": "시청 #7254 일치(2인), 오케이 대조 전",
-      "grammar": "판정의문 표정(눈썹 최대 0.83)",
+      "words": "시청 #7254·내리다(하차 #6177) 일치(2인 판정)",
+      "grammar": "판정의문 표정(눈썹 최대 0.86)",
       "agreement": "16/16"
      }
     },

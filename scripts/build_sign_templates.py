@@ -125,11 +125,14 @@ def main():
     ap.add_argument('--max', type=int, default=6)
     ap.add_argument('--sentences', default='', help='문장 견본: "SEN0175=여기 있다,SEN1771=맞다" — 문장 전체(첫 형태소~끝 형태소)를 한 견본으로')
     ap.add_argument('--append', action='store_true', help='기존 templates.json에 더한다')
+    ap.add_argument('--word-videos', action='store_true', help='단어 영상(REAL01 정면)에서 견본: 아바타 단어 동작(index.json의 w…)과 같은 단어 번호')
     a = ap.parse_args()
     words = [l.strip() for l in open(a.words[1:], encoding='utf-8')] if a.words.startswith('@') else a.words.split(',')
     words = [w.strip() for w in words if w.strip()]
     if a.sentences:
         return build_sentences(a)
+    if a.word_videos:
+        return build_word_videos(a, words)
     hand, pose = landmarkers(); ts0 = 0
     prev = json.load(open(OUT, encoding='utf-8')) if a.append and os.path.exists(OUT) else None
     out = {'format': 'sueon-sign-templates/v1', 'sign_language': 'ksl', 'fps': FPS_OUT,
@@ -187,6 +190,42 @@ def build_sentences(a):
             print(actor, sid, name, len(seq), flush=True)
     json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
     print('saved', {k: len(v) for k, v in out['words'].items()})
+
+
+WORD_ROOT = os.path.join(ROOT, 'alhub_data', 'aihub_download', '수어 영상', '1.Training')
+WORD_VIDEO = os.path.join(DATA, '[원천]02_real_word_video.zip')
+WORD_MORPH = os.path.join(WORD_ROOT, '[라벨]01_real_word_morpheme.zip')
+INDEX = os.path.join(ROOT, 'public', 'motions', 'aihub_gloss', 'index.json')
+
+def build_word_videos(a, words):
+    """단어 영상(촬영자 REAL01 정면)에서 단어 견본을 만든다. 단어 번호는 아바타 단어 동작의 원본(index.json source_take의 WORD번호)과 같다."""
+    idx = json.load(open(INDEX, encoding='utf-8'))['items']
+    out = json.load(open(OUT, encoding='utf-8')) if a.append and os.path.exists(OUT) else {'format': 'sueon-sign-templates/v1', 'sign_language': 'ksl', 'fps': FPS_OUT, 'words': {}}
+    vz = zipfile.ZipFile(WORD_VIDEO); vids = {re.search(r'(NIA_SL_WORD\d+_REAL01_F)', n).group(1): n for n in vz.namelist() if n.endswith('_REAL01_F.mp4')}
+    mz = zipfile.ZipFile(WORD_MORPH); mnames = {re.search(r'(NIA_SL_WORD\d+_REAL01_F)', n).group(1): n for n in mz.namelist() if '_REAL01_F_morpheme' in n}
+    hand, pose = landmarkers(); ts0 = 2 * 10 ** 9
+    for k, w in enumerate(words):
+        it = idx.get(w)
+        m = re.search(r'(WORD\d+)', it['source_take']) if it else None
+        if not m: print(k + 1, len(words), w, '단어 영상 아님'); continue
+        take = f'NIA_SL_{m.group(1)}_REAL01_F'
+        if take not in vids or take not in mnames: print(k + 1, len(words), w, '영상·라벨 없음'); continue
+        if any(t['take'] == take for t in out['words'].get(w, [])): print(k + 1, len(words), w, '이미 있음'); continue
+        segs = json.loads(mz.read(mnames[take]))['data']
+        if not segs: continue
+        s0, s1 = segs[0]['start'], segs[-1]['end']
+        tmp = os.path.join(tempfile.gettempdir(), f'tplw_{take}.mp4'); open(tmp, 'wb').write(vz.read(vids[take]))
+        try:
+            seq = measure(tmp, s0, s1, hand, pose, ts0)
+        finally:
+            os.remove(tmp)
+        ts0 += 100000
+        if len(seq) >= 3:
+            out['words'].setdefault(w, []).append({'signer': 'REAL01', 'take': take, 'segment': [s0, s1], 'kind': 'word', 'frames': seq})
+        print(k + 1, len(words), w, take, len(seq), flush=True)
+        if (k + 1) % 50 == 0: json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)  # 중간 저장
+    json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
+    print('saved', len(out['words']), 'words')
 
 
 if __name__ == '__main__':
