@@ -152,8 +152,26 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       }));
       // 인식된 단어 → 글: 단어마다 정해 둔 한국어 표현을 잇는다(문장 다듬기는 사람이 입력칸에서 확인·수정).
       // 처리를 시작하기 전에 정해야 첫 인식부터 한국어로 보인다
-      wordsToTextRef.current = (ws: string[]) => ws.map((g) => korean.get(g) ?? g).join(" ");
+      // 시나리오 줄: 인식된 수어 순서가 어떤 줄의 수어 순서와 같으면 그 줄의 한국어 문장으로 보여 준다(정방향과 같은 문장)
+      const lineByGlosses = new Map<string, string>();
+      try {
+        const sc = await (await fetch("/scenarios/ksl/scenarios.json")).json() as { scenarios: { lines: { korean: string; glosses?: string[]; parts?: { gloss: string }[] }[] }[] };
+        for (const s0 of sc.scenarios) for (const l of s0.lines) {
+          const gs = l.glosses ?? l.parts?.map((x) => x.gloss);
+          if (gs?.length && !lineByGlosses.has(gs.join(" "))) lineByGlosses.set(gs.join(" "), l.korean);
+        }
+      } catch { /* 시나리오 표가 없어도 단어 인식은 그대로 */ }
+      korean.set("아니요(고개 젓기)", "아니요"); korean.set("네(고개 끄덕임)", "네");
+      wordsToTextRef.current = (ws: string[]) => {
+        // 한 단어씩 손을 내렸다 올린 경우에도 문장 견본 이름('지하철 반대 건너다 가다')은 여러 단어로 펼쳐서 비교
+        const flat = ws.flatMap((g) => g.split(" "));
+        return lineByGlosses.get(flat.join(" ")) ?? lineByGlosses.get(ws.join(" ")) ?? ws.map((g) => korean.get(g) ?? g).join(" ");
+      };
       const seg = new SignSegmenter();
+      // 고개 몸짓(아니요=좌우로 젓기, 네=끄덕임): 손을 내린 동안 코 위치를 어깨너비 단위로 1.5초 모아 왕복 횟수를 센다
+      const headBuf: { t: number; x: number; y: number }[] = [];
+      let lastHeadGesture = 0;
+      const turns = (v: number[]) => { let n = 0, dir = 0; for (let i = 1; i < v.length; i++) { const d = v[i] - v[i - 1]; if (Math.abs(d) < 0.01) continue; const s1 = Math.sign(d); if (dir && s1 !== dir) n++; dir = s1; } return n; };
       setPhase("running"); setMessage("손을 올려 수어를 하고, 한 단어가 끝나면 손을 내려 주세요.");
       const debug: Record<string, unknown> | null = process.env.NODE_ENV !== "production"
         ? ((window as unknown as { __CAMSIGN__?: Record<string, unknown> }).__CAMSIGN__ = { frames: 0, feats: 0, segments: 0, ms: 0 }) : null;
@@ -174,6 +192,18 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         const hands = P ? assignHands(P, hr.landmarks.map((l) => toPx(l, w, h))) : { R: null, L: null };
         const f = P ? frameFeature(P, hands) : null;
         const up = handsRaised(P, hands);
+        if (P && !up && now - lastHeadGesture > 1500) {
+          const sw = Math.hypot(P[11][0] - P[12][0], P[11][1] - P[12][1]) || 1;
+          const cx = (P[11][0] + P[12][0]) / 2, cy = (P[11][1] + P[12][1]) / 2;
+          headBuf.push({ t: now, x: (P[0][0] - cx) / sw, y: (P[0][1] - cy) / sw });
+          while (headBuf.length && now - headBuf[0].t > 1500) headBuf.shift();
+          if (headBuf.length > 12) {
+            const xs = headBuf.map((b) => b.x), ys = headBuf.map((b) => b.y);
+            const ax = Math.max(...xs) - Math.min(...xs), ay = Math.max(...ys) - Math.min(...ys);
+            const g = ax > 0.12 && ax > ay * 1.5 && turns(xs) >= 2 ? "아니요(고개 젓기)" : ay > 0.08 && ay > ax * 1.5 && turns(ys) >= 2 ? "네(고개 끄덕임)" : null;
+            if (g) { lastHeadGesture = now; headBuf.length = 0; setWords((ws) => [...ws, g]); setLast(`몸짓: ${g}`); }
+          }
+        } else if (up) headBuf.length = 0;
         drawOverlay(canvasRef.current, video, P, hr.landmarks.map((l) => toPx(l, w, h)), hands);
         const nextHint = !P ? "몸이 안 보여요. 어깨와 얼굴이 화면에 들어오게 조금 멀리서 찍어 주세요"
           : !hr.landmarks.length ? "손이 안 보여요. 두 손이 화면 안에 들어오게 해 주세요"
