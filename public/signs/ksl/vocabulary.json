@@ -181,6 +181,24 @@
    "korean": "도움이 필요하세요?",
    "verified": false,
    "evidence": "문장 견본(SEN0182). 도움받다·가능 애매(2인 판정)"
+  },
+  {
+   "gloss": "서울",
+   "korean": "서울",
+   "verified": true,
+   "evidence": "사전 #5407 일치(2인, 촬영자 2명)"
+  },
+  {
+   "gloss": "기차역",
+   "korean": "역",
+   "verified": true,
+   "evidence": "사전 #2760(기차역/역) 일치(2인)"
+  },
+  {
+   "gloss": "필요",
+   "korean": "필요",
+   "verified": true,
+   "evidence": "사전 #1420 일치(2인, 촬영자 2명)"
   }
  ]
 }
