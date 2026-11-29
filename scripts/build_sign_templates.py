@@ -17,7 +17,23 @@ from mediapipe.tasks.python import vision, BaseOptions
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'alhub_data', '수어 영상', '1.Training')
-VIDEO = {'REAL02': os.path.join(DATA, '[원천]03_real_sen_video.zip'), 'REAL01': os.path.join(DATA, '[원천]02_real_sen_video.zip')}
+# 촬영자별 정면 문장 영상 zip(한 사람의 문장 2,000개가 zip 두 개로 나뉨). 받은 파일은 옮기지 않고 있는 자리에서 읽는다
+TOP = os.path.join(ROOT, 'alhub_data')
+VIDEO = {'REAL02': [os.path.join(DATA, '[원천]03_real_sen_video.zip')],
+         'REAL01': [os.path.join(DATA, '[원천]02_real_sen_video.zip'), os.path.join(TOP, '[원천]01_real_sen_video.zip')]}
+_vz = {}
+def video_index(actor):
+    """촬영자의 정면 문장 영상: {촬영 이름: (zip, 항목)} — 있는 zip만"""
+    if actor not in _vz:
+        idx = {}
+        for p in VIDEO[actor]:
+            if not os.path.exists(p): continue
+            z = zipfile.ZipFile(p)
+            for n in z.namelist():
+                m = re.search(r'(NIA_SL_SEN\d+_' + actor + r'_F)\.mp4$', n)
+                if m: idx[m.group(1)] = (z, n)
+        _vz[actor] = idx
+    return _vz[actor]
 MORPH = os.path.join(DATA, '[라벨]01_real_sen_morpheme.zip')
 MODELS = os.path.join(ROOT, 'public', 'models', 'mediapipe')
 OUT = os.path.join(ROOT, 'public', 'signs', 'ksl', 'templates.json')
@@ -108,7 +124,7 @@ def measure(path, a, b, hand, pose, ts0):
 # ---------------------------------------------------------------- 데이터
 def occurrences(words, actor, limit):
     z = zipfile.ZipFile(MORPH); names = [n for n in z.namelist() if f'_{actor}_F_' in n]
-    vz = zipfile.ZipFile(VIDEO[actor]); vids = {re.search(r'(NIA_SL_SEN\d+_' + actor + r'_F)\.mp4', n).group(1): n for n in vz.namelist() if re.search(r'SEN\d+_' + actor + r'_F\.mp4', n)}
+    vids = video_index(actor)
     found = {w: [] for w in words}
     for n in sorted(names):
         take = re.search(r'(NIA_SL_SEN\d+_' + actor + '_F)', n).group(1)
@@ -117,7 +133,7 @@ def occurrences(words, actor, limit):
             g = s['attributes'][0]['name']
             if g in found and len(found[g]) < limit:
                 found[g].append((take, vids[take], s['start'], s['end']))
-    return vz, found
+    return vids, found
 
 def main():
     ap = argparse.ArgumentParser()
@@ -140,9 +156,9 @@ def main():
            'feature': 'per hand: present, wrist xyz(몸 기준, 어깨너비=1), 손가락 마디 굽힘 15(/180), 손바닥 법선 xyz — 오른손, 왼손 순',
            'words': {}}
     for actor in ('REAL02', 'REAL01'):
-        vz, found = occurrences(words, actor, a.max)
+        vids, found = occurrences(words, actor, a.max)
         for w, occ in found.items():
-            for take, entry, s0, s1 in occ:
+            for take, (vz, entry), s0, s1 in occ:
                 tmp = os.path.join(tempfile.gettempdir(), f'tpl_{take}.mp4')
                 open(tmp, 'wb').write(vz.read(entry))
                 try:
@@ -174,7 +190,7 @@ def build_sentences(a):
     for sid, name in items:
         for actor in ('REAL02', 'REAL01'):
             take = f'NIA_SL_{sid}_{actor}_F'
-            vz = zipfile.ZipFile(VIDEO[actor]); entry = next((n for n in vz.namelist() if n.endswith(take + '.mp4')), None)
+            vz, entry = video_index(actor).get(take, (None, None))
             mn = next((n for n in mnames if f'{take}_morpheme' in n), None)
             if not entry or not mn: print(actor, sid, '영상·형태소 없음'); continue
             segs = json.loads(z.read(mn))['data']
@@ -185,7 +201,9 @@ def build_sentences(a):
             finally:
                 os.remove(tmp)
             ts0 += 100000
-            if len(seq) >= 3:
+            # 같은 촬영·같은 구간 견본이 이미 있으면(한 단어 문장의 단어 견본 등) 다시 넣지 않는다: 같은 견본끼리 맞히는 착시 방지
+            dup = any(t['take'] == take and abs(t['segment'][0] - s0) < 1e-3 and abs(t['segment'][1] - s1) < 1e-3 for t in out['words'][name])
+            if len(seq) >= 3 and not dup:
                 out['words'][name].append({'signer': actor, 'take': take, 'segment': [s0, s1], 'kind': 'sentence', 'frames': seq})
             print(actor, sid, name, len(seq), flush=True)
     json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
