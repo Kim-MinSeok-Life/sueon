@@ -121,15 +121,17 @@ def occurrences(words, actor, limit):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--words', required=True)
+    ap.add_argument('--words', required=True, help='단어 목록(쉼표) 또는 @파일경로(한 줄에 하나)')
     ap.add_argument('--max', type=int, default=6)
     ap.add_argument('--sentences', default='', help='문장 견본: "SEN0175=여기 있다,SEN1771=맞다" — 문장 전체(첫 형태소~끝 형태소)를 한 견본으로')
     ap.add_argument('--append', action='store_true', help='기존 templates.json에 더한다')
     a = ap.parse_args()
-    words = [w.strip() for w in a.words.split(',') if w.strip()]
+    words = [l.strip() for l in open(a.words[1:], encoding='utf-8')] if a.words.startswith('@') else a.words.split(',')
+    words = [w.strip() for w in words if w.strip()]
     if a.sentences:
         return build_sentences(a)
     hand, pose = landmarkers(); ts0 = 0
+    prev = json.load(open(OUT, encoding='utf-8')) if a.append and os.path.exists(OUT) else None
     out = {'format': 'sueon-sign-templates/v1', 'sign_language': 'ksl', 'fps': FPS_OUT,
            'source': '외부 데이터 수어 영상(데이터셋 103) REAL01·REAL02 정면 문장 영상의 해당 형태소 구간을 MediaPipe(앱과 같은 모델)로 측정',
            'feature': 'per hand: present, wrist xyz(몸 기준, 어깨너비=1), 손가락 마디 굽힘 15(/180), 손바닥 법선 xyz — 오른손, 왼손 순',
@@ -148,6 +150,11 @@ def main():
                 if len(seq) >= 3:
                     out['words'].setdefault(w, []).append({'signer': actor, 'take': take, 'segment': [s0, s1], 'frames': seq})
                 print(actor, w, take, len(seq), flush=True)
+    if prev:  # --append: 기존 견본(문장 견본 포함)은 두고, 새로 만든 단어만 덮어쓴다
+        merged = prev['words']
+        for w, v in out['words'].items():
+            merged[w] = [t for t in merged.get(w, []) if t.get('kind') == 'sentence'] + v
+        out['words'] = merged
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
     print('saved', OUT, {w: len(v) for w, v in out['words'].items()})
