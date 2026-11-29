@@ -221,3 +221,6 @@ textarea:focus, .reply-panel input:focus { border-color: var(--ok); outline: non
 .camsign-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .camsign-overlay.mirror { transform: scaleX(-1); }
 .camsign-hint { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .6); color: #fff; font-size: .82rem; text-align: center; }
+.camsign-zoom { display: flex; align-items: center; gap: 8px; }
+.camsign-zoom button { flex: 1; }
+.camsign-zoom span { min-width: 3.5em; text-align: center; font-size: .9rem; }
