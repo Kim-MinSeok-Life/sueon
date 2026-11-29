@@ -32,6 +32,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const stopRef = useRef(false);
 
   useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 알아볼 수 있는 말(검증 통과) 목록을 미리 보여 준다. 목록에 없는 말은 인식하지 않으므로 시험할 때 헷갈리지 않게
+  const [known, setKnown] = useState<VocabEntry[]>([]);
+  useEffect(() => {
+    fetch(`${basePath}/vocabulary.json`).then((r) => (r.ok ? r.json() : null))
+      .then((v: { entries: VocabEntry[] } | null) => setKnown((v?.entries ?? []).filter((e) => e.verified))).catch(() => {});
+  }, [basePath]);
+  const knownList = known.length ? <p className="camsign-known">알아볼 수 있는 말: {known.map((k) => k.korean).join(" · ")}</p> : null;
 
   function stop() {
     stopRef.current = true;
@@ -167,6 +174,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             <li>처음에는 브라우저가 카메라 사용을 물어봐요. &lsquo;허용&rsquo;을 눌러 주세요.</li>
             <li>상반신과 두 손이 화면에 들어오게 해 주세요.</li>
           </ul>
+          {knownList}
           <button type="button" className="primary" onClick={() => start()}>📷 카메라 켜기</button>
         </div>
       )}
@@ -177,6 +185,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       {message && <p className="camsign-msg" role="status">{message}</p>}
       {phase === "running" && (
         <>
+          {knownList}
           {last && <p className="camsign-last">방금: {last}</p>}
           <p className="camsign-text" aria-live="polite">{text || "인식된 말이 여기에 나와요"}</p>
           <div className="camsign-actions">

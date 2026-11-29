@@ -60,6 +60,10 @@ function planEntry(t: PlanToken): ExpressionEntry {
 }
 const tokenLabel = (t: PlanToken) => t.sense && t.alternatives?.length
   ? `${t.lemma} (${t.sense.category.split(" > ").at(-1)})` : t.lemma;
+// 시나리오 검증 항목 이름(scenarios.json의 verification 키)을 화면용으로
+const CHECK_LABEL: Record<string, string> = { words: "단어(국립국어원 사전 대조)", grammar: "문법(「한국수어 문법」·원본 얼굴 좌표)", agreement: "다른 촬영자도 같은 순서" };
+// 비교할 국립국어원 사전 번호: 동작에 확인된 뜻 번호가 있으면 그것, 없으면 분석기가 고른 뜻
+const dictId = (t: PlanToken) => t.motion?.senseId ?? t.sense?.id ?? null;
 const tokenNote = (t: PlanToken) => [
   t.note,
   // 국립국어원 사전 영상과 대조한 판정(senses.json). 없으면 아직 대조하지 않은 동작
@@ -89,6 +93,9 @@ export default function SignTranslator() {
   const [voiceState, setVoiceState] = useState<"idle" | "listening" | "processing">("idle");
   const [voiceMessage, setVoiceMessage] = useState("");
   const [debugMode, setDebugMode] = useState(false);
+  // 검증 보기: 시험하는 사람이 단어마다 국립국어원 사전 영상·판정·뜻 선택 근거를 직접 확인하는 화면(운영에서도 켤 수 있음)
+  const [showCheck, setShowCheck] = useState(false);
+  const detail = debugMode || showCheck;
   const [viewMode, setViewMode] = useState<"upper" | "hands">("upper");
   const [reply, setReply] = useState("");
   // 규칙 기반 문장 분석(직접 구현): 국립국어원 사전 + 실제 촬영 문장에서 잘라 낸 수어 단어 동작
@@ -474,20 +481,25 @@ export default function SignTranslator() {
 
       <div className="more-panel">
         {plan && <section className="result" aria-live="polite">
-          <h2>이렇게 이해했어요</h2>
+          <div className="result-head"><h2>이렇게 이해했어요</h2>
+            <button type="button" className="check-toggle" aria-pressed={showCheck} onClick={() => setShowCheck(!showCheck)}>{showCheck ? "검증 숨기기" : "🔍 검증 보기"}</button></div>
           {scenarioHit ? <div className="scenario-hit">
             <p className="summary">실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요.</p>
             <p className="scenario-glosses">수어 순서: {scenarioHit.glosses?.join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>
-            {debugMode && <ul className="plan-notes">{Object.entries(scenarioHit.verification).map(([k, v]) => <li key={k}>{k}: {v}</li>)}</ul>}
+            {detail && <ul className="plan-notes">
+              <li>원본 문장: AI-Hub {scenarioHit.sentence} (촬영자 REAL02)</li>
+              {Object.entries(scenarioHit.verification).map(([k, v]) => <li key={k}>{CHECK_LABEL[k] ?? k}: {v}</li>)}
+            </ul>}
           </div> : <p className="summary">{summary}</p>}
           {debugMode && (plan.source === "llm" || plan.llmNotes?.length) && <p className="plan-source">
             {plan.source === "llm" ? `분석: LLM 후보(${llm.provider}) + 규칙·사전 검증` : "분석: 규칙 기반"}
           </p>}
           <ul className="segments">{plan.order.map((t, i) => <li className={`seg seg-${t.status === "playable" ? "test" : t.status === "unknown" ? "bad" : "pending"}`} key={`${t.lemma}-${i}`}>
             <span className="seg-word">{tokenLabel(t)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "준비 중"}</span>
-            {debugMode && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
+            {detail && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
+            {detail && dictId(t) ? <a className="seg-dict" href={`https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${dictId(t)}&top_category=CTE`} target="_blank" rel="noreferrer">국립국어원 사전 #{dictId(t)} 영상 보기 ↗</a> : null}
           </li>)}</ul>
-          {debugMode && (plan.question || plan.negation || plan.corrections.length > 0) && <ul className="plan-notes">
+          {detail && (plan.question || plan.negation || plan.corrections.length > 0) && <ul className="plan-notes">
             {plan.question && <li>{plan.question === "wh" ? "의문사 질문 → 의문사를 문장 끝에 두고 눈썹을 올리는 표정(문법 보고서 기준, 아바타 표정은 근사)" : "예/아니요 질문 → 눈썹을 올리는 표정(문법 보고서 기준, 아바타 표정은 근사)"}</li>}
             {plan.negation && <li>부정 표현 → 동사 뒤에 부정 수어</li>}
             {plan.corrections.length > 0 && <li>정리: {plan.corrections.map(correctionText).join(", ")}</li>}

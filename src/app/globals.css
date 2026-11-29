@@ -195,7 +195,8 @@ textarea:focus, .reply-panel input:focus { border-color: var(--ok); outline: non
 .camsign-open { margin-top: 10px; width: 100%; }
 .camsign { margin-top: 12px; display: grid; gap: 10px; }
 .camsign-intro ul { margin: 6px 0 10px; padding-left: 18px; font-size: .85rem; color: var(--ink-soft); }
-.camsign-stage { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+.camsign-stage { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 3 / 4; max-height: 78vh; width: 100%; margin: 0 auto; }
+.camsign-known { margin: 0; font-size: .82rem; color: var(--ink-soft); }
 .camsign-stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .camsign-stage video.mirror { transform: scaleX(-1); }
 .camsign-badge { position: absolute; top: 8px; left: 8px; padding: 4px 10px; border-radius: 20px; font-size: .75rem; background: rgba(0, 0, 0, .55); color: #fff; }
@@ -208,3 +209,9 @@ textarea:focus, .reply-panel input:focus { border-color: var(--ok); outline: non
 /* 시나리오 문장(원본 문장 통째 재생) */
 .scenario-hit { border-left: 3px solid var(--ok); padding-left: 10px; }
 .scenario-glosses { margin: 4px 0 0; font-size: .85rem; color: var(--ink-soft); }
+
+/* 검증 보기 */
+.result-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.check-toggle { font-size: .8rem; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); cursor: pointer; }
+.check-toggle[aria-pressed="true"] { color: var(--ink); border-color: var(--test); }
+.seg-dict { flex-basis: 100%; font-size: .78rem; color: var(--test); text-decoration: underline; }
