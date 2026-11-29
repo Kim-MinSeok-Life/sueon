@@ -17,6 +17,8 @@ export interface ScenarioLine {
   expect?: [string, number][];
   verification: Record<string, string>;
   needs_decision?: boolean;
+  /** type "composed": 국립국어원 사전과 대조해 일치한 단어 동작을 순서대로 이어 재생(gloss·동작 경로·사전 번호) */
+  parts?: { gloss: string; motion: string; dict: number }[];
 }
 export interface Scenario { id: string; title: string; status: string; setup?: string[]; lines: ScenarioLine[] }
 export interface ScenarioSet { format: string; sign_language: string; scenarios: Scenario[] }
@@ -32,13 +34,13 @@ export function matchScenarioLine(input: string, lemmas: string[], set: Scenario
   const fits = (line: ScenarioLine) => !asked || !!line.question;
   for (const scenario of set.scenarios) {
     for (const line of scenario.lines) {
-      if (line.speaker !== "hearing" || line.type !== "sentence" || !line.motion || !fits(line)) continue;
+      if (line.speaker !== "hearing" || !(line.motion || line.parts?.length) || !fits(line)) continue;
       if ([line.korean, ...(line.variants ?? [])].some((v) => normalizeKorean(v) === n)) return { scenario, line, by: "text" };
     }
   }
   for (const scenario of set.scenarios) {
     for (const line of scenario.lines) {
-      if (line.speaker !== "hearing" || line.type !== "sentence" || !line.motion || !line.glosses || !fits(line)) continue;
+      if (line.speaker !== "hearing" || !(line.motion || line.parts?.length) || !line.glosses || !fits(line)) continue;
       if (lemmas.length === line.glosses.length && lemmas.every((l, i) => l === line.glosses![i])) return { scenario, line, by: "glosses" };
     }
   }

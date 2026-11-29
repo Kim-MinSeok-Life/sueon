@@ -227,7 +227,17 @@ export default function SignTranslator() {
     // 시나리오 문장이면 AI-Hub 실제 농인의 문장 촬영을 통째로 재생한다(단어 이어 붙이기·LLM 호출 없음)
     const rulePlan = lexicon && !trimmed.startsWith("#") ? planSentence(trimmed, lexicon) : null;
     const hit = rulePlan ? matchScenarioLine(trimmed, rulePlan.order.map((t) => t.lemma), scenarios) : null;
-    if (hit?.line.motion) {
+    if (hit?.line.parts?.length) {
+      // 사전 대조로 확인된 단어 동작을 시나리오에 정한 순서대로 잇는다
+      setPlan(rulePlan);
+      setSegments([]);
+      setScenarioHit(hit.line);
+      toLoad = hit.line.parts.map((part) => ({
+        expression_id: `AIHUB-SAMPLE-PART-${part.gloss}`, kind: "test" as const, korean: part.gloss, match: [],
+        motion_path: part.motion, source: `국립국어원 사전 #${part.dict}과 대조한 단어 동작`,
+        verification_status: "not_sign_language" as const, supported: true,
+      }));
+    } else if (hit?.line.motion) {
       setPlan(rulePlan);
       setSegments([]);
       setScenarioHit(hit.line);
@@ -482,21 +492,21 @@ export default function SignTranslator() {
         {plan && <section className="result" aria-live="polite">
           <div className="result-head"><h2>이렇게 이해했어요</h2></div>
           {scenarioHit ? <div className="scenario-hit">
-            <p className="summary">실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요.</p>
+            <p className="summary">{scenarioHit.parts?.length ? "국립국어원 표준 수어와 대조한 단어 동작을 순서대로 이어 보여 드려요." : "실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요."}</p>
             <p className="scenario-glosses">수어 순서: {scenarioHit.glosses?.join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>
             {detail && <ul className="plan-notes">
-              <li>원본 문장: AI-Hub {scenarioHit.sentence} (촬영자 REAL02)</li>
+              {scenarioHit.sentence && <li>원본 문장: AI-Hub {scenarioHit.sentence} (촬영자 REAL02)</li>}
               {Object.entries(scenarioHit.verification).map(([k, v]) => <li key={k}>{CHECK_LABEL[k] ?? k}: {v}</li>)}
             </ul>}
           </div> : <p className="summary">{summary}</p>}
           {debugMode && (plan.source === "llm" || plan.llmNotes?.length) && <p className="plan-source">
             {plan.source === "llm" ? `분석: LLM 후보(${llm.provider}) + 규칙·사전 검증` : "분석: 규칙 기반"}
           </p>}
-          <ul className="segments">{plan.order.map((t, i) => <li className={`seg seg-${t.status === "playable" ? "test" : t.status === "unknown" ? "bad" : "pending"}`} key={`${t.lemma}-${i}`}>
+          {!scenarioHit && <ul className="segments">{plan.order.map((t, i) => <li className={`seg seg-${t.status === "playable" ? "test" : t.status === "unknown" ? "bad" : "pending"}`} key={`${t.lemma}-${i}`}>
             <span className="seg-word">{tokenLabel(t)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "준비 중"}</span>
             {detail && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
             {detail && dictId(t) ? <a className="seg-dict" href={`https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${dictId(t)}&top_category=CTE`} target="_blank" rel="noreferrer">국립국어원 사전 #{dictId(t)} 영상 보기 ↗</a> : null}
-          </li>)}</ul>
+          </li>)}</ul>}
           {detail && (plan.question || plan.negation || plan.corrections.length > 0) && <ul className="plan-notes">
             {plan.question && <li>{plan.question === "wh" ? "의문사 질문 → 의문사를 문장 끝에 두고 눈썹을 올리는 표정(문법 보고서 기준, 아바타 표정은 근사)" : "예/아니요 질문 → 눈썹을 올리는 표정(문법 보고서 기준, 아바타 표정은 근사)"}</li>}
             {plan.negation && <li>부정 표현 → 동사 뒤에 부정 수어</li>}
