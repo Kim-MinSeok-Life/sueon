@@ -167,47 +167,30 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
       const narrow = w < 500;
       const middle = w >= 500 && w < 800;
       camera.updateProjectionMatrix();
-      // 손 확대 모드에서는 매 프레임 손을 따라가는 카메라(followHands)가 위치를 정한다
+      // 손 확대 모드에서는 followHands가 상반신 수어 공간에 맞춰 카메라를 한 번 고정한다
       if (viewModeRef.current === "hands") { handCam.snap = true; return; }
       camera.position.set(0, 1.31, narrow ? 2.4 : middle ? 2.2 : 1.95);
       camera.lookAt(0, 1.27, 0);
     };
-    // 손 확대: 두 손(손목·손가락 끝)을 감싸는 상자를 매 프레임 계산해 손만 화면을 채우게 카메라를 옮긴다.
-    // 손이 빠르게 움직여도 화면이 흔들리지 않게 목표 위치로 부드럽게 따라가고, 모드를 켠 직후에는 바로 맞춘다.
-    const HAND_POINTS = ["Hand", "ThumbDistal", "IndexDistal", "MiddleDistal", "LittleDistal"] as const;
-    const handCam = { snap: true, center: new THREE.Vector3(0, 1.1, 0), dist: 0.8 };
+    // 손 확대: 손을 따라 카메라를 움직이지 않고, 수어 손이 움직이는 공간(허리~턱, 양 어깨 너비)에 고정해 가까이 보여 준다.
+    // 손이 쉬고 있을 때도 하반신이 아니라 이 상반신 공간이 그대로 보이고, 화면이 흔들리지 않는다.
+    const handCam = { snap: true };
     const tmpV = new THREE.Vector3();
-    const box = new THREE.Box3();
-    const followHands = (dt: number) => {
+    const followHands = () => {
       const model = vrm;
-      if (!model || viewModeRef.current !== "hands") return;
-      // 쉬고 있는 손(손목이 엉덩이 높이 근처로 내려간 손)은 빼고 수어 중인 손만 잡는다. 둘 다 쉬면 둘 다 잡는다
-      const hipsY = model.humanoid.getRawBoneNode("hips")?.getWorldPosition(tmpV).y ?? 0.9;
-      const sides = (["left", "right"] as const).map((side) => {
-        const b = new THREE.Box3();
-        for (const p of HAND_POINTS) {
-          const node = model.humanoid.getRawBoneNode(`${side}${p}` as Parameters<typeof model.humanoid.getRawBoneNode>[0]);
-          if (node) b.expandByPoint(node.getWorldPosition(tmpV));
-        }
-        return { b, resting: b.isEmpty() || b.getCenter(tmpV).y < hipsY + 0.12 };
-      });
-      const active = sides.filter((s) => !s.b.isEmpty() && !s.resting);
-      box.makeEmpty();
-      for (const s of active.length ? active : sides) if (!s.b.isEmpty()) box.union(s.b);
-      if (box.isEmpty()) return;
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
-      // 손 하나도 화면 높이의 절반 이상을 차지하도록 최소 크기를 두고, 가장자리 여유를 조금 준다
-      const halfH = Math.max(0.12, size.y / 2 + 0.05);
-      const halfW = Math.max(0.12, size.x / 2 + 0.05);
+      if (!model || viewModeRef.current !== "hands" || !handCam.snap) return;
+      const y = (bone: Parameters<typeof model.humanoid.getRawBoneNode>[0], d: number) => model.humanoid.getRawBoneNode(bone)?.getWorldPosition(tmpV).y ?? d;
+      const hipsY = y("hips", 0.9), neckY = y("neck", 1.38);
+      const shoulderX = Math.abs(model.humanoid.getRawBoneNode("leftUpperArm")?.getWorldPosition(tmpV).x ?? 0.18);
+      // 아래: 허리 조금 위, 위: 턱 높이. 가로: 어깨 바깥으로 손이 나가는 여유
+      const bottom = hipsY + 0.08, top = neckY + 0.1;
+      const halfH = (top - bottom) / 2, halfW = shoulderX + 0.16;
+      const cy = (top + bottom) / 2;
       const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const dist = Math.max(halfH / tanHalf, halfW / (tanHalf * camera.aspect)) + size.z / 2;
-      const k = handCam.snap ? 1 : Math.min(1, dt * 5);
+      const dist = Math.max(halfH / tanHalf, halfW / (tanHalf * camera.aspect)) + 0.12;
+      camera.position.set(0, cy + 0.02, dist);
+      camera.lookAt(0, cy, 0);
       handCam.snap = false;
-      handCam.center.lerp(center, k);
-      handCam.dist += (dist - handCam.dist) * k;
-      camera.position.set(handCam.center.x, handCam.center.y + 0.02, handCam.center.z + handCam.dist);
-      camera.lookAt(handCam.center);
     };
     const ro = new ResizeObserver(resize);
     ro.observe(mount);
@@ -270,11 +253,19 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
       const face = clip?.face;
       const head = vrm?.humanoid.getNormalizedBoneNode("head");
       let targets: Record<string, number> | null = null;
+      // 원본 문장 통째 동작(source_sentence 있음)은 눈썹·고개까지 원본 그대로.
+      // 단어 동작은 그 단어가 원래 있던 문장의 질문/평서 표정을 따라가므로, 입 모양·눈 깜빡임만 원본에서 쓰고
+      // 눈썹(질문 표시)은 지금 문장의 규칙 표정, 고개는 쓰지 않는다.
+      const wholeSentence = !!clip?.retarget?.source_sentence;
       if (face?.frames.length) {
         const fr = face.frames[Math.min(face.frames.length - 1, Math.max(0, Math.round(state.time * face.fps)))];
-        targets = { surprised: fr[0] * 0.8, angry: 0, blink: fr[1], aa: fr[2] };
-        if (head) { headQ.set(fr[3], fr[4], fr[5], fr[6]); head.quaternion.slerp(headQ, Math.min(1, dt * 12)); headTouched = true; }
-      } else if (head && headTouched) {
+        const rule = expressionRef.current;
+        targets = wholeSentence
+          ? { surprised: fr[0] * 0.8, angry: 0, blink: fr[1], aa: fr[2] }
+          : { surprised: rule?.name === "surprised" ? rule.weight : 0, angry: rule?.name === "angry" ? rule.weight : 0, blink: fr[1], aa: fr[2] };
+        if (head && wholeSentence) { headQ.set(fr[3], fr[4], fr[5], fr[6]); head.quaternion.slerp(headQ, Math.min(1, dt * 12)); headTouched = true; }
+      }
+      if (!(face?.frames.length && wholeSentence) && head && headTouched) {
         head.quaternion.slerp(headQ.identity(), Math.min(1, dt * 6));
         if (head.quaternion.angleTo(headQ) < 1e-3) { head.quaternion.identity(); headTouched = false; }
       }
@@ -298,7 +289,7 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
         updateFace(Math.min(dt, 0.05));
         vrm?.update(Math.min(dt, 0.05));
         skeleton?.update(player);
-        followHands(Math.min(dt, 0.05));
+        followHands();
       }
       renderer.render(scene, camera);
     };

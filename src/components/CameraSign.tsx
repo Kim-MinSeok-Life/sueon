@@ -19,6 +19,35 @@ const FRAME_MS = 1000 / 15; // 견본과 같은 초당 15장
 // 이보다 멀면 '모르겠음'. 촬영자 교차 평가에서 정답 거리 중앙값 0.32~0.39 → 여유를 두어 0.6
 const MAX_DISTANCE = 0.6;
 
+// 몸 연결선(MediaPipe Pose 번호): 어깨-팔꿈치-손목, 어깨끼리, 코-어깨 가운데
+const POSE_LINKS: [number, number][] = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24]];
+// 손 연결선(MediaPipe Hand 21점): 손목에서 손가락마다
+const HAND_LINKS: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+type Pt = [number, number, number];
+/** 영상 위 캔버스에 관절을 그린다. 영상이 칸을 꽉 채우도록 잘려(object-fit: cover) 보이므로 같은 비율로 맞춘다 */
+function drawOverlay(cv: HTMLCanvasElement | null, video: HTMLVideoElement, P: Pt[] | null, hands: Pt[][], who: { R: Pt[] | null; L: Pt[] | null }) {
+  if (!cv) return;
+  const cw = cv.clientWidth, ch = cv.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
+  if (!cw || !ch || !vw || !vh) return;
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  const k = Math.max(cw / vw, ch / vh), ox = (cw - vw * k) / 2, oy = (ch - vh * k) / 2;
+  const X = (p: Pt) => ox + p[0] * k, Y = (p: Pt) => oy + p[1] * k;
+  const g = cv.getContext("2d")!;
+  g.clearRect(0, 0, cw, ch);
+  g.lineWidth = 3; g.lineCap = "round";
+  if (P) {
+    g.strokeStyle = "#38bdf8";
+    for (const [a, b] of POSE_LINKS) { g.beginPath(); g.moveTo(X(P[a]), Y(P[a])); g.lineTo(X(P[b]), Y(P[b])); g.stroke(); }
+    g.fillStyle = "#38bdf8"; g.beginPath(); g.arc(X(P[0]), Y(P[0]), 5, 0, 7); g.fill();
+  }
+  for (const hd of hands) {
+    const color = hd === who.R ? "#fb923c" : hd === who.L ? "#4ade80" : "#e5e7eb";
+    g.strokeStyle = color; g.fillStyle = color;
+    for (const [a, b] of HAND_LINKS) { g.beginPath(); g.moveTo(X(hd[a]), Y(hd[a])); g.lineTo(X(hd[b]), Y(hd[b])); g.stroke(); }
+    for (const p of hd) { g.beginPath(); g.arc(X(p), Y(p), 3, 0, 7); g.fill(); }
+  }
+}
+
 export default function CameraSign({ basePath, onText }: { basePath: string; onText: (text: string) => void }) {
   const [phase, setPhase] = useState<Phase>("intro");
   const [message, setMessage] = useState("");
@@ -30,6 +59,10 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   // 처음에는 상대(농인)를 찍는 뒤쪽 카메라. 노트북처럼 카메라가 하나뿐이면 브라우저가 있는 카메라를 쓴다
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const videoRef = useRef<HTMLVideoElement>(null);
+  // 관절 선 그리기(영상 위): 몸(어깨·팔·얼굴)과 두 손 좌표를 실시간으로 보여 줘서 무엇을 인식하는지 눈으로 확인
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // 지금 왜 '대기'인지 알려 주는 안내(몸이 안 보임 / 손이 안 보임 / 손을 올려야 함)
+  const [hint, setHint] = useState("");
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef(0);
   const stopRef = useRef(false);
@@ -111,6 +144,11 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         const hands = P ? assignHands(P, hr.landmarks.map((l) => toPx(l, w, h))) : { R: null, L: null };
         const f = P ? frameFeature(P, hands) : null;
         const up = handsRaised(P, hands);
+        drawOverlay(canvasRef.current, video, P, hr.landmarks.map((l) => toPx(l, w, h)), hands);
+        const nextHint = !P ? "몸이 안 보여요. 어깨와 얼굴이 화면에 들어오게 조금 멀리서 찍어 주세요"
+          : !hr.landmarks.length ? "손이 안 보여요. 두 손이 화면 안에 들어오게 해 주세요"
+          : !up ? "손을 가슴~어깨 높이로 올리면 인식을 시작해요" : "";
+        setHint((h0) => (h0 === nextHint ? h0 : nextHint));
         const done = end ? seg.push(f, up) ?? seg.flush() : seg.push(f, up);
         if (debug) {
           (debug.frames as number)++; if (f) (debug.feats as number)++; if (done) (debug.segments as number)++; debug.ms = Math.round(performance.now() - t0);
@@ -192,6 +230,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       )}
       <div className="camsign-stage" hidden={phase !== "running" && phase !== "loading"}>
         <video ref={videoRef} playsInline muted autoPlay className={facing === "user" ? "mirror" : ""} />
+        <canvas ref={canvasRef} className={`camsign-overlay${facing === "user" ? " mirror" : ""}`} aria-hidden="true" />
+        {phase === "running" && hint && <p className="camsign-hint">{hint}</p>}
         <span className={`camsign-badge${signing ? " on" : ""}`}>{signing ? "수어 인식 중" : "대기"}</span>
       </div>
       {message && <p className="camsign-msg" role="status">{message}</p>}
