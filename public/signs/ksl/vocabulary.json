@@ -142,9 +142,45 @@
   },
   {
    "gloss": "지하철 곳 명동 맞다",
-   "korean": "명동 가는 지하철 여기 맞아요?",
+   "korean": "명동 가는 지하철 타는 곳 맞아요?",
    "verified": false,
    "evidence": "문장 견본(SEN0107·0108). 명동 애매(줄임형)"
+  },
+  {
+   "gloss": "도착 아직",
+   "korean": "아직 안 왔어요?",
+   "verified": true,
+   "evidence": "문장 견본(SEN0131·0132). 도착 #10336·아직 #3573 일치(작업자·검토자 2인 판정)"
+  },
+  {
+   "gloss": "왜",
+   "korean": "왜요?",
+   "verified": false,
+   "evidence": "문장 견본(SEN0341). 왜 #7713 1인 판정만, 견본 1개"
+  },
+  {
+   "gloss": "시간 지연되다",
+   "korean": "열차 시간이 지연되고 있어요",
+   "verified": false,
+   "evidence": "문장 견본(SEN0127·0128). 시간 #24028 일치, 지연되다는 사전과 다름"
+  },
+  {
+   "gloss": "도착 시간 알려받다",
+   "korean": "도착 시간 알려 주실 수 있어요?",
+   "verified": false,
+   "evidence": "문장 견본(SEN0395). 단어 사전 대조 전, 견본 1개"
+  },
+  {
+   "gloss": "도착 시간 알려주다",
+   "korean": "도착 시간 알려 드릴게요",
+   "verified": false,
+   "evidence": "문장 견본(SEN0396). 단어 사전 대조 전, 견본 1개"
+  },
+  {
+   "gloss": "도움받다 가능",
+   "korean": "도움이 필요하세요?",
+   "verified": false,
+   "evidence": "문장 견본(SEN0182). 도움받다·가능 애매(2인 판정)"
   }
  ]
 }
