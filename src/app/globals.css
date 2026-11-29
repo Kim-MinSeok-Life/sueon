@@ -216,3 +216,5 @@ textarea:focus, .reply-panel input:focus { border-color: var(--ok); outline: non
 .check-toggle { font-size: .8rem; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); cursor: pointer; }
 .check-toggle[aria-pressed="true"] { color: var(--ink); border-color: var(--test); }
 .seg-dict { flex-basis: 100%; font-size: .78rem; color: var(--test); text-decoration: underline; }
+.camsign-cands { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .82rem; color: var(--ink-soft); }
+.camsign-cands button { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
