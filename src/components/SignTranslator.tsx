@@ -58,8 +58,19 @@ function planEntry(t: PlanToken): ExpressionEntry {
     verification_status: "not_sign_language", supported: true,
   };
 }
-const tokenLabel = (t: PlanToken) => t.sense && t.alternatives?.length
-  ? `${t.lemma} (${t.sense.category.split(" > ").at(-1)})` : t.lemma;
+/**
+ * 화면에 보여 줄 수어 단어 이름: 사전 표제어가 뜻을 함께 담고 있으면 그대로 붙여 보여 준다.
+ * 예) 눈(이 내리다) — 이 수어 하나가 '눈이 내리다'까지 나타냄, 기차역·역, 눈(신체의).
+ */
+function signLabel(lex: Lexicon | null, lemma: string, senseId?: number | null) {
+  const entry = senseId != null ? lex?.senses.get(lemma)?.find((e) => e.id === senseId) : undefined;
+  if (!entry) return lemma;
+  const own = entry.w.find(([h]) => h.replace(/\s/g, "") === lemma.replace(/\s/g, ""));
+  if (own?.[1]) return `${own[0]}(${own[1]})`;
+  const heads = entry.w.map(([h]) => h).filter((h, i, a) => a.indexOf(h) === i);
+  return heads.length > 1 && heads.includes(lemma) ? heads.slice(0, 2).join("·") : lemma;
+}
+const tokenLabel = (lex: Lexicon | null, t: PlanToken) => signLabel(lex, t.lemma, t.motion?.senseId ?? t.sense?.id);
 // 시나리오 검증 항목 이름(scenarios.json의 verification 키)을 화면용으로
 const CHECK_LABEL: Record<string, string> = { words: "단어(국립국어원 사전 대조)", grammar: "문법(「한국수어 문법」·원본 얼굴 좌표)", agreement: "다른 촬영자도 같은 순서" };
 // 비교할 국립국어원 사전 번호: 동작에 확인된 뜻 번호가 있으면 그것, 없으면 분석기가 고른 뜻
@@ -493,7 +504,7 @@ export default function SignTranslator() {
           <div className="result-head"><h2>이렇게 이해했어요</h2></div>
           {scenarioHit ? <div className="scenario-hit">
             <p className="summary">{scenarioHit.parts?.length ? "국립국어원 표준 수어와 대조한 단어 동작을 순서대로 이어 보여 드려요." : "실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요."}</p>
-            <p className="scenario-glosses">수어 순서: {scenarioHit.glosses?.join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>
+            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => signLabel(lexicon, part.gloss, part.dict)) : scenarioHit.glosses ?? []).join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>
             {detail && <ul className="plan-notes">
               {scenarioHit.sentence && <li>원본 문장: AI-Hub {scenarioHit.sentence} (촬영자 REAL02)</li>}
               {Object.entries(scenarioHit.verification).map(([k, v]) => <li key={k}>{CHECK_LABEL[k] ?? k}: {v}</li>)}
@@ -503,7 +514,7 @@ export default function SignTranslator() {
             {plan.source === "llm" ? `분석: LLM 후보(${llm.provider}) + 규칙·사전 검증` : "분석: 규칙 기반"}
           </p>}
           {!scenarioHit && <ul className="segments">{plan.order.map((t, i) => <li className={`seg seg-${t.status === "playable" ? "test" : t.status === "unknown" ? "bad" : "pending"}`} key={`${t.lemma}-${i}`}>
-            <span className="seg-word">{tokenLabel(t)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "준비 중"}</span>
+            <span className="seg-word">{tokenLabel(lexicon, t)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "준비 중"}</span>
             {detail && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
             {detail && dictId(t) ? <a className="seg-dict" href={`https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${dictId(t)}&top_category=CTE`} target="_blank" rel="noreferrer">국립국어원 사전 #{dictId(t)} 영상 보기 ↗</a> : null}
           </li>)}</ul>}
