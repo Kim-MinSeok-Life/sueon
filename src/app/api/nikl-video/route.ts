@@ -16,7 +16,10 @@ export async function GET(req: Request) {
   const page = `${BASE}/front/sign/signContentsView.do?origin_no=${id}&top_category=CTE`;
   if (!cache.has(id)) {
     try {
-      const html = await (await fetch(page, { signal: AbortSignal.timeout(10_000) })).text();
+      const res = await fetch(page, { signal: AbortSignal.timeout(10_000) });
+      // 오류 화면(4xx·5xx)을 "영상 없음"으로 기억하지 않는다. 다음 요청에서 다시 찾는다
+      if (!res.ok) return Response.json({ error: "국립국어원 사전에 연결하지 못했습니다.", page }, { status: 502 });
+      const html = await res.text();
       const m = html.match(/(multimedia\/multimedia_files\/convert\/[^"'\s]+?\/MOV\d+)_105X105\.jpg/);
       cache.set(id, m ? `${BASE}/${m[1]}_700X466.mp4` : null);
     } catch {
