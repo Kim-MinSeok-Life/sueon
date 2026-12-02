@@ -9,7 +9,8 @@
  * (통과면 표시 없음, 아니면 '보류'·'국립국어원 한국수어사전과 다름'·'수어온사전에 없음').
  */
 import { useEffect, useRef, useState } from "react";
-import type { HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
+import type { FaceLandmarker, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
+import { browHeight, questionByBrow } from "@/lib/signRecognition/face";
 import { assignHands, frameFeature, handsRaised, toPx } from "@/lib/signRecognition/features";
 import { SignSegmenter } from "@/lib/signRecognition/segmenter";
 import { classify, classifyContinuous, type TemplateSet } from "@/lib/signRecognition/classifier";
@@ -78,6 +79,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const [signing, setSigning] = useState(false);
   const [words, setWords] = useState<string[]>([]);
   const [last, setLast] = useState<string>("");
+  // 마지막 수어 구간에서 눈썹이 올라갔는가(의문문 표지). 얼굴 모델 파일이 있을 때만 판단한다
+  const [ask, setAsk] = useState(false);
   // 마지막으로 알아본 말의 다른 후보(2·3순위). 단어가 많아 1순위가 틀릴 수 있어 눌러서 바꿀 수 있게 한다
   // 처음에는 상대(농인)를 찍는 뒤쪽 카메라. 노트북처럼 카메라가 하나뿐이면 브라우저가 있는 카메라를 쓴다
   const [facing, setFacing] = useState<"user" | "environment">("environment");
@@ -193,15 +196,29 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       const pose: PoseLandmarker = await make((delegate) => vision.PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: "/models/mediapipe/pose_landmarker_lite.task", delegate }, runningMode: "VIDEO",
       }));
+      // 얼굴(의문문 표지 = 눈썹 올림). 모델 파일이 없으면 얼굴은 보지 않고 손·몸만으로 인식한다
+      const FACE_MODEL = "/models/mediapipe/face_landmarker.task";
+      let faceLm: FaceLandmarker | null = null;
+      if (await fetch(FACE_MODEL, { method: "HEAD" }).then((r) => r.ok).catch(() => false)) {
+        faceLm = await make((delegate) => vision.FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: FACE_MODEL, delegate }, runningMode: "VIDEO", numFaces: 1,
+        })).catch(() => null);
+      }
+      // 손을 내린 동안(기준 자세)의 눈썹 높이 최근 15장(1초), 수어 구간 동안의 눈썹 높이
+      const restBrow: number[] = [], signBrow: number[] = [];
       // 인식된 단어 → 글: 단어마다 정해 둔 한국어 표현을 잇는다(문장 다듬기는 사람이 입력칸에서 확인·수정).
       // 처리를 시작하기 전에 정해야 첫 인식부터 한국어로 보인다
       // 줄의 수어 순서 + 같은 줄로 알아들을 다른 순서(맥락으로 알 수 있어 아바타는 빼는 '지하철'을 넣어 한 경우 등)
       const lineByGlosses = scen ? lineTextByGlosses(scen) : new Map<string, string>();
       korean.set("아니요(고개 젓기)", "아니요"); korean.set("네(고개 끄덕임)", "네");
-      wordsToTextRef.current = (ws: string[]) => {
+      wordsToTextRef.current = (ws: string[], question: boolean) => {
         // 한 단어씩 손을 내렸다 올린 경우에도 문장 견본 이름('지하철 반대 건너다 가다')은 여러 단어로 펼쳐서 비교
         const flat = ws.flatMap((g) => g.split(" "));
-        return lineByGlosses.get(flat.join(" ")) ?? lineByGlosses.get(ws.join(" ")) ?? ws.map((g) => korean.get(g) ?? g).join(" ");
+        // 시나리오 줄과 같으면 그 줄의 문장(문장부호 포함)을 그대로 쓴다. 아니면 단어를 잇고, 얼굴이 의문이면 '?'
+        const line = lineByGlosses.get(flat.join(" ")) ?? lineByGlosses.get(ws.join(" "));
+        if (line) return line;
+        const joined = ws.map((g) => korean.get(g) ?? g).join(" ");
+        return joined && question && !/[?？]$/.test(joined) ? `${joined}?` : joined;
       };
       const seg = new SignSegmenter();
       // 고개 몸짓(아니요=좌우로 젓기, 네=끄덕임): 손을 내린 동안 코 위치를 어깨너비 단위로 1.5초 모아 왕복 횟수를 센다
@@ -228,6 +245,14 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         const hands = P ? assignHands(P, hr.landmarks.map((l) => toPx(l, w, h))) : { R: null, L: null };
         const f = P ? frameFeature(P, hands) : null;
         const up = handsRaised(P, hands);
+        if (faceLm) {
+          const fl = faceLm.detectForVideo(video, now).faceLandmarks[0];
+          const bh = browHeight(fl?.map((q) => ({ x: q.x * w, y: q.y * h })));
+          if (bh != null) {
+            if (up) signBrow.push(bh);
+            else if (!seg.isSigning) { restBrow.push(bh); if (restBrow.length > 15) restBrow.shift(); }
+          }
+        }
         if (P && !up && now - lastHeadGesture > 1500) {
           const sw = Math.hypot(P[11][0] - P[12][0], P[11][1] - P[12][1]) || 1;
           const cx = (P[11][0] + P[12][0]) / 2, cy = (P[11][1] + P[12][1]) / 2;
@@ -252,6 +277,11 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         }
         setSigning(seg.isSigning);
         if (done) {
+          // 이 구간의 얼굴: 기준 자세보다 눈썹이 올라갔으면 의문문으로 본다(문장 끝 = 마지막 구간의 판단을 쓴다)
+          const mood = faceLm ? questionByBrow(restBrow, signBrow) : null;
+          signBrow.length = 0;
+          setAsk(mood === "question");
+          const moodNote = mood === "question" ? " · 눈썹 올림: 질문으로 봄" : mood === "statement" ? " · 눈썹 그대로: 평서로 봄" : "";
           // ① 전체 견본과 한 단어(또는 문장 견본)로 비교 ② 이어 한 여러 단어로 나눠 비교 → 더 잘 맞는 쪽
           const res = classify(done, set, { vocabulary: all, maxDistance: MAX_DISTANCE });
           const one = res.best;
@@ -259,7 +289,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           const mean = multi.length ? multi.reduce((a, b) => a + b.distance, 0) / multi.length : Infinity;
           const found = multi.length > 1 && (!one || mean < one.distance - 0.02) ? multi : one ? [one] : [];
           if (found.length) {
-            setLast(found.map((b) => `${b.word}${dictMark(b.word, dictStatus)} (차이 ${b.distance.toFixed(2)})`).join(" · "));
+            setLast(found.map((b) => `${b.word}${dictMark(b.word, dictStatus)} (차이 ${b.distance.toFixed(2)})`).join(" · ") + moodNote);
             setWords((ws) => [...ws, ...found.map((b) => b.word)]);
           } else {
             setLast("알아보지 못했어요. 다시 해 주세요.");
@@ -280,12 +310,12 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           }
           step(i * FRAME_MS + 1, i === n);
         }
-        hand.close(); pose.close();
+        hand.close(); pose.close(); faceLm?.close();
       } else {
         await video.play();
         let lastT = 0;
         const loop = (now: number) => {
-          if (stopRef.current) { hand.close(); pose.close(); return; }
+          if (stopRef.current) { hand.close(); pose.close(); faceLm?.close(); return; }
           rafRef.current = requestAnimationFrame(loop);
           if (now - lastT < FRAME_MS || video.readyState < 2) return;
           lastT = now;
@@ -306,8 +336,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
     }
   }
 
-  const wordsToTextRef = useRef<(ws: string[]) => string>((ws) => ws.join(" "));
-  const text = wordsToTextRef.current(words);
+  const wordsToTextRef = useRef<(ws: string[], question: boolean) => string>((ws) => ws.join(" "));
+  const text = wordsToTextRef.current(words, ask);
 
   return (
     <div className="camsign">
@@ -337,7 +367,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           <p className="camsign-text" aria-live="polite">{text || "인식된 말이 여기에 나와요"}</p>
           <div className="camsign-actions">
             {/* 보낸 말은 지운다: 남겨 두면 다음 대사의 단어가 앞 대사 뒤에 붙어 줄 문장으로 바뀌지 않고, 다시 보낼 때 앞 대사가 두 번 들어간다 */}
-            <button type="button" className="primary" disabled={!text} onClick={() => { onText(text); setWords([]); setLast(""); }}>입력칸으로 보내기</button>
+            <button type="button" className="primary" disabled={!text} onClick={() => { onText(text); setWords([]); setLast(""); setAsk(false); }}>입력칸으로 보내기</button>
             <button type="button" disabled={!words.length} onClick={() => setWords((w) => w.slice(0, -1))}>한 단어 지우기</button>
             <button type="button" onClick={() => { const f = facing === "user" ? "environment" : "user"; setFacing(f); void start(f); }}>카메라 전환</button>
             <button type="button" onClick={() => setFitAll(!fitAll)}>{fitAll ? "꽉 채워 보기" : "전체 보기(축소)"}</button>
@@ -348,7 +378,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
                 <button type="button" onClick={() => changeZoom(1)} disabled={zoom.value >= zoom.max}>＋ 가깝게</button>
               </div>
             )}
-            <button type="button" onClick={() => { stop(); setPhase("intro"); setMessage(""); setWords([]); setLast(""); }}>끄기</button>
+            <button type="button" onClick={() => { stop(); setPhase("intro"); setMessage(""); setWords([]); setLast(""); setAsk(false); }}>끄기</button>
           </div>
         </>
       )}
