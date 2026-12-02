@@ -8,7 +8,7 @@ import { loadClipForEntry, MotionDataError } from "@/lib/motion";
 import type { MotionPlayer, PlayerState } from "@/lib/MotionPlayer";
 import type { ExpressionEntry, MatchSegment, MotionClip } from "@/lib/types";
 import { QUESTION_EXPRESSION, type StageStatus } from "./AvatarStage";
-import { buildLexicon, describePlan, planSentence, type DictEntry, type Lexicon, type MotionSenses, type PlanToken, type SignPlan } from "@/lib/ksl/planner";
+import { buildLexicon, describePlan, endsWithQuestionEnding, planSentence, sentenceMood, type DictEntry, type Lexicon, type MotionSenses, type PlanToken, type SignPlan } from "@/lib/ksl/planner";
 import { parseCandidate, ruleIsConfident, verifyCandidate } from "@/lib/ksl/llm";
 import { getSignLanguage, loadSignLanguageChoice, saveSignLanguageChoice, type SignLanguageCode } from "@/lib/signLanguages";
 import LanguagePicker from "./LanguagePicker";
@@ -313,7 +313,12 @@ export default function SignTranslator() {
    * 음성 → 글 단계에서 바로 교정: 말이 끝나면 Gemini가 잘못 들린 말·띄어쓰기·어순을 바로잡은 문장을 입력칸에 넣는다.
    * 규칙 분석이 확실한 문장은 LLM을 부르지 않는다. 받은 결과는 저장해 두어 "수어로 보기"에서 다시 부르지 않는다.
    */
-  async function polishSpeech(words: string) {
+  async function polishSpeech(heard: string) {
+    // 브라우저 음성 인식은 문장부호를 붙이지 않는다. 의문문에만 쓰는 끝말(갈까요·있나요·입니까 등)로 끝나면 "?"를 붙인다.
+    // 그 밖의 말끝(-어요·-세요 등)은 질문인지 글만으로 알 수 없어, 필요하면 사용자가 직접 "?"를 넣는다
+    const ask = sentenceMood(heard) === null && endsWithQuestionEnding(heard, lexicon ?? undefined);
+    const mark = (s: string) => (ask && sentenceMood(s) === null ? `${s.trim()}?` : s);
+    const words = mark(heard);
     setText(words);
     const lex = lexicon;
     const done = () => setVoiceMessage("문장을 확인한 뒤 \"수어로 보기\"를 눌러 주세요.");
@@ -329,7 +334,7 @@ export default function SignTranslator() {
       if (seq !== polishSeqRef.current) return;
       if (!res.ok) return done();
       const plan = verifyCandidate(words, parseCandidate(payload.candidate), lex, rule).plan;
-      const fixed = plan.correctedText;
+      const fixed = plan.correctedText ? mark(plan.correctedText) : plan.correctedText;
       const cache = llmCacheRef.current;
       cache.set(words, plan);
       if (fixed) cache.set(fixed, { ...plan, input: fixed, correctedText: undefined });

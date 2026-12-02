@@ -412,6 +412,34 @@ export function sentenceMood(text: string): "question" | "statement" | null {
   const t = text.trim();
   return /[?？]$/.test(t) ? "question" : /[.。]$/.test(t) ? "statement" : null;
 }
+/** 음절의 받침 번호(0 = 없음, 4 = ㄴ, 17 = ㅂ). 한글 음절이 아니면 -1 */
+function jongseong(ch: string): number {
+  const c = ch.charCodeAt(0) - 0xac00;
+  return c >= 0 && c < 11172 ? c % 28 : -1;
+}
+/**
+ * 의문문에만 쓰는 끝말(어미)로 끝나는가. 문장부호 없이 들어오는 음성 입력에 "?"를 붙일 때만 쓴다.
+ * 넣는 것: -까/-까요(갈까요), -ㅂ니까/-습니까(입니까), -냐, -니(가니), -나요(있나요), -ㄴ가요/-는가요/-던가요(괜찮은가요).
+ * 넣지 않는 것(평서문에도 쓰임): -가요(학교에 가요), -어요/-세요, -죠, -니까(바쁘니까 = 이유).
+ * '-나요'·'-니'는 어간 뒤 어미일 때만: '열이 나요'(나다+요), '어머니'(명사)는 걸리지 않게 사전 분석으로 가른다.
+ */
+export function endsWithQuestionEnding(text: string, lex?: Lexicon): boolean {
+  const w = text.trim().replace(/[\s.,!~…"'”’]+$/, "").split(/\s+/).at(-1) ?? "";
+  if (w.length < 2) return false;
+  const pre = (suffix: string) => w.at(-suffix.length - 1) ?? "";
+  if (/니까요?$/.test(w)) return jongseong(pre(w.endsWith("요") ? "니까요" : "니까")) === 17; // 입니까·있습니까 / 바쁘니까
+  if (/(까|까요)$/.test(w)) return true;
+  if (/(냐|냐고요?)$/.test(w)) return true;
+  if (/(던가요|는가요)$/.test(w)) return true;
+  if (/가요$/.test(w)) return jongseong(pre("가요")) === 4;                                      // 괜찮은가요·인가요·큰가요
+  if (/(나요|니)$/.test(w)) {
+    if (!lex) return w !== "나요";
+    const p = parseExact(w, lex);
+    return !!p && p.kind === "pred" && /(나요|니)$/.test(p.rest);
+  }
+  return false;
+}
+
 // 내리는 동작이 수어 안에 들어 있는 날씨 표제어(국립국어원 사전 번호): 눈(날씨) #5398
 const WEATHER_FALL = new Set([5398]);
 
