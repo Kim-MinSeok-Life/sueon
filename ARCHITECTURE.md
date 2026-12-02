@@ -386,7 +386,7 @@ avatar.vrm(T-포즈 뼈 위치) + data/avatar_body_front.json ──────
 
 | 단계 | 내용 |
 |---|---|
-| 관절 | MediaPipe Tasks Vision(손 2개 + 몸), 브라우저 안에서 처리. 모델·실행 파일은 `public/models/mediapipe`, `public/mediapipe/wasm` |
+| 관절 | MediaPipe Tasks Vision(손 2개 + 몸 + 얼굴), 브라우저 안에서 처리. 얼굴은 눈썹 높이로 의문문을 가리는 데만 쓴다(코 주변을 잘라 키워서 봄). 모델·실행 파일은 `public/models/mediapipe`, `public/mediapipe/wasm` |
 | 특징 (`features.ts`) | 몸 기준 좌표(원점 어깨 가운데, 단위 어깨너비). 손마다: 있음, 손목 위치, 손가락 마디 굽힘 15개, 손바닥 방향. 손은 화면 평면 거리로 오른손·왼손 배정, 손 깊이는 몸 좌표 손목 깊이에 맞춤 |
 | 구간 (`segmenter.ts`) | 화면에서 손목이 어깨선 아래 어깨너비 1.2배보다 위면 '수어 중'. 손을 내리면 한 구간 |
 | 비교 (`classifier.ts`) | DTW. 앞뒤 20% 자르기, 손 위치 중심화, 손 모양 무게 2.0·위치 0.5. 기준 거리 0.6 넘으면 '모르겠음' |

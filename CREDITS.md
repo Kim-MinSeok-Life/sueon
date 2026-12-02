@@ -15,7 +15,7 @@
 | 형태소 원본 `data/morphemes/` (작은 JSON 몇 개) | 외부 데이터 형태소 라벨 | 권한 확인 때 함께 검토 | ✅ | ✅ |
 | 수어사전 `public/ksl/dictionary.json` | 국립국어원 한국수어사전 한국어대응표현정보(공공데이터포털 15135637) | 이용허락범위 제한 없음(공공데이터포털 표시). 형식만 JSON으로 바꿈 | ✅ | ✅ |
 | 문법 기준 | 국립국어원 「한국수어 문법」(2021) | 공공누리 제4유형(출처표시·상업적 이용금지·변경금지). 결과만 인용, 본문 미포함 | — | — |
-| 손·몸 관절 모델과 실행 파일 `public/models/mediapipe/`, `public/mediapipe/wasm/` | Google MediaPipe(`@mediapipe/tasks-vision` 1.2.2) | Apache License 2.0 (`public/mediapipe/NOTICE.txt`) | ✅ | ✅ |
+| 손·몸·얼굴 관절 모델과 실행 파일 `public/models/mediapipe/`, `public/mediapipe/wasm/` | Google MediaPipe(`@mediapipe/tasks-vision` 1.2.2) | Apache License 2.0 (`public/mediapipe/NOTICE.txt`) | ✅ | ✅ |
 | 국립국어원 한국수어사전 **영상** | 국립국어원 | 영상별 저작권 정책(CC 미적용). 저장소·앱에 넣지 않음, 개발용 검수 화면에서 국립국어원 서버 영상을 그대로 재생 | ❌ | ❌ |
 | 테스트 동작 `public/motions/test/` | 직접 제작(`scripts/build-test-motions.mjs`) | 팀 자체 제작 · **수어 아님** | ✅ | ✅ |
 | 외부 데이터 원본(약 95GB) | 외부 데이터 | 이용 신청자만 | ❌ | ❌ |
