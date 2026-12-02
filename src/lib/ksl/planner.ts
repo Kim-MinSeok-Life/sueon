@@ -404,6 +404,14 @@ const WH_WORDS = new Set(["무엇", "뭐", "어디", "언제", "누구", "왜", 
 const ADVERB: Record<string, string> = { "조심히": "조심", "조심해서": "조심" };
 const PRONOUN: Record<string, string> = { "저": "나", "제": "나", "내": "나", "뭐": "무엇" };
 const QUESTION_END = /(까|까요|나요|니|냐|가요|ㄹ까|죠)$/;
+/**
+ * 문장 끝 문장부호로 가른 문장 종류: 물음표 = 의문문, 마침표 = 평서문.
+ * 문장부호가 없으면(브라우저 음성 인식 결과 등) null = 글만으로는 아직 가를 수 없음.
+ */
+export function sentenceMood(text: string): "question" | "statement" | null {
+  const t = text.trim();
+  return /[?？]$/.test(t) ? "question" : /[.。]$/.test(t) ? "statement" : null;
+}
 // 내리는 동작이 수어 안에 들어 있는 날씨 표제어(국립국어원 사전 번호): 눈(날씨) #5398
 const WEATHER_FALL = new Set([5398]);
 
@@ -515,7 +523,8 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
   const order = orderTokens(tokens, negation, lex);
   const wh = tokens.filter((t) => WH_WORDS.has(t.lemma));
   const lastRest = parsed.at(-1)?.p?.rest ?? parsed.at(-1)?.surface ?? "";
-  const question = wh.length ? "wh" : questionMark || QUESTION_END.test(lastRest) ? "yesno" : null;
+  // 마침표로 끝난 입력은 평서문: 의문사가 들어 있어도(예: 어디인지 몰라요.) 질문 표정을 넣지 않는다
+  const question = sentenceMood(text) === "statement" ? null : wh.length ? "wh" : questionMark || QUESTION_END.test(lastRest) ? "yesno" : null;
   if (question === "yesno") reasons.push("의문문: 눈썹 올림 표정은 규칙으로 근사한 것(얼굴 데이터·검수 없음)");
 
   const typos = corrections.filter((c) => c.reason === "typo").length;

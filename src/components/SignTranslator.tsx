@@ -90,6 +90,17 @@ const voiceErrorText = (code: string) =>
     : code === "audio-capture" ? "마이크를 찾을 수 없어요. 연결을 확인해 주세요."
     : code === "network" ? "인터넷 연결을 확인해 주세요."
     : "음성을 알아듣지 못했어요. 다시 말하거나 글로 입력해 주세요.";
+/**
+ * 시나리오 줄 설명. 고개 몸짓(네·아니요)은 국립국어원 한국수어사전의 단어가 아니므로 따로 밝힌다
+ * (출처: 국립국어원 「한국수어 문법」(2021) 66~67쪽 — 고개를 앞뒤로 흔들면 긍정, 좌우로 흔들면 부정)
+ */
+function scenarioSummary(line: ScenarioLine): string {
+  const parts = line.parts ?? [];
+  const words = parts.filter((p) => p.word).length;
+  if (words === parts.length) return "국립국어원 한국수어사전과 대조한 단어 동작을 순서대로 이어 보여 드려요.";
+  const gesture = "고개 몸짓(끄덕임 = 네, 좌우로 젓기 = 아니요)은 국립국어원 「한국수어 문법」(2021)이 설명하는 몸짓이에요.";
+  return words ? `${gesture} 나머지는 국립국어원 한국수어사전과 대조한 단어 동작을 순서대로 이어 보여 드려요.` : gesture;
+}
 const correctionText = (c: SignPlan["corrections"][number]) =>
   c.to ? `${c.from}→${c.to}${c.reason === "typo" ? "(오타 교정)" : ""}` : `'${c.from}' 뺌`;
 
@@ -121,6 +132,8 @@ export default function SignTranslator() {
   // 시연 시나리오 문장표와, 지금 문장이 맞은 시나리오 줄(원본 문장 통째 재생)
   const [scenarios, setScenarios] = useState<ScenarioSet | null>(null);
   const [scenarioHit, setScenarioHit] = useState<ScenarioLine | null>(null);
+  // 그 입력의 문장 종류(끝 문장부호): 마침표 = 평서문이면 질문 줄에 이어져도 질문 표정을 넣지 않는다
+  const [scenarioMood, setScenarioMood] = useState<"question" | "statement" | null>(null);
   const signLang = getSignLanguage(signLangCode);
   const playerRef = useRef<MotionPlayer | null>(null);
   const latestClipsRef = useRef<MotionClip[]>([]);
@@ -243,6 +256,7 @@ export default function SignTranslator() {
       setPlan(rulePlan);
       setSegments([]);
       setScenarioHit(hit.line);
+      setScenarioMood(hit.mood);
       toLoad = hit.line.parts.map((part) => ({
         expression_id: `AIHUB-SAMPLE-PART-${part.gloss}`, kind: "test" as const, korean: part.gloss, match: [],
         motion_path: part.motion, source: part.word ? `수어온사전 ${part.word}(국립국어원 한국수어사전 #${part.dict}과 대조)` : `국립국어원 사전 #${part.dict}과 대조한 단어 동작`,
@@ -252,6 +266,7 @@ export default function SignTranslator() {
       setPlan(rulePlan);
       setSegments([]);
       setScenarioHit(hit.line);
+      setScenarioMood(hit.mood);
       toLoad = [{
         expression_id: `AIHUB-SAMPLE-SENTENCE-${hit.line.sentence}`, kind: "test", korean: hit.line.korean, match: [],
         motion_path: hit.line.motion, source: `AI-Hub 실제 농인 문장 촬영(${hit.line.sentence}) 통째 재생`,
@@ -391,8 +406,9 @@ export default function SignTranslator() {
 
   const hasPlayable = loadedClips.length > 0;
   // 시나리오 줄에 이어졌으면 그 줄에 정해 둔 질문 종류를 따른다(화면의 "질문" 표시와 아바타 표정이 어긋나지 않게).
-  // 물음표 없이 들어온 음성 입력도 질문 줄이면 질문 표정이 나온다.
-  const questionKind = scenarioHit ? scenarioHit.question ?? null : plan?.question ?? null;
+  // 마침표로 끝난 입력은 평서문이라 질문 표정을 넣지 않는다. 문장부호가 없는 입력(음성 등)은
+  // 글만으로는 의문문·평서문을 가를 수 없어 그 줄에 정해 둔 종류를 따른다.
+  const questionKind = scenarioHit ? (scenarioMood === "statement" ? null : scenarioHit.question ?? null) : plan?.question ?? null;
   const status = playerState?.status || "idle";
   const current = hasPlayable ? loadedClips[playerState?.clipIndex ?? 0] : null;
   // 문장 클립 재생 중이면 지금 시각의 수어 단어(gloss)를 보여 준다
@@ -506,8 +522,8 @@ export default function SignTranslator() {
         {plan && <section className="result" aria-live="polite">
           <div className="result-head"><h2>이렇게 이해했어요</h2></div>
           {scenarioHit ? <div className="scenario-hit">
-            <p className="summary">{scenarioHit.parts?.length ? "국립국어원 한국수어사전과 대조한 단어 동작을 순서대로 이어 보여 드려요." : "실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요."}</p>
-            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>
+            <p className="summary">{scenarioHit.parts?.length ? scenarioSummary(scenarioHit) : "실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요."}</p>
+            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{questionKind === "yesno" ? " (예/아니요 질문)" : questionKind === "wh" ? " (어디·무엇 질문)" : scenarioHit.question ? " (마침표로 끝나 평서문으로 봄: 질문 표정 없음)" : ""}</p>
             {detail && <ul className="plan-notes">
               {scenarioHit.parts?.some((part) => part.word) && <li>수어온사전 단어: {scenarioHit.parts.filter((part) => part.word).map((part) => part.word).join(" · ")} (<a href="/dict">대조 화면</a>)</li>}
               {scenarioHit.sentence && <li>원본 문장: AI-Hub {scenarioHit.sentence} (촬영자 REAL02)</li>}
