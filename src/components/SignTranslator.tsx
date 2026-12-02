@@ -528,7 +528,7 @@ export default function SignTranslator() {
           <div className="result-head"><h2>이렇게 이해했어요</h2></div>
           {scenarioHit ? <div className="scenario-hit">
             <p className="summary">{scenarioHit.parts?.length ? scenarioSummary(scenarioHit) : "실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요."}</p>
-            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{questionKind === "yesno" ? " (예/아니요 질문)" : questionKind === "wh" ? " (어디·무엇 질문)" : scenarioHit.question ? " (마침표로 끝나 평서문으로 봄: 질문 표정 없음)" : ""}</p>
+            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{questionKind ? " · ?" : ""}{questionKind === "yesno" ? " (예/아니요 질문)" : questionKind === "wh" ? " (어디·무엇 질문)" : scenarioHit.question ? " (마침표로 끝나 평서문으로 봄: 질문 표정 없음)" : ""}</p>
             {detail && <ul className="plan-notes">
               {scenarioHit.parts?.some((part) => part.word) && <li>수어온사전 단어: {scenarioHit.parts.filter((part) => part.word).map((part) => part.word).join(" · ")} (<a href="/dict">대조 화면</a>)</li>}
               {scenarioHit.sentence && <li>원본 문장: AI-Hub {scenarioHit.sentence} (촬영자 REAL02)</li>}
@@ -542,7 +542,11 @@ export default function SignTranslator() {
             <span className="seg-word">{tokenLabel(lexicon, t)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "준비 중"}</span>
             {detail && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
             {detail && dictId(t) ? <a className="seg-dict" href={`https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${dictId(t)}&top_category=CTE`} target="_blank" rel="noreferrer">국립국어원 사전 #{dictId(t)} 영상 보기 ↗</a> : null}
-          </li>)}</ul>}
+          </li>)}
+            {/* 의문문 표지: 따로 하는 수어가 아니라 문장 전체에 얹는 얼굴 표정(「한국수어 문법」 국립국어원 2021, 70쪽) */}
+            {questionKind && <li className="seg seg-test" key="question-mark"><span className="seg-word">?</span><span className="badge">의문 표정</span>
+              {detail ? <span className="seg-note">눈썹을 올리는 얼굴 표정을 문장 전체에 얹음</span> : null}</li>}
+          </ul>}
           {detail && (plan.question || plan.negation || plan.corrections.length > 0) && <ul className="plan-notes">
             {plan.question && <li>{plan.question === "wh" ? "의문사 질문 → 의문사를 문장 끝에 두고 눈썹을 올리는 표정(문법 보고서 기준, 아바타 표정은 근사)" : "예/아니요 질문 → 눈썹을 올리는 표정(문법 보고서 기준, 아바타 표정은 근사)"}</li>}
             {plan.negation && <li>부정 표현 → 동사 뒤에 부정 수어</li>}
