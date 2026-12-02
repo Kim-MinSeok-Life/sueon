@@ -43,6 +43,15 @@ export function lineTextByGlosses(set: { scenarios: { lines: Pick<ScenarioLine, 
   return map;
 }
 
+/** 시나리오 줄에 쓰인 수어 단어 이름(glosses·parts·recognize)을 모두 모은다. 카메라가 이어 한 수어를 나눌 때 후보로 쓴다 */
+export function scenarioGlosses(set: { scenarios: { lines: Pick<ScenarioLine, "glosses" | "parts" | "recognize">[] }[] }): Set<string> {
+  const out = new Set<string>();
+  for (const s of set.scenarios) for (const l of s.lines) {
+    for (const gs of [l.glosses ?? [], l.parts?.map((p) => p.gloss) ?? [], ...(l.recognize ?? [])]) for (const g of gs) out.add(g);
+  }
+  return out;
+}
+
 /**
  * mood: 입력 끝 문장부호로 가른 문장 종류(sentenceMood). "statement"(마침표)면 질문 줄에 이어져도 질문 표정을 넣지 않는다.
  * null(문장부호 없음, 음성 입력 등)이면 아직 가를 수 없어 그 줄에 정해 둔 종류를 따른다.

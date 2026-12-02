@@ -266,3 +266,11 @@ test("'-셔야 하다'·방향 표현·'조심히'", () => {
   assert.deepEqual(g("강남 방향으로 가세요"), ["강남", "가다"]);
   assert.deepEqual(g("조심히 가세요"), ["조심", "가다"]);
 });
+
+test("음성 입력 '?': 의문문에만 쓰는 끝말일 때만", async () => {
+  const { endsWithQuestionEnding } = await import("../src/lib/ksl/planner.ts");
+  for (const q of ["택시 탈까요", "어디 갈까", "여기 입니까", "표 있습니까", "어디 가냐", "괜찮은가요", "여기인가요", "언제 오던가요", "택시 타니"])
+    assert.equal(endsWithQuestionEnding(q, lex), true, q);
+  for (const s of ["학교에 가요", "가요", "도움이 필요하세요", "바쁘니까", "맞죠", "택시 타요", "어머니", "배가 아파요"])
+    assert.equal(endsWithQuestionEnding(s, lex), false, s);
+});

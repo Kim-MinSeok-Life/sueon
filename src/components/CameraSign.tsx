@@ -5,16 +5,38 @@
  *
  * 흐름: 카메라 프레임 → MediaPipe(손·몸 관절, 브라우저 안에서 처리, 영상은 서버로 가지 않음)
  *       → 몸 기준 특징(features.ts) → 수어 구간 나누기(segmenter.ts) → 견본 비교(classifier.ts) → 단어 → 글
- * 인식 대상은 표준(국립국어원 사전)과 대조해 검증을 통과한 단어(vocabulary.json의 verified)만이다.
+ * 견본(templates.json)이 있는 말은 모두 알아본다. 알아본 말 옆에는 수어온사전 자체 대조 결과를 붙인다
+ * (통과면 표시 없음, 아니면 '보류'·'국립국어원 한국수어사전과 다름'·'수어온사전에 없음').
  */
 import { useEffect, useRef, useState } from "react";
 import type { HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { assignHands, frameFeature, handsRaised, toPx } from "@/lib/signRecognition/features";
 import { SignSegmenter } from "@/lib/signRecognition/segmenter";
 import { classify, classifyContinuous, type TemplateSet } from "@/lib/signRecognition/classifier";
-import { lineTextByGlosses, type ScenarioSet } from "@/lib/scenarios";
+import { lineTextByGlosses, scenarioGlosses, type ScenarioSet } from "@/lib/scenarios";
 
 interface VocabEntry { gloss: string; korean: string; verified: boolean }
+/** 수어온사전(public/motions/sueon_dict/index.json) 한 단어: 동작을 만든 AI-Hub 수어 이름(gloss)과 자체 대조 결과 */
+interface DictItem { label: string; source: { gloss: string }; checks: { status: string } }
+type DictStatus = Map<string, string>;
+/** 수어 이름 → 수어온사전 상태. 같은 이름이 여러 단어면(눈-1·눈-2) 하나라도 통과면 통과 */
+function dictStatusByGloss(items: Record<string, DictItem>): DictStatus {
+  const m: DictStatus = new Map();
+  for (const it of Object.values(items)) {
+    const g = it.source?.gloss, s = it.checks?.status;
+    if (g && s && m.get(g) !== "통과") m.set(g, s);
+  }
+  return m;
+}
+/** 알아본 말 옆 표시. 문장 견본('지하철 반대 건너다 가다')은 들어 있는 단어가 모두 통과일 때만 표시 없음 */
+function dictMark(word: string, st: DictStatus): string {
+  const parts = word.split(" ");
+  const ss = parts.map((g) => st.get(g));
+  if (ss.every((s) => s === "통과")) return "";
+  if (ss.some((s) => s === "다름")) return " (국립국어원 한국수어사전과 다름)";
+  if (ss.some((s) => s === "보류")) return " (수어온사전 보류)";
+  return " (수어온사전에 없음)";
+}
 type Phase = "intro" | "loading" | "running" | "denied" | "unsupported" | "error";
 const FRAME_MS = 1000 / 15; // 견본과 같은 초당 15장
 // 이보다 멀면 '모르겠음'. 촬영자 교차 평가에서 정답 거리 중앙값 0.32~0.39 → 여유를 두어 0.6
@@ -80,13 +102,25 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const stopRef = useRef(false);
 
   useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  // 알아볼 수 있는 말(검증 통과) 목록을 미리 보여 준다. 목록에 없는 말은 인식하지 않으므로 시험할 때 헷갈리지 않게
-  const [known, setKnown] = useState<VocabEntry[]>([]);
+  // 먼저 시험해 볼 말: 수어온사전에서 자체 대조를 통과했고 카메라 견본이 있는 단어.
+  // (견본이 있는 다른 말도 알아보지만, 옆에 대조 결과를 붙여 구분한다)
+  const [known, setKnown] = useState<string[]>([]);
   useEffect(() => {
-    fetch(`${basePath}/vocabulary.json`).then((r) => (r.ok ? r.json() : null))
-      .then((v: { entries: VocabEntry[] } | null) => setKnown((v?.entries ?? []).filter((e) => e.verified))).catch(() => {});
+    Promise.all([
+      fetch(`${basePath}/templates.json`).then((r) => (r.ok ? r.json() : null)),
+      fetch("/motions/sueon_dict/index.json").then((r) => (r.ok ? r.json() : null)),
+    ]).then(([tpl, dict]: [TemplateSet | null, { items: Record<string, DictItem> } | null]) => {
+      if (!tpl || !dict) return;
+      const seen = new Set<string>(), out: string[] = [];
+      for (const it of Object.values(dict.items)) {
+        const g = it.source?.gloss;
+        if (it.checks?.status !== "통과" || !g || !tpl.words[g] || seen.has(g)) continue;
+        seen.add(g); out.push(g);
+      }
+      setKnown(out);
+    }).catch(() => {});
   }, [basePath]);
-  const knownList = known.length ? <p className="camsign-known">알아볼 수 있는 말: {known.map((k) => k.korean).join(" · ")}</p> : null;
+  const knownList = known.length ? <p className="camsign-known">먼저 시험해 볼 말(수어온사전 대조 통과): {known.join(" · ")}</p> : null;
 
   function stop() {
     stopRef.current = true;
@@ -123,21 +157,29 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           setZoom({ min: zc.min, max: zc.max, step: zc.step || 0.1, value: zc.min });
         }
       }
-      const [vision, tplRes, vocabRes] = await Promise.all([
+      const [vision, tplRes, vocabRes, dictRes, scenRes] = await Promise.all([
         import("@mediapipe/tasks-vision"),
         fetch(`${basePath}/templates.json`),
         fetch(`${basePath}/vocabulary.json`),
+        fetch("/motions/sueon_dict/index.json").catch(() => null),
+        fetch("/scenarios/ksl/scenarios.json").catch(() => null),
       ]);
       if (!tplRes.ok) throw new Error("인식 견본을 불러오지 못했어요.");
       const set = (await tplRes.json()) as TemplateSet;
       const vocab = vocabRes.ok ? ((await vocabRes.json()).entries as VocabEntry[]) : [];
-      // 견본이 있는 말은 모두 알아본다. 국립국어원 사전 대조를 통과한 말(verified)은 그대로, 아닌 말은 '(표준 대조 전)'을 붙여 구분한다
+      // 견본이 있는 말은 모두 알아본다. 옆에는 수어온사전 자체 대조 결과를 붙인다(dictMark)
+      const dictStatus = dictRes?.ok ? dictStatusByGloss(((await dictRes.json()) as { items: Record<string, DictItem> }).items) : new Map<string, string>();
+      // 시나리오 줄: 인식된 수어 순서가 어떤 줄의 수어 순서와 같으면 그 줄의 한국어 문장으로 보여 준다(정방향과 같은 문장)
+      let scen: ScenarioSet | null = null;
+      try { scen = scenRes?.ok ? ((await scenRes.json()) as ScenarioSet) : null; } catch { /* 시나리오 표가 없어도 단어 인식은 그대로 */ }
       const all = Object.keys(set.words);
       if (!all.length) throw new Error("인식 견본이 비어 있어요.");
       const korean = new Map(vocab.map((v) => [v.gloss, v.korean]));
       const isVerified = new Set(vocab.filter((v) => v.verified).map((v) => v.gloss));
-      // 손을 내리지 않고 이어 한 여러 단어 나누기는 계산이 많아, 검증된 말·문장 견본·시나리오 말로만 시험한다
-      const splitVocab = all.filter((g) => isVerified.has(g) || korean.has(g) || g.includes(" "));
+      // 손을 내리지 않고 이어 한 여러 단어 나누기는 계산이 많아 후보를 줄인다:
+      // 검증된 말·한국어 표현이 있는 말·문장 견본 + 시나리오 줄에 쓰인 말(빠지면 대사를 이어서 했을 때 그 단어를 못 나눈다)
+      const inScenario = scen ? scenarioGlosses(scen) : new Set<string>();
+      const splitVocab = all.filter((g) => isVerified.has(g) || korean.has(g) || g.includes(" ") || inScenario.has(g));
       const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
       const make = async <T,>(fn: (delegate: "GPU" | "CPU") => Promise<T>) => { try { return await fn("GPU"); } catch { return fn("CPU"); } };
       // 손 찾기는 기준을 조금 낮춘다(먼 거리·어두운 옷 앞의 손도 잡게). 일부 휴대폰에서 GPU로 몸과 손을 같이 돌리면
@@ -153,12 +195,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       }));
       // 인식된 단어 → 글: 단어마다 정해 둔 한국어 표현을 잇는다(문장 다듬기는 사람이 입력칸에서 확인·수정).
       // 처리를 시작하기 전에 정해야 첫 인식부터 한국어로 보인다
-      // 시나리오 줄: 인식된 수어 순서가 어떤 줄의 수어 순서와 같으면 그 줄의 한국어 문장으로 보여 준다(정방향과 같은 문장)
       // 줄의 수어 순서 + 같은 줄로 알아들을 다른 순서(맥락으로 알 수 있어 아바타는 빼는 '지하철'을 넣어 한 경우 등)
-      let lineByGlosses = new Map<string, string>();
-      try {
-        lineByGlosses = lineTextByGlosses(await (await fetch("/scenarios/ksl/scenarios.json")).json() as ScenarioSet);
-      } catch { /* 시나리오 표가 없어도 단어 인식은 그대로 */ }
+      const lineByGlosses = scen ? lineTextByGlosses(scen) : new Map<string, string>();
       korean.set("아니요(고개 젓기)", "아니요"); korean.set("네(고개 끄덕임)", "네");
       wordsToTextRef.current = (ws: string[]) => {
         // 한 단어씩 손을 내렸다 올린 경우에도 문장 견본 이름('지하철 반대 건너다 가다')은 여러 단어로 펼쳐서 비교
@@ -221,7 +259,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           const mean = multi.length ? multi.reduce((a, b) => a + b.distance, 0) / multi.length : Infinity;
           const found = multi.length > 1 && (!one || mean < one.distance - 0.02) ? multi : one ? [one] : [];
           if (found.length) {
-            setLast(found.map((b) => `${b.word}${isVerified.has(b.word) ? "" : " (표준 대조 전)"} (차이 ${b.distance.toFixed(2)})`).join(" · "));
+            setLast(found.map((b) => `${b.word}${dictMark(b.word, dictStatus)} (차이 ${b.distance.toFixed(2)})`).join(" · "));
             setWords((ws) => [...ws, ...found.map((b) => b.word)]);
           } else {
             setLast("알아보지 못했어요. 다시 해 주세요.");
