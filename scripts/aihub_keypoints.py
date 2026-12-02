@@ -81,21 +81,114 @@ def parse_name(path: str) -> KeyId | None:
                  int(frame) if frame is not None else None, m['suffix'])
 
 
+NPZ_KEYS = ('pose_keypoints_2d', 'face_keypoints_2d', 'hand_left_keypoints_2d', 'hand_right_keypoints_2d',
+            'pose_keypoints_3d', 'face_keypoints_3d', 'hand_left_keypoints_3d', 'hand_right_keypoints_3d')
+NPZ_INDEX = '_frame_index.json'
+
+
 class Source:
-    """ZIP 또는 폴더를 동일하게 다루는 읽기 전용 소스"""
+    """ZIP, JSON 폴더, 촬영별 .npz 폴더를 동일하게 다루는 읽기 전용 소스.
+
+    .npz 폴더는 scripts/extract_aihub_archive.py가 원본 압축에서 뽑아 둔 것이다(촬영 하나 = <촬영 이름>.npz).
+    프레임 파일 이름은 원본과 같은 모양(<촬영>_<프레임 12자리>_keypoints.json)으로 만들어 돌려주고,
+    read_json은 원본 프레임 JSON과 같은 구조를 돌려준다. 좌표는 32비트 실수로 저장돼 있어 원본과 상대 오차 1e-7 안에서 같다.
+    """
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
-        if self.path.is_file() and zipfile.is_zipfile(self.path):
+        self.npz = False
+        self._names = None
+        self._loaded: dict[str, dict] = {}
+        self.labels = None
+        if self.path.suffix == '.jsonl' and self.path.is_file():
+            # 형태소 라벨을 뽑아 둔 파일(scripts/extract_aihub_archive.py segments 결과). 항목 이름·내용이 원본 압축과 같다
+            from aihub_extracts import LabelArchive
+            self.zip = None
+            self.labels = LabelArchive(self.path)
+            self._names = self.labels.namelist()
+        elif self.path.is_file() and zipfile.is_zipfile(self.path):
             self.zip = zipfile.ZipFile(self.path)
-            self.names = [n for n in self.zip.namelist() if not n.endswith('/')]
+            self._names = [n for n in self.zip.namelist() if not n.endswith('/')]
         elif self.path.is_dir():
             self.zip = None
-            self.names = [str(p.relative_to(self.path)).replace('\\', '/') for p in self.path.rglob('*.json')]
+            self.npz = next(self.path.glob('NIA_SL_*.npz'), None) is not None
+            if not self.npz:
+                self._names = [str(p.relative_to(self.path)).replace('\\', '/') for p in self.path.rglob('*.json')]
         else:
             raise FileNotFoundError(f'ZIP 파일 또는 폴더가 아닙니다: {self.path}')
 
+    # --- .npz 폴더 ---
+    def _npz_takes(self) -> list[str]:
+        return sorted(p.name[:-4] for p in self.path.glob('NIA_SL_*.npz') if not p.name.endswith('.part.npz'))
+
+    def _npz_index(self) -> dict[str, list[int] | int]:
+        """촬영 → 프레임 번호(0부터 이어지면 개수만). 폴더에 한 번 만들어 두고, 촬영 수가 달라지면 다시 만든다"""
+        import numpy as np
+        takes = self._npz_takes()
+        p = self.path / NPZ_INDEX
+        if p.exists():
+            idx = json.loads(p.read_text(encoding='utf-8'))
+            if idx.get('takes') == len(takes) and set(idx['frames']) == set(takes):
+                return idx['frames']
+        frames = {}
+        for t in takes:
+            nums = np.load(self.path / f'{t}.npz')['frame_numbers'].tolist()
+            frames[t] = len(nums) if nums == list(range(len(nums))) else nums
+        p.write_text(json.dumps({'takes': len(takes), 'frames': frames}, ensure_ascii=False), encoding='utf-8')
+        return frames
+
+    @staticmethod
+    def _frame_name(take: str, num: int) -> str:
+        return f'{take}_{num:012d}_keypoints.json'
+
+    def _npz_take(self, take: str) -> dict:
+        import numpy as np
+        if take not in self._loaded:
+            if len(self._loaded) >= 4:
+                self._loaded.pop(next(iter(self._loaded)))
+            z = np.load(self.path / f'{take}.npz')
+            nums = z['frame_numbers'].tolist()
+            self._loaded[take] = {
+                'row': {n: i for i, n in enumerate(nums)}, 'nums': nums,
+                'unreadable': set(z['unreadable_frames'].tolist()) if 'unreadable_frames' in z.files else set(),
+                'camparam': json.loads(str(z['camparam'])), 'arr': {k: z[k] for k in NPZ_KEYS},
+            }
+        return self._loaded[take]
+
+    @property
+    def names(self) -> list[str]:
+        if self._names is None:   # .npz 폴더: 처음 쓸 때 전체 목록을 만든다
+            out = []
+            for t, v in self._npz_index().items():
+                out += [self._frame_name(t, n) for n in (range(v) if isinstance(v, int) else v)]
+            self._names = out
+        return self._names
+
+    def take_names(self, take: str) -> list[str]:
+        """한 촬영의 프레임 파일 이름(프레임 순서)"""
+        if self.npz:
+            if not (self.path / f'{take}.npz').exists():
+                return []
+            return [self._frame_name(take, n) for n in self._npz_take(take)['nums']]
+        return sorted(n for n in self.names if f'{take}_' in n and n.endswith('.json'))
+
     def read_json(self, name: str):
+        if self.labels is not None:
+            return self.labels.read_json(name)
+        if self.npz:
+            k = parse_name(name)
+            if k is None or k.frame is None:
+                raise FileNotFoundError(name)
+            t = self._npz_take(k.take)
+            if k.frame not in t['row']:
+                raise FileNotFoundError(name)
+            if k.frame in t['unreadable']:
+                raise ValueError(f'원본 프레임 파일이 비었거나 깨져 있었음: {name}')
+            i = t['row'][k.frame]
+            people = {'person_id': -1}   # 원본 전체에서 version 1.3, person_id -1로 같았음(전수 점검)
+            for key in NPZ_KEYS:
+                people[key] = t['arr'][key][i].astype('float64').tolist()
+            return {'version': 1.3, 'people': people, 'camparam': t['camparam']}
         data = self.zip.read(name) if self.zip else (self.path / name).read_bytes()
         return json.loads(data.decode('utf-8-sig'))
 

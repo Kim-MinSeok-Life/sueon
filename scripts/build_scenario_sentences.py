@@ -20,10 +20,10 @@ import aihub_keypoints as ak
 import retarget_vrm as rv
 
 import numpy as np
-import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'public/motions/scenario'
+_SOURCES: dict[str, ak.Source] = {}
 
 
 def face_track(kp_zip: str, take: str, frame_ids: list[int]) -> dict:
@@ -34,11 +34,11 @@ def face_track(kp_zip: str, take: str, frame_ids: list[int]) -> dict:
     - 입 벌림: 윗입술·아랫입술 안쪽 간격의 증가(눈 사이 거리 단위, 0.25를 1로, 최대 0.8)
     - 고개: 얼굴 축(두 눈·턱)을 몸통 축(어깨·목) 기준으로 잰 회전을, 촬영 시작 대비 쿼터니언으로(최대 30°)
     """
-    z = zipfile.ZipFile(kp_zip)
-    fs = sorted(n for n in z.namelist() if f'{take}_' in n and n.endswith('.json'))
+    src = _SOURCES.get(str(kp_zip)) or _SOURCES.setdefault(str(kp_zip), ak.Source(kp_zip))   # 압축 또는 뽑아 둔 .npz 폴더
+    fs = src.take_names(take)
 
     def read(i):
-        q = json.loads(z.read(fs[i]))['people']; q = q if isinstance(q, dict) else q[0]
+        q = ak.person(src.read_json(fs[i]))
         F2 = np.array(q['face_keypoints_2d']).reshape(-1, 3)[:, :2]
         F3 = rv.to_avatar_axes(np.array(q['face_keypoints_3d']).reshape(-1, 4)[:, :3])
         P3 = rv.to_avatar_axes(np.array(q['pose_keypoints_3d']).reshape(-1, 4)[:, :3])

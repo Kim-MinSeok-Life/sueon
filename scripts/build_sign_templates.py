@@ -8,16 +8,20 @@
 실행: py -3.10 scripts/build_sign_templates.py --words 괜찮다,감사합니다,... [--max 6]
 결과: public/signs/ksl/templates.json  (AI-Hub 파생 데이터 — 원본 영상·이미지는 저장하지 않음)
 """
-import argparse, json, math, os, re, sys, tempfile, zipfile
+import argparse, json, math, os, re, sys, tempfile
 import numpy as np
 import cv2
 import mediapipe as mp
 from mediapipe.tasks.python import vision, BaseOptions
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import aihub_extracts as ax
+
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'alhub_data', '수어 영상', '1.Training')
-# 촬영자별 정면 문장 영상 zip(한 사람의 문장 2,000개가 zip 두 개로 나뉨). 받은 파일은 옮기지 않고 있는 자리에서 읽는다
+# 촬영자별 정면 문장 영상 zip(한 사람의 문장 2,000개가 zip 두 개로 나뉨). 받은 파일은 옮기지 않고 있는 자리에서 읽는다.
+# zip이 없으면 뽑아 둔 추출물(scripts/aihub_extracts.py)에서 읽는다
 TOP = os.path.join(ROOT, 'alhub_data')
 VIDEO = {'REAL02': [os.path.join(DATA, '[원천]03_real_sen_video.zip')],
          'REAL01': [os.path.join(DATA, '[원천]02_real_sen_video.zip'), os.path.join(TOP, '[원천]01_real_sen_video.zip')]}
@@ -27,8 +31,8 @@ def video_index(actor):
     if actor not in _vz:
         idx = {}
         for p in VIDEO[actor]:
-            if not os.path.exists(p): continue
-            z = zipfile.ZipFile(p)
+            if not ax.exists(p): continue
+            z = ax.open_archive(p)
             for n in z.namelist():
                 m = re.search(r'(NIA_SL_SEN\d+_' + actor + r'_F)\.mp4$', n)
                 if m: idx[m.group(1)] = (z, n)
@@ -123,7 +127,7 @@ def measure(path, a, b, hand, pose, ts0):
 
 # ---------------------------------------------------------------- 데이터
 def occurrences(words, actor, limit):
-    z = zipfile.ZipFile(MORPH); names = [n for n in z.namelist() if f'_{actor}_F_' in n]
+    z = ax.open_archive(MORPH); names = [n for n in z.namelist() if f'_{actor}_F_' in n]
     vids = video_index(actor)
     found = {w: [] for w in words}
     for n in sorted(names):
@@ -183,7 +187,7 @@ def build_sentences(a):
     견본 이름은 수어 순서(예: '여기 있다'). REAL02·REAL01 영상이 있으면 둘 다."""
     out = json.load(open(OUT, encoding='utf-8')) if a.append and os.path.exists(OUT) else {'format': 'sueon-sign-templates/v1', 'sign_language': 'ksl', 'fps': FPS_OUT, 'words': {}}
     hand, pose = landmarkers(); ts0 = 10 ** 9
-    z = zipfile.ZipFile(MORPH); mnames = z.namelist()
+    z = ax.open_archive(MORPH); mnames = z.namelist()
     items = [x.split('=') for x in a.sentences.split(',')]
     for name in {n for _, n in items}:  # 이름별로 한 번만: 이전에 만든 문장 견본을 지우고 새로 만든다
         out['words'][name] = [t for t in out['words'].get(name, []) if t.get('kind') != 'sentence']
@@ -219,8 +223,8 @@ def build_word_videos(a, words):
     """단어 영상(촬영자 REAL01 정면)에서 단어 견본을 만든다. 단어 번호는 아바타 단어 동작의 원본(index.json source_take의 WORD번호)과 같다."""
     idx = json.load(open(INDEX, encoding='utf-8'))['items']
     out = json.load(open(OUT, encoding='utf-8')) if a.append and os.path.exists(OUT) else {'format': 'sueon-sign-templates/v1', 'sign_language': 'ksl', 'fps': FPS_OUT, 'words': {}}
-    vz = zipfile.ZipFile(WORD_VIDEO); vids = {re.search(r'(NIA_SL_WORD\d+_REAL01_F)', n).group(1): n for n in vz.namelist() if n.endswith('_REAL01_F.mp4')}
-    mz = zipfile.ZipFile(WORD_MORPH); mnames = {re.search(r'(NIA_SL_WORD\d+_REAL01_F)', n).group(1): n for n in mz.namelist() if '_REAL01_F_morpheme' in n}
+    vz = ax.open_archive(WORD_VIDEO); vids = {re.search(r'(NIA_SL_WORD\d+_REAL01_F)', n).group(1): n for n in vz.namelist() if n.endswith('_REAL01_F.mp4')}
+    mz = ax.open_archive(WORD_MORPH); mnames = {re.search(r'(NIA_SL_WORD\d+_REAL01_F)', n).group(1): n for n in mz.namelist() if '_REAL01_F_morpheme' in n}
     hand, pose = landmarkers(); ts0 = 2 * 10 ** 9
     for k, w in enumerate(words):
         it = idx.get(w)

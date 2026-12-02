@@ -15,11 +15,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import struct
 import sys
 import zipfile
 from pathlib import Path
+
+import aihub_extracts as ax
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'data/video_compare.json'
@@ -52,7 +55,14 @@ def scan_videos(zips):
     """take → 영상 위치. 압축된 항목은 바로 읽어 보낼 수 없어 제외한다."""
     out, compressed = {}, 0
     for zp in zips:
-        with zipfile.ZipFile(zp) as z:
+        z = ax.open_archive(zp)
+        if isinstance(z, ax.VideoFolder):   # 꺼내 둔 파일: 파일 전체가 영상이므로 위치 0
+            for n in z.namelist():
+                m = TAKE_RE.search(n)
+                if m:
+                    out[m[1]] = {'zip': rel(z.file(n)), 'entry': n, 'offset': 0, 'size': z.file(n).stat().st_size}
+            continue
+        with z:
             for info in z.infolist():
                 m = TAKE_RE.search(info.filename)
                 if not m or not info.filename.endswith('.mp4'):
@@ -68,7 +78,7 @@ def scan_morphemes(zips):
     """take → (zip, 항목 이름)"""
     out = {}
     for zp in zips:
-        z = zipfile.ZipFile(zp)
+        z = ax.open_archive(zp)
         for n in z.namelist():
             m = TAKE_RE.search(n)
             if m and n.endswith('.json'):
@@ -115,6 +125,14 @@ def main(argv=None):
     zips = [p for p in root.rglob('*.zip') if p.stat().st_size > 0]
     video_zips = [p for p in zips if 'video' in p.name]
     morph_zips = [p for p in zips if 'morpheme' in p.name]
+    # 원본 압축을 지운 뒤: 뽑아 둔 추출물을 같은 이름의 압축처럼 다룬다(scripts/aihub_extracts.py)
+    have = {p.name for p in zips}
+    front = Path(os.environ.get('SUEON_FRONT_VIDEOS') or root / '정면영상')
+    if front.is_dir():
+        video_zips += [root / (d.name + '.zip') for d in sorted(front.iterdir()) if d.is_dir() and d.name + '.zip' not in have]
+    seg = os.environ.get('SUEON_SEGMENTS')
+    if seg and Path(seg).is_dir():
+        morph_zips += [root / (f.stem + '.zip') for f in sorted(Path(seg).glob('*real_*_morpheme.jsonl')) if f.stem + '.zip' not in have]
     videos, compressed = scan_videos(video_zips)
     morph = scan_morphemes(morph_zips)
     print(f'영상 ZIP {len(video_zips)}개 → mp4 {len(videos)}개 (압축돼 제외 {compressed}), 형태소 {len(morph)}개')
