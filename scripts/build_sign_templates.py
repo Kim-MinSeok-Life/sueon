@@ -145,10 +145,13 @@ def main():
     ap.add_argument('--max', type=int, default=6)
     ap.add_argument('--sentences', default='', help='문장 견본: "SEN0175=여기 있다,SEN1771=맞다" — 문장 전체(첫 형태소~끝 형태소)를 한 견본으로')
     ap.add_argument('--append', action='store_true', help='기존 templates.json에 더한다')
+    ap.add_argument('--segments', default='', help='고른 구간을 단어 견본으로 더함: "맞다=NIA_SL_SEN0755_REAL02_F@3.255-4.061;…" (국립국어원 사전과 눈으로 대조해 같은 형태인 구간만)')
     ap.add_argument('--word-videos', action='store_true', help='단어 영상(REAL01 정면)에서 견본: 아바타 단어 동작(index.json의 w…)과 같은 단어 번호')
     a = ap.parse_args()
     words = [l.strip() for l in open(a.words[1:], encoding='utf-8')] if a.words.startswith('@') else a.words.split(',')
     words = [w.strip() for w in words if w.strip()]
+    if a.segments:
+        return build_segments(a)
     if a.sentences:
         return build_sentences(a)
     if a.word_videos:
@@ -181,6 +184,31 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
     print('saved', OUT, {w: len(v) for w, v in out['words'].items()})
+
+def build_segments(a):
+    """같은 이름의 라벨 구간에 수어 형태가 둘 이상 섞인 단어(예: 외부 데이터 '맞다')는 자동으로 고르면 사전과 다른 형태가 견본이 될 수 있다.
+    그래서 사람이 사전 영상과 대조해 고른 구간만 기존 견본 뒤에 더한다. 같은 촬영·구간이 이미 있으면 넣지 않는다."""
+    out = json.load(open(OUT, encoding='utf-8'))
+    hand, pose = landmarkers(); ts0 = 3 * 10 ** 9
+    for item in a.segments.split(';'):
+        name, spec = item.split('=')
+        take, rng = spec.split('@'); s0, s1 = (float(x) for x in rng.split('-'))
+        actor = re.search(r'_(REAL\d+)_F$', take).group(1)
+        vz, entry = video_index(actor).get(take, (None, None))
+        if not entry: print(take, '영상 없음'); continue
+        lst = out['words'].setdefault(name, [])
+        if any(t['take'] == take and abs(t['segment'][0] - s0) < 1e-3 for t in lst): print(take, '이미 있음'); continue
+        tmp = os.path.join(tempfile.gettempdir(), f'tpls_{take}.mp4'); open(tmp, 'wb').write(vz.read(entry))
+        try:
+            seq = measure(tmp, s0, s1, hand, pose, ts0)
+        finally:
+            os.remove(tmp)
+        ts0 += 100000
+        if len(seq) >= 3:
+            lst.append({'signer': actor, 'take': take, 'segment': [s0, s1], 'frames': seq})
+        print(name, take, len(seq), flush=True)
+    json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False)
+    print('saved', {k: len(out['words'][k]) for k in {i.split('=')[0] for i in a.segments.split(';')}})
 
 def build_sentences(a):
     """시나리오 농인 대사처럼 여러 단어를 손을 내리지 않고 이어 하는 경우를 위해, 문장 전체를 한 견본으로 만든다.
