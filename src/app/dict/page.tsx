@@ -23,7 +23,7 @@ interface Review { verdict?: Verdict; memo?: string; at?: string }
 
 const STORE = "sueon-dict-review-v1";
 const VERDICT_TEXT: Record<Verdict, string> = { same: "같음", different: "다름", unsure: "애매" };
-const STATUS_CLASS: Record<string, string> = { 통과: "same", 다름: "different", 보류: "unsure" };
+const STATUS_CLASS: Record<string, string> = { 통과: "same", 다름: "different", 보류: "unsure", "항목 없음": "unsure" };
 const niklPage = (id: number) => `https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${id}&top_category=CTE`;
 
 function loadReviews(): Record<string, Review> {
@@ -34,7 +34,7 @@ export default function DictPage() {
   const [items, setItems] = useState<[string, DictItem][] | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(0);
-  const [filter, setFilter] = useState<"all" | "통과" | "보류" | "다름">("all");
+  const [filter, setFilter] = useState<"all" | "통과" | "보류" | "다름" | "항목 없음">("all");
   const [speed, setSpeed] = useState(1);
   const [reviews, setReviews] = useState<Record<string, Review>>({});
   const [stage, setStage] = useState<StageStatus>({ kind: "loading", progress: 0 });
@@ -163,7 +163,7 @@ export default function DictPage() {
       <header className="compare-head">
         <h1>수어온사전 대조</h1>
         <p className="muted">
-          {items ? <>단어 {items.length}개 · 통과 {count("통과")}개 · 보류 {count("보류")}개 · 다름 {count("다름")}개 (자체 대조, 농인 전문가 감수 전)</> : error || "수어온사전 불러오는 중…"}
+          {items ? <>단어 {items.length}개 · 통과 {count("통과")}개 · 보류 {count("보류")}개 · 다름 {count("다름")}개 · 국립국어원 한국수어사전에 항목 없음 {count("항목 없음")}개 (자체 대조, 농인 전문가 감수 전)</> : error || "수어온사전 불러오는 중…"}
         </p>
       </header>
       {error && items && <p className="errors">{error}</p>}
@@ -171,7 +171,7 @@ export default function DictPage() {
       <div className="compare-grid">
         <aside className="panel compare-list">
           <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="대조 결과로 거르기">
-            <option value="all">전체</option><option value="통과">통과</option><option value="보류">보류</option><option value="다름">다름</option>
+            <option value="all">전체</option><option value="통과">통과</option><option value="보류">보류</option><option value="다름">다름</option><option value="항목 없음">국립국어원 한국수어사전에 항목 없음</option>
           </select>
           <span className="muted">내가 본 것 {Object.values(reviews).filter((r) => r.verdict).length}개</span>
           <ul>{shown.map(({ row: [k, it], i }) => (
