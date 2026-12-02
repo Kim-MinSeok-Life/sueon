@@ -75,11 +75,11 @@ test("맥락으로 알 수 있는 '지하철'은 아바타가 빼고, 카메라�
 });
 
 test("마침표로 끝난 입력은 평서문: 질문 줄과 같은 단어여도 질문 표정을 넣지 않는다", () => {
-  assert.equal(match("영수증이 필요하세요?")?.mood, "question");
-  assert.equal(match("영수증이 필요하세요.")?.mood, "statement");
-  assert.deepEqual(match("영수증이 필요하세요.")?.line.parts?.map((p) => p.word), ["영수증-1", "필요-1"]);
+  assert.equal(match("핸드폰이 필요하세요?")?.mood, "question");
+  assert.equal(match("핸드폰이 필요하세요.")?.mood, "statement");
+  assert.deepEqual(match("핸드폰이 필요하세요.")?.line.parts?.map((p) => p.word), ["핸드폰-1", "필요-1"]);
   // 문장부호가 없으면(음성 입력 등) 글만으로는 가를 수 없어 줄에 정해 둔 종류를 따른다
-  assert.equal(match("영수증이 필요하세요")?.mood, null);
+  assert.equal(match("핸드폰이 필요하세요")?.mood, null);
   // 표정이 촬영에 들어 있는 질문 문장(통째 재생)에는 평서문을 잇지 않는다
   assert.equal(match("여기서 내리는 거 맞아요.")?.line.sentence, undefined);
   // 문장 분석도 같은 기준: 의문사가 있어도 마침표로 끝나면 평서
@@ -100,14 +100,38 @@ test("수어온사전을 쓰는 줄: 동작 파일이 있고, 그 단어의 자�
   assert.ok(used > 0);
 });
 
-test("시나리오 2: 물건 이름을 바꿔 물어도, 조사를 빼도 같은 틀로 이어진다", () => {
-  assert.deepEqual(match("우산이 필요하세요?")?.line.parts?.map((p) => p.word), ["우산-1", "필요-1"]);
-  assert.deepEqual(match("우산 필요해요?")?.line.parts?.map((p) => p.word), ["우산-1", "필요-1"]);
+test("시나리오 2: 청인과 농인 대사가 번갈아 오가고, 카메라로 알아들은 수어 순서는 그 줄의 글이 된다", () => {
+  const sc = set.scenarios.find((s) => s.id === "needs")!;
+  assert.deepEqual(sc.lines.slice(0, 8).map((l) => [l.speaker, l.korean]), [
+    ["hearing", "괜찮으세요?"], ["deaf", "우산이 필요해요"], ["hearing", "표도 필요하세요?"], ["deaf", "아니요, 괜찮아요"],
+    ["hearing", "엘리베이터가 필요하세요?"], ["deaf", "네"], ["hearing", "따라오세요"], ["deaf", "감사합니다"]]);
+  // 역방향에서 잘 틀리던 물건(가방·카드·번호·영수증)과 견본이 없던 의자는 시나리오에서 뺐다
+  const words = new Set(sc.lines.flatMap((l) => l.glosses ?? []));
+  for (const w of ["가방", "카드", "번호", "영수증", "의자"]) assert.ok(!words.has(w), w);
+  // 같은 수어 순서가 두 줄에 있으면 카메라 글이 하나로 정해지지 않으므로 겹치지 않아야 한다(같은 글인 줄은 괜찮다)
+  const seen = new Map<string, string>();
+  for (const s of set.scenarios) for (const l of s.lines) {
+    const key = (l.glosses ?? []).join(" "); if (!key) continue;
+    const prev = seen.get(key); assert.ok(prev === undefined || prev === l.korean, `${key}: ${prev} / ${l.korean}`); seen.set(key, l.korean);
+  }
+  const text = lineTextByGlosses(set);
+  assert.equal(text.get("괜찮다"), "괜찮으세요?");
+  assert.equal(text.get("우산 필요"), "우산이 필요해요");
+  assert.equal(text.get("아니요(고개 젓기) 괜찮다"), "아니요, 괜찮아요");
+  assert.equal(text.get("표 필요"), "표도 필요하세요?");
+});
+
+test("시나리오 2: 정방향으로도 모든 줄이 같은 수어로 나오고, 물건 이름을 바꿔 물어도 같은 틀로 이어진다", () => {
+  assert.deepEqual(match("괜찮으세요?")?.line.parts?.map((p) => p.word), ["괜찮다-1"]);
+  assert.equal(match("괜찮으세요?")?.line.question, "yesno");
+  assert.deepEqual(match("우산이 필요해요")?.line.parts?.map((p) => p.word), ["우산-1", "필요-1"]);
+  assert.equal(match("우산이 필요해요")?.line.question, undefined);
+  assert.deepEqual(match("표도 필요하세요?")?.line.parts?.map((p) => p.word), ["표-1", "필요-1"]);
+  assert.deepEqual(match("아니요, 괜찮아요")?.line.parts?.map((p) => p.word ?? p.motion), ["/motions/gesture/headshake.json", "괜찮다-1"]);
+  assert.deepEqual(match("엘리베이터가 필요하세요?")?.line.parts?.map((p) => p.word), ["엘리베이터-1", "필요-1"]);
   assert.deepEqual(match("휴대폰이 필요하세요?")?.line.parts?.map((p) => p.word), ["핸드폰-1", "필요-1"]);
   assert.deepEqual(match("약이 필요하신가요?")?.line.parts?.map((p) => p.word), ["약-1", "필요-1"]);
-  assert.deepEqual(match("영수증이 필요하세요?")?.line.parts?.map((p) => p.word), ["영수증-1", "필요-1"]);
   assert.deepEqual(match("지갑 필요해요?")?.line.parts?.map((p) => p.word), ["지갑-1", "필요-1"]);
-  assert.deepEqual(match("번호가 필요하세요?")?.line.parts?.map((p) => p.word), ["번호-1", "필요-1"]);
 });
 
 test("시나리오 2: 목록에 적어 두지 않은 말끝·같은 뜻의 다른 이름도 수어 단어 순서가 같으면 이어진다", () => {
@@ -118,7 +142,7 @@ test("시나리오 2: 목록에 적어 두지 않은 말끝·같은 뜻의 다�
     ["핸드폰 필요하신가요?", ["핸드폰-1", "필요-1"]],
     ["휴대폰 필요하신가요?", ["핸드폰-1", "필요-1"]],
     ["승강기 필요하신가요?", ["엘리베이터-1", "필요-1"]],
-    ["우산은 필요하세요?", ["우산-1", "필요-1"]],
+    ["지갑은 필요하세요?", ["지갑-1", "필요-1"]],
   ] as [string, string[]][]) {
     assert.ok(!listed.has(input), input);
     assert.deepEqual(match(input)?.line.parts?.map((p) => p.word), words, input);
