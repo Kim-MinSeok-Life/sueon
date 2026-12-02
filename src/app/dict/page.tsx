@@ -17,6 +17,8 @@ interface DictItem {
   file: string; path: string; label: string; inputs: string[]; nikl: number[]; duration: number;
   source: { dataset: string; take: string; gloss: string; segment_sec: [number, number] };
   checks: { date?: string; status?: string; aihub?: Check; nikl?: Check };
+  /** 이 단어를 어떤 뜻으로 쓰는지, 다른 후보를 쓰지 않은 이유 */
+  usage?: string;
 }
 type Verdict = "same" | "different" | "unsure";
 // take·seg: 판정할 때 본 동작(촬영 이름과 구간). 그 뒤 동작을 다른 촬영으로 다시 만들면 "다시 볼 것"으로 표시한다
@@ -264,6 +266,7 @@ export default function DictPage() {
               <li>자체 대조 결과: <b>{item.checks.status ?? "대조 전"}</b>{item.checks.date ? ` (${item.checks.date})` : ""}</li>
               <li>아바타 ↔ AI-Hub 수어 영상: {item.checks.aihub?.result ?? "대조 전"}{item.checks.aihub?.note ? ` · ${item.checks.aihub.note}` : ""}</li>
               <li>아바타 ↔ 국립국어원 한국수어사전: {item.checks.nikl?.result ?? "대조 전"}{item.checks.nikl?.note ? ` · ${item.checks.nikl.note}` : ""}</li>
+              {item.usage && <li>쓰임: {item.usage}</li>}
               <li>동작 구간: {item.source.segment_sec[0].toFixed(2)}~{item.source.segment_sec[1].toFixed(2)}초 · 길이 {item.duration}초</li>
             </ul>
             <div className="verdicts">
