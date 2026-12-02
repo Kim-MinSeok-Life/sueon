@@ -1,3 +1,5 @@
+import { reviewToolsAllowed } from "@/lib/devAccess";
+
 export const runtime = "nodejs";
 
 // 개발·검수 전용: 국립국어원 한국수어사전 표준 영상 주소 찾기.
@@ -7,7 +9,8 @@ const BASE = "https://sldict.korean.go.kr";
 const cache = new Map<number, string | null>();
 
 export async function GET(req: Request) {
-  if (process.env.NODE_ENV === "production") return new Response("개발 모드 전용입니다.", { status: 404 });
+  // 로컬 개발 서버와 비밀번호가 걸린 시험 서버에서만 연다(공개 서버에서는 닫힘)
+  if (!reviewToolsAllowed()) return new Response("검수용 경로입니다.", { status: 404 });
   const id = Number(new URL(req.url).searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) return Response.json({ error: "id(수어사전 번호)가 필요합니다." }, { status: 400 });
   const page = `${BASE}/front/sign/signContentsView.do?origin_no=${id}&top_category=CTE`;
