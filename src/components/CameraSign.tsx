@@ -273,7 +273,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         const done = end ? seg.push(f, up) ?? seg.flush() : seg.push(f, up);
         if (debug) {
           (debug.frames as number)++; if (f) (debug.feats as number)++; if (done) (debug.segments as number)++; debug.ms = Math.round(performance.now() - t0);
-          ((debug.trace ??= []) as unknown[]).push({ t: video.currentTime, f });   // 견본 도구(Python)와 특징 비교용
+          ((debug.trace ??= []) as unknown[]).push({ t: video.currentTime, f, n: hr.landmarks.length });   // 견본 도구(Python)와 특징 비교용
         }
         setSigning(seg.isSigning);
         if (done) {

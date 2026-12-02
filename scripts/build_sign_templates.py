@@ -189,7 +189,6 @@ def build_segments(a):
     """같은 이름의 라벨 구간에 수어 형태가 둘 이상 섞인 단어(예: 외부 데이터 '맞다')는 자동으로 고르면 사전과 다른 형태가 견본이 될 수 있다.
     그래서 사람이 사전 영상과 대조해 고른 구간만 기존 견본 뒤에 더한다. 같은 촬영·구간이 이미 있으면 넣지 않는다."""
     out = json.load(open(OUT, encoding='utf-8'))
-    hand, pose = landmarkers(); ts0 = 3 * 10 ** 9
     for item in a.segments.split(';'):
         name, spec = item.split('=')
         take, rng = spec.split('@'); s0, s1 = (float(x) for x in rng.split('-'))
@@ -199,11 +198,12 @@ def build_segments(a):
         lst = out['words'].setdefault(name, [])
         if any(t['take'] == take and abs(t['segment'][0] - s0) < 1e-3 for t in lst): print(take, '이미 있음'); continue
         tmp = os.path.join(tempfile.gettempdir(), f'tpls_{take}.mp4'); open(tmp, 'wb').write(vz.read(entry))
+        # 구간마다 인식기를 새로 만든다. 이어 쓰면 앞 구간의 손 추적 상태가 남아 두 번째 구간부터 값이 달라진다(추출본과도 어긋남)
+        hand, pose = landmarkers()
         try:
-            seq = measure(tmp, s0, s1, hand, pose, ts0)
+            seq = measure(tmp, s0, s1, hand, pose, 0)
         finally:
-            os.remove(tmp)
-        ts0 += 100000
+            hand.close(); pose.close(); os.remove(tmp)
         if len(seq) >= 3:
             lst.append({'signer': actor, 'take': take, 'segment': [s0, s1], 'frames': seq})
         print(name, take, len(seq), flush=True)
