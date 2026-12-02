@@ -84,6 +84,7 @@
 | 데이터 처리 | Python 3 + NumPy (키포인트 파싱, 리타기팅, 사전·동작 라이브러리 생성) |
 | LLM | Google Gemini API(기본) · Anthropic · OpenAI 중 선택 |
 | 테스트 | Node `node:test` · Python `unittest` |
+| 브라우저 자동 시험 | Playwright(Python) + Chromium. 카메라 수어 인식을 사람이 화면을 누르지 않고 시험할 때 쓴다. 카메라 자리에 외부 데이터 수어 영상(REAL 촬영, 정면)을 넣고, 화면에 나온 한국어가 기대한 말과 같은지 센다(`tests/e2e_camera.py`). 견본에 쓴 촬영은 시험에서 뺀다. 앱 실행에는 필요 없다 |
 
 ---
 
