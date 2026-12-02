@@ -14,7 +14,7 @@
  *
  * 공급자별 호출 코드는 서버 전용 파일 llmProviders.ts에 있다. 이 파일은 브라우저·서버·테스트 어디서나 쓴다.
  */
-import { findMotion, isWhWord, numberGloss, orderTokens, predicateStems, resolveToken, senseLabels, strip, SYNONYMS, type Lexicon, type PlanToken, type SignPlan } from "./planner.ts";
+import { findMotion, isWhWord, numberGloss, orderTokens, predicateStems, resolveToken, senseLabels, sentenceMood, strip, SYNONYMS, type Lexicon, type PlanToken, type SignPlan } from "./planner.ts";
 
 /** LLM이 돌려줘야 하는 형식(정리 후) */
 export interface LlmCandidate {
@@ -249,7 +249,9 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
 
   // 5 어순 규칙 재적용
   const order = orderTokens(tokens, negation, lex);
-  const question = tokens.some((t) => isWhWord(t.lemma)) ? "wh" : cand.question === "yesno" || rule.question === "yesno" ? "yesno" : null;
+  // 마침표로 끝난 입력은 평서문(규칙 분석과 같은 기준)
+  const question = sentenceMood(input) === "statement" ? null
+    : tokens.some((t) => isWhWord(t.lemma)) ? "wh" : cand.question === "yesno" || rule.question === "yesno" ? "yesno" : null;
   const unknown = tokens.filter((t) => t.status === "unknown" && !t.note?.includes("LLM 표시")).length;
   const reasons = [...rule.reasons.filter((r) => r.startsWith("의문문"))];
   if (ungrounded.length || dropped.length || invented.length) reasons.push("LLM 후보 일부가 규칙 검사와 맞지 않음");

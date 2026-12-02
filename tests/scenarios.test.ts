@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildLexicon, planSentence, type DictEntry, type MotionSenses } from "../src/lib/ksl/planner.ts";
-import { matchScenarioLine, type ScenarioSet } from "../src/lib/scenarios.ts";
+import { lineTextByGlosses, matchScenarioLine, type ScenarioSet } from "../src/lib/scenarios.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8"));
 const set = read("scenarios/ksl/scenarios.json") as ScenarioSet;
@@ -12,11 +12,11 @@ const match = (s: string) => matchScenarioLine(s, planSentence(s, lex).order.map
 
 test("시나리오 줄: 표현이 조금 달라도 같은 줄의 동작으로 이어진다", () => {
   assert.deepEqual(match("길 안내해 드릴까요?")?.line.parts?.map((p) => p.word), ["길-1", "안내-1", "돕다-1"]);
-  assert.deepEqual(match("반대편으로 건너가셔야 해요")?.line.parts?.map((p) => p.word), ["지하철-1", "반대-1", "건너다-1", "가다-1"]);
-  assert.deepEqual(match("반대편으로 건너가세요")?.line.parts?.map((p) => p.word), ["지하철-1", "반대-1", "건너다-1", "가다-1"]);
+  assert.deepEqual(match("반대편으로 건너가셔야 해요")?.line.parts?.map((p) => p.word), ["반대-1", "건너다-1", "가다-1"]);
+  assert.deepEqual(match("반대편으로 건너가세요")?.line.parts?.map((p) => p.word), ["반대-1", "건너다-1", "가다-1"]);
   // 농인 줄도 정방향(글 → 수어)으로 같은 수어가 나와야 한다
   assert.deepEqual(match("서울역 가는 방향이 여기예요?")?.line.parts?.map((p) => p.gloss), ["서울", "기차역", "가다", "여기", "맞다"]);
-  assert.deepEqual(match("반대편으로 어떻게 건너가요?")?.line.parts?.map((p) => p.word), ["지하철-1", "반대-1", "건너다-1", "방법-1"]);
+  assert.deepEqual(match("반대편으로 어떻게 건너가요?")?.line.parts?.map((p) => p.word), ["반대-1", "건너다-1", "방법-1"]);
   assert.equal(match("반대편으로 어떻게 가요?")?.line.question, "wh");
   assert.deepEqual(match("감사합니다")?.line.parts?.map((p) => p.word), ["감사-1"]);
   // 단어 동작을 잇는 줄: 청인이 도움을 주겠다고 묻는 말이므로 돕다-1(도움을 주다)
@@ -45,8 +45,37 @@ test("시나리오 1: 줄이 정해 둔 순서대로 있고, 대조 기록이 �
   // 몸짓 줄(아니요·네)은 아바타 고개 동작으로 정방향 재생
   assert.equal(match("아니요")?.line.parts?.[0].motion, "/motions/gesture/headshake.json");
   assert.equal(match("네")?.line.parts?.[0].motion, "/motions/gesture/nod.json");
-  // 고개 젓기 뒤에 수어온사전 단어 4개를 잇는다
-  assert.deepEqual(match("아니요, 반대편으로 가셔야 해요")?.line.parts?.map((p) => p.word ?? p.motion), ["/motions/gesture/headshake.json", "지하철-1", "반대-1", "건너다-1", "가다-1"]);
+  // 고개 젓기 뒤에 수어온사전 단어 3개를 잇는다
+  assert.deepEqual(match("아니요, 반대편으로 가셔야 해요")?.line.parts?.map((p) => p.word ?? p.motion), ["/motions/gesture/headshake.json", "반대-1", "건너다-1", "가다-1"]);
+  // '네'는 고개 끄덕임만: '네, 좋아요'는 끄덕임 줄로 잇지 않는다('좋다'는 대답 '네'가 아니라 좋다·좋아하다의 수어)
+  assert.notEqual(match("네 좋아요")?.line.korean, "네");
+});
+
+test("맥락으로 알 수 있는 '지하철'은 아바타가 빼고, 카메라는 '지하철'을 넣어 한 수어도 같은 줄로 알아듣는다", () => {
+  const sc = set.scenarios.find((s) => s.id === "subway")!;
+  assert.ok(sc.lines.every((l) => !l.parts?.some((p) => p.word === "지하철-1")));
+  const text = lineTextByGlosses(set);
+  assert.equal(text.get("반대 건너다 가다"), "반대편으로 건너가셔야 해요");
+  assert.equal(text.get("지하철 반대 건너다 가다"), "반대편으로 건너가셔야 해요");
+  assert.equal(text.get("반대 건너다 방법"), "반대편으로 어떻게 건너가요?");
+  assert.equal(text.get("지하철 반대 건너다 방법"), "반대편으로 어떻게 건너가요?");
+  assert.equal(text.get("아니요(고개 젓기) 반대 건너다 가다"), "아니요, 반대편으로 건너가셔야 해요");
+  assert.equal(text.get("아니요(고개 젓기) 지하철 반대 건너다 가다"), "아니요, 반대편으로 건너가셔야 해요");
+  // 다른 말을 끼워 넣을 수 있는 순서는 그 줄의 수어 순서에서 '지하철'만 더한 것이다
+  for (const l of sc.lines) for (const alt of l.recognize ?? []) assert.deepEqual(alt.filter((g) => g !== "지하철"), l.glosses, l.korean);
+});
+
+test("마침표로 끝난 입력은 평서문: 질문 줄과 같은 단어여도 질문 표정을 넣지 않는다", () => {
+  assert.equal(match("영수증이 필요하세요?")?.mood, "question");
+  assert.equal(match("영수증이 필요하세요.")?.mood, "statement");
+  assert.deepEqual(match("영수증이 필요하세요.")?.line.parts?.map((p) => p.word), ["영수증-1", "필요-1"]);
+  // 문장부호가 없으면(음성 입력 등) 글만으로는 가를 수 없어 줄에 정해 둔 종류를 따른다
+  assert.equal(match("영수증이 필요하세요")?.mood, null);
+  // 표정이 촬영에 들어 있는 질문 문장(통째 재생)에는 평서문을 잇지 않는다
+  assert.equal(match("여기서 내리는 거 맞아요.")?.line.sentence, undefined);
+  // 문장 분석도 같은 기준: 의문사가 있어도 마침표로 끝나면 평서
+  assert.equal(planSentence("반대편으로 어떻게 가요?", lex).question, "wh");
+  assert.equal(planSentence("반대편으로 어떻게 가요.", lex).question, null);
 });
 
 test("수어온사전을 쓰는 줄: 동작 파일이 있고, 그 단어의 자체 대조 결과가 통과다", () => {

@@ -12,6 +12,7 @@ import type { HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { assignHands, frameFeature, handsRaised, toPx } from "@/lib/signRecognition/features";
 import { SignSegmenter } from "@/lib/signRecognition/segmenter";
 import { classify, classifyContinuous, type TemplateSet } from "@/lib/signRecognition/classifier";
+import { lineTextByGlosses, type ScenarioSet } from "@/lib/scenarios";
 
 interface VocabEntry { gloss: string; korean: string; verified: boolean }
 type Phase = "intro" | "loading" | "running" | "denied" | "unsupported" | "error";
@@ -153,13 +154,10 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       // 인식된 단어 → 글: 단어마다 정해 둔 한국어 표현을 잇는다(문장 다듬기는 사람이 입력칸에서 확인·수정).
       // 처리를 시작하기 전에 정해야 첫 인식부터 한국어로 보인다
       // 시나리오 줄: 인식된 수어 순서가 어떤 줄의 수어 순서와 같으면 그 줄의 한국어 문장으로 보여 준다(정방향과 같은 문장)
-      const lineByGlosses = new Map<string, string>();
+      // 줄의 수어 순서 + 같은 줄로 알아들을 다른 순서(맥락으로 알 수 있어 아바타는 빼는 '지하철'을 넣어 한 경우 등)
+      let lineByGlosses = new Map<string, string>();
       try {
-        const sc = await (await fetch("/scenarios/ksl/scenarios.json")).json() as { scenarios: { lines: { korean: string; glosses?: string[]; parts?: { gloss: string }[] }[] }[] };
-        for (const s0 of sc.scenarios) for (const l of s0.lines) {
-          const gs = l.glosses ?? l.parts?.map((x) => x.gloss);
-          if (gs?.length && !lineByGlosses.has(gs.join(" "))) lineByGlosses.set(gs.join(" "), l.korean);
-        }
+        lineByGlosses = lineTextByGlosses(await (await fetch("/scenarios/ksl/scenarios.json")).json() as ScenarioSet);
       } catch { /* 시나리오 표가 없어도 단어 인식은 그대로 */ }
       korean.set("아니요(고개 젓기)", "아니요"); korean.set("네(고개 끄덕임)", "네");
       wordsToTextRef.current = (ws: string[]) => {
