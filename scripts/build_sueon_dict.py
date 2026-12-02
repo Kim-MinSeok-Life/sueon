@@ -93,7 +93,8 @@ def main(argv=None):
         items[e['id']] = {'file': e['file'], 'path': f"/motions/sueon_dict/{e['file']}.json", 'label': e['label'],
                           'inputs': e.get('inputs', []), 'nikl': e.get('nikl', []),
                           'source': {**src, 'segment_sec': [seg['start'], seg['end']]},
-                          'duration': clip['duration'], 'checks': e.get('checks', {})}
+                          'duration': clip['duration'], 'checks': e.get('checks', {}),
+                          **({'usage': e['usage']} if e.get('usage') else {})}
         print(f"{e['id']}: {e['file']} {take} '{src['gloss']}' {seg['start']:.2f}~{seg['end']:.2f}초 → {clip['duration']}초")
     if not only:
         idx = {'format': 'sueon-dict/v1',
