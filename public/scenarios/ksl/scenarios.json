@@ -129,22 +129,39 @@
        "dict": 0
       },
       {
-       "gloss": "지하철 반대 건너다 가다",
-       "motion": "/motions/scenario/SEN0283.json",
-       "dict": 0
+       "gloss": "지하철",
+       "motion": "/motions/sueon_dict/s0019.json",
+       "dict": 9855,
+       "word": "지하철-1"
+      },
+      {
+       "gloss": "반대",
+       "motion": "/motions/sueon_dict/s0011.json",
+       "dict": 7790,
+       "word": "반대-1"
+      },
+      {
+       "gloss": "건너다",
+       "motion": "/motions/sueon_dict/s0012.json",
+       "dict": 11219,
+       "word": "건너다-1"
+      },
+      {
+       "gloss": "가다",
+       "motion": "/motions/sueon_dict/s0007.json",
+       "dict": 11796,
+       "word": "가다-1"
       }
      ],
      "verification": {
-      "words": "고개 젓기 = 아니요(「한국수어 문법」 부정 표지 {고개좌우로흔들기}) + 원본 문장 SEN0283(지하철 #9855·반대 #7790·건너다 #11219·가다 #11796 모두 2인 일치)",
-      "grammar": "평서"
+      "words": "고개 젓기 = 아니요(「한국수어 문법」 부정 표지 {고개좌우로흔들기}) + 수어온사전 지하철-1(국립국어원 한국수어사전 #9855) · 수어온사전 반대-1(국립국어원 한국수어사전 #7790) · 수어온사전 건너다-1(국립국어원 한국수어사전 #11219) · 수어온사전 가다-1(국립국어원 한국수어사전 #11796): 자체 대조 통과",
+      "grammar": "평서. 수어 단어 순서는 AI-Hub 수어 영상의 같은 뜻 문장(SEN0283)과 같음"
      }
     },
     {
      "speaker": "deaf",
      "korean": "반대편으로 어떻게 건너가요?",
-     "type": "sentence",
-     "sentence": "SEN0284",
-     "motion": "/motions/scenario/SEN0284.json",
+     "type": "composed",
      "glosses": [
       "지하철",
       "반대",
@@ -158,10 +175,35 @@
       "건너다",
       "방법"
      ],
+     "parts": [
+      {
+       "gloss": "지하철",
+       "motion": "/motions/sueon_dict/s0019.json",
+       "dict": 9855,
+       "word": "지하철-1"
+      },
+      {
+       "gloss": "반대",
+       "motion": "/motions/sueon_dict/s0011.json",
+       "dict": 7790,
+       "word": "반대-1"
+      },
+      {
+       "gloss": "건너다",
+       "motion": "/motions/sueon_dict/s0012.json",
+       "dict": 11219,
+       "word": "건너다-1"
+      },
+      {
+       "gloss": "방법",
+       "motion": "/motions/sueon_dict/s0013.json",
+       "dict": 8385,
+       "word": "방법-1"
+      }
+     ],
      "verification": {
-      "words": "지하철 #9855·반대 #7790·건너다 #11219·방법 #8385 모두 일치(2인 판정)",
-      "grammar": "판정의문 표정(눈썹 최대 0.51)",
-      "agreement": "15/16"
+      "words": "수어온사전 지하철-1(국립국어원 한국수어사전 #9855) · 수어온사전 반대-1(국립국어원 한국수어사전 #7790) · 수어온사전 건너다-1(국립국어원 한국수어사전 #11219) · 수어온사전 방법-1(국립국어원 한국수어사전 #8385): 자체 대조 통과",
+      "grammar": "의문사 질문 표정(규칙). 수어 단어 순서는 AI-Hub 수어 영상의 같은 뜻 문장(SEN0284)과 같음"
      },
      "variants": [
       "반대편으로 가려면 어떻게 가요?",
@@ -291,19 +333,42 @@
       "지하철 반대편으로 건너가세요",
       "반대편으로 건너가세요"
      ],
-     "type": "sentence",
-     "sentence": "SEN0283",
-     "motion": "/motions/scenario/SEN0283.json",
+     "type": "composed",
      "glosses": [
       "지하철",
       "반대",
       "건너다",
       "가다"
      ],
+     "parts": [
+      {
+       "gloss": "지하철",
+       "motion": "/motions/sueon_dict/s0019.json",
+       "dict": 9855,
+       "word": "지하철-1"
+      },
+      {
+       "gloss": "반대",
+       "motion": "/motions/sueon_dict/s0011.json",
+       "dict": 7790,
+       "word": "반대-1"
+      },
+      {
+       "gloss": "건너다",
+       "motion": "/motions/sueon_dict/s0012.json",
+       "dict": 11219,
+       "word": "건너다-1"
+      },
+      {
+       "gloss": "가다",
+       "motion": "/motions/sueon_dict/s0007.json",
+       "dict": 11796,
+       "word": "가다-1"
+      }
+     ],
      "verification": {
-      "words": "지하철 #9855·반대 #7790·건너다 #11219·가다 #11796 모두 일치(2인 판정, 촬영자 2명 모두 같음)",
-      "grammar": "평서",
-      "agreement": "14/16"
+      "words": "수어온사전 지하철-1(국립국어원 한국수어사전 #9855) · 수어온사전 반대-1(국립국어원 한국수어사전 #7790) · 수어온사전 건너다-1(국립국어원 한국수어사전 #11219) · 수어온사전 가다-1(국립국어원 한국수어사전 #11796): 자체 대조 통과",
+      "grammar": "평서. 수어 단어 순서는 AI-Hub 수어 영상의 같은 뜻 문장(SEN0283)과 같음"
      }
     }
    ],
@@ -678,6 +743,108 @@
      ],
      "verification": {
       "words": "수어온사전 의자-1(국립국어원 한국수어사전 #10887) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "영수증이 필요하세요?",
+     "variants": [
+      "영수증 필요하세요?",
+      "영수증이 필요해요?",
+      "영수증 필요해요?",
+      "영수증이 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "영수증",
+       "motion": "/motions/sueon_dict/s0027.json",
+       "dict": 8169,
+       "word": "영수증-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "영수증",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 영수증-1(국립국어원 한국수어사전 #8169) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "지갑이 필요하세요?",
+     "variants": [
+      "지갑 필요하세요?",
+      "지갑이 필요해요?",
+      "지갑 필요해요?",
+      "지갑이 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "지갑",
+       "motion": "/motions/sueon_dict/s0032.json",
+       "dict": 11087,
+       "word": "지갑-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "지갑",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 지갑-1(국립국어원 한국수어사전 #11087) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "번호가 필요하세요?",
+     "variants": [
+      "번호 필요하세요?",
+      "번호가 필요해요?",
+      "번호 필요해요?",
+      "번호가 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "번호",
+       "motion": "/motions/sueon_dict/s0040.json",
+       "dict": 5670,
+       "word": "번호-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "번호",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 번호-1(국립국어원 한국수어사전 #5670) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
       "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
      }
     }

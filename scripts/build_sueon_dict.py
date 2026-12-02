@@ -2,7 +2,7 @@
 """수어온사전 동작을 만든다: 단어 1개 = 수어 표현 1개.
 
 - 단어 정의는 data/sueon_dict.json에 있다(단어 번호, 화면 글자, 받아들일 입력 말, 대응하는 국립국어원 한국수어사전 번호,
-  동작을 잘라 올 AI-Hub 수어 영상 촬영 이름과 그 안의 수어 단어 이름).
+  동작을 잘라 올 AI-Hub 수어 영상 촬영 이름과 그 안의 수어 단어 이름. 필요하면 pad_before·pad_after로 앞뒤 여유(초)의 상한).
 - 정의에 적힌 촬영의 3D 키포인트에서 그 단어 구간만 잘라 scripts/retarget_vrm.py로 아바타에 옮긴다(수학적 리타기팅. AI 학습·생성 아님).
 - 결과: public/motions/sueon_dict/<파일>.json, public/motions/sueon_dict/index.json
 - 대조 결과(checks)는 정의 파일에 적힌 것을 index.json으로 그대로 옮긴다. 이 스크립트가 대조를 하지는 않는다.
@@ -74,6 +74,11 @@ def main(argv=None):
         next_start = min((s['start'] for s in label['data'] if s['start'] >= seg['end']), default=None)
         pad0 = a.pad if prev_end is None else min(a.pad, max(0.0, (seg['start'] - prev_end) / 2))
         pad1 = a.pad if next_start is None else min(a.pad, max(0.0, (next_start - seg['end']) / 2))
+        # 정의에 pad_before·pad_after(초)가 있으면 그 값을 넘지 않게 한다(이웃 수어로 넘어가는 손 모양이 일찍 시작되는 촬영에 쓴다).
+        if 'pad_before' in src:
+            pad0 = min(pad0, float(src['pad_before']))
+        if 'pad_after' in src:
+            pad1 = min(pad1, float(src['pad_after']))
         mm = {'metaData': {'duration': label['metaData']['duration']},
               'data': [{'start': max(0.0, seg['start'] - pad0), 'end': seg['end'] + pad1, 'attributes': [{'name': e['id']}]}]}
         frames, _, stats = rv.retarget(kp, rest, body_front=front, morpheme=mm, pad_sec=0.0)
