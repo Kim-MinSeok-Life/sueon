@@ -95,7 +95,7 @@
 | 수어 영상 3D 키포인트·형태소 | [AI-Hub 수어 영상](https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=103) (이용약관 동의 후 사용) | 아바타 동작 생성, 원본 대조 |
 | 한국수어사전 한국어대응표현정보 | 국립국어원 (공공데이터포털 15135637) | 단어 뜻 분류, 손 모양 설명 |
 | 3D 아바타 | pixiv VRM 샘플 (VRM Public License 1.0) | 아바타 표시 |
-| 손·몸 관절 추출 모델 | Google MediaPipe (Apache 2.0) | 카메라 수어 인식 |
+| 손·몸·얼굴 관절 추출 모델 | Google MediaPipe (Apache 2.0) | 카메라 수어 인식, 눈썹으로 의문문 구분 |
 | 한국수어 문법 기준 | 국립국어원 「한국수어 문법」(2021, 공공누리 제4유형) | 문법 검증 기준(인용만) |
 
 > AI-Hub 원본 데이터(약 95GB)는 저장소에 포함하지 않습니다. 저장소의 수어 동작 파일(`public/motions/`)은 AI-Hub 데이터를 가공한 것으로, 다른 곳에서 쓰려면 AI-Hub 이용약관을 먼저 확인하세요. 자세한 출처와 조건은 [`CREDITS.md`](CREDITS.md)를 참고하세요.

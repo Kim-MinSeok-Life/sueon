@@ -206,6 +206,10 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       }
       // 손을 내린 동안(기준 자세)의 눈썹 높이 최근 15장(1초), 수어 구간 동안의 눈썹 높이
       const restBrow: number[] = [], signBrow: number[] = [];
+      // 얼굴 모델은 가까운 얼굴용이라, 몸 전체가 나오는 화면에서는 얼굴이 작아 못 찾는다 → 코 주변(어깨너비 크기)만 잘라 키워서 본다
+      const FACE_PX = 256;
+      const faceCanvas = document.createElement("canvas"); faceCanvas.width = faceCanvas.height = FACE_PX;
+      const faceCtx = faceCanvas.getContext("2d");
       // 인식된 단어 → 글: 단어마다 정해 둔 한국어 표현을 잇는다(문장 다듬기는 사람이 입력칸에서 확인·수정).
       // 처리를 시작하기 전에 정해야 첫 인식부터 한국어로 보인다
       // 줄의 수어 순서 + 같은 줄로 알아들을 다른 순서(맥락으로 알 수 있어 아바타는 빼는 '지하철'을 넣어 한 경우 등)
@@ -246,8 +250,14 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         const f = P ? frameFeature(P, hands) : null;
         const up = handsRaised(P, hands);
         if (faceLm) {
-          const fl = faceLm.detectForVideo(video, now).faceLandmarks[0];
-          const bh = browHeight(fl?.map((q) => ({ x: q.x * w, y: q.y * h })));
+          let fl: { x: number; y: number }[] | undefined, fw = w, fh = h;
+          if (P && faceCtx) {
+            const size = Math.hypot(P[11][0] - P[12][0], P[11][1] - P[12][1]) * 1.1;
+            faceCtx.drawImage(video, P[0][0] - size / 2, P[0][1] - size * 0.6, size, size, 0, 0, FACE_PX, FACE_PX);
+            fl = faceLm.detectForVideo(faceCanvas, now).faceLandmarks[0]; fw = fh = FACE_PX;
+          } else fl = faceLm.detectForVideo(video, now).faceLandmarks[0];
+          const bh = browHeight(fl?.map((q) => ({ x: q.x * fw, y: q.y * fh })));
+          if (debug) ((debug.face ??= []) as unknown[]).push({ t: video.currentTime, n: fl?.length ?? 0, bh, up, sg: seg.isSigning });
           if (bh != null) {
             if (up) signBrow.push(bh);
             else if (!seg.isSigning) { restBrow.push(bh); if (restBrow.length > 15) restBrow.shift(); }
@@ -279,6 +289,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         if (done) {
           // 이 구간의 얼굴: 기준 자세보다 눈썹이 올라갔으면 의문문으로 본다(문장 끝 = 마지막 구간의 판단을 쓴다)
           const mood = faceLm ? questionByBrow(restBrow, signBrow) : null;
+          if (debug) ((debug.mood ??= []) as unknown[]).push({ rest: restBrow.length, sign: signBrow.length, mood });
           signBrow.length = 0;
           setAsk(mood === "question");
           const moodNote = mood === "question" ? " · 눈썹 올림: 질문으로 봄" : mood === "statement" ? " · 눈썹 그대로: 평서로 봄" : "";
