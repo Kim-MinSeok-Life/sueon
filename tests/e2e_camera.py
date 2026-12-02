@@ -1,18 +1,20 @@
 """
 브라우저 자동 테스트: 카메라 수어 인식(역방향) 전체 흐름.
-카메라 대신 외부 데이터 원본 문장 영상을 넣는다(개발 모드 ?camtest=). 영상은 ZIP에서 메모리로만 읽어 브라우저에 넘기고 파일로 저장하지 않는다.
+카메라 대신 외부 데이터 원본 문장 영상을 넣는다(개발 모드 ?camtest=). 영상은 ZIP(없으면 꺼내 둔 정면 영상)에서 메모리로만 읽어 브라우저에 넘기고 파일로 저장하지 않는다.
 견본(public/signs/ksl/templates.json)에 쓰인 촬영본은 시험에서 뺀다(정답을 미리 본 시험이 되지 않도록).
 
 준비: pip install playwright && python -m playwright install chromium, 개발 서버(포트 3001)
 실행: python tests/e2e_camera.py [최대 시험 수] [SEN0358,SEN0788 처럼 문장 번호만 고르기]
 """
-import asyncio, json, re, sys, zipfile
+import asyncio, json, re, sys
 from urllib.parse import urlparse
 from pathlib import Path
 from playwright.async_api import async_playwright
 
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+import extsrc_extracts as ax  # 원본 압축이 없으면 뽑아 둔 추출물에서 읽는다
 DATA = ROOT / 'extsrc_data' / '수어 영상' / '1.Training'
 VIDEO = {'REAL02': DATA / '[원천]03_real_sen_video.zip', 'REAL01': DATA / '[원천]02_real_sen_video.zip'}
 MORPH = DATA / '[라벨]01_real_sen_morpheme.zip'
@@ -29,8 +31,8 @@ OTHER_SENSE = {f'SEN{n:04d}' for n in list(range(496, 545))}
 
 def pick_cases(limit):
     """견본에 안 쓴 촬영본 중, 모든 단어가 검증된 말인 문장. 정답 글 = 단어별 한국어를 이은 것(문장 견본이 있으면 그것)"""
-    z = zipfile.ZipFile(MORPH); cases = []
-    vids = {a: {re.search(r'(NIA_SL_SEN\d+_' + a + r'_F)\.mp4', n).group(1): n for n in zipfile.ZipFile(p).namelist() if re.search(r'SEN\d+_' + a + r'_F\.mp4', n)} for a, p in VIDEO.items()}
+    z = ax.open_archive(MORPH); cases = []
+    vids = {a: {re.search(r'(NIA_SL_SEN\d+_' + a + r'_F)\.mp4', n).group(1): n for n in ax.open_archive(p).namelist() if re.search(r'SEN\d+_' + a + r'_F\.mp4', n)} for a, p in VIDEO.items()}
     per_actor = {'REAL01': 0, 'REAL02': 0}
     for n in sorted(z.namelist()):
         m = re.search(r'(NIA_SL_(SEN\d+)_(REAL0[12])_F)_morpheme', n)
@@ -62,7 +64,7 @@ async def main(limit):
     async with async_playwright() as p:
         br = await p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'])
         for take, actor, phrase, expect in cases:
-            data = zipfile.ZipFile(VIDEO[actor]).read(vids[actor][take])
+            data = ax.open_archive(VIDEO[actor]).read(vids[actor][take])
             pg = await br.new_page()
             logs = []
             pg.on('console', lambda m: logs.append(f'{m.type}: {m.text[:160]}'))

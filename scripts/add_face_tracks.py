@@ -7,12 +7,13 @@
 - 이미 face가 있는 파일은 건너뛴다. 원본 좌표가 없으면 건너뛴다.
 
 사용: python scripts/add_face_tracks.py [동작 ID 접두어…]   예) g w  (기본: g w)
+      원본 압축 대신 뽑아 둔 좌표 폴더(촬영별 .npz)를 쓰려면 환경 변수 SUEON_KEYPOINTS에 그 폴더를 넣는다.
 """
 from __future__ import annotations
 
 import json
+import os
 import sys
-import zipfile
 from pathlib import Path
 
 import build_scenario_sentences as B
@@ -21,11 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 GLOSS = ROOT / 'public/motions/extsrc_gloss'
 SEN_KP = ROOT / 'extsrc_data/수어 영상/1.Training/[라벨]02_real_sen_keypoint.zip'
 WORD_KP = ROOT / 'extsrc_data/extsrc_download/수어 영상/1.Training/[라벨]02_real_word_keypoint.zip'
+if os.environ.get('SUEON_KEYPOINTS'):   # 뽑아 둔 좌표 폴더(문장·단어가 한 폴더에 있음)
+    SEN_KP = WORD_KP = Path(os.environ['SUEON_KEYPOINTS'])
 
 
 def main(prefixes: list[str]) -> None:
     idx = json.loads((GLOSS / 'index.json').read_text(encoding='utf-8'))['items']
-    names = {str(SEN_KP): None, str(WORD_KP): None}
     done = skip = fail = 0
     for gloss, it in idx.items():
         if not any(it['id'].startswith(p) for p in prefixes):

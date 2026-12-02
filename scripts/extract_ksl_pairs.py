@@ -7,7 +7,7 @@
 - 키 이름의 대소문자·띄어쓰기가 설명과 다를 수 있어, 비슷한 이름을 찾아 읽는다. 처음 몇 개 파일의 실제 키를 출력해 확인한다.
 - 좌표(landmarks)는 읽지 않는다. 결과는 문법 근거·채점용 짝 목록(JSON Lines)이며 로컬 전용이다(외부 데이터 원본 파생, Git 금지).
 
-사용: python scripts/extract_ksl_pairs.py "extsrc_data/재난안전_수어/2.형태소_비수지(json)_VL.zip" ../nikl_data/ksl_pairs_VL.jsonl
+사용: python scripts/extract_ksl_pairs.py "extsrc_data/재난안전_수어/2.형태소_비수지(json)_VL.zip" <출력 파일.jsonl>
 """
 from __future__ import annotations
 
