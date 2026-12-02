@@ -15,7 +15,10 @@ test("시나리오 줄: 표현이 조금 달라도 같은 줄의 동작으로 �
   assert.deepEqual(match("반대편으로 건너가셔야 해요")?.line.parts?.map((p) => p.word), ["반대-1", "건너다-1", "가다-1"]);
   assert.deepEqual(match("반대편으로 건너가세요")?.line.parts?.map((p) => p.word), ["반대-1", "건너다-1", "가다-1"]);
   // 농인 줄도 정방향(글 → 수어)으로 같은 수어가 나와야 한다
-  assert.deepEqual(match("서울역 가는 방향이 여기예요?")?.line.parts?.map((p) => p.gloss), ["서울", "기차역", "가다", "여기", "맞다"]);
+  assert.deepEqual(match("서울역 가는 방향이 여기예요?")?.line.parts?.map((p) => p.gloss), ["서울", "기차역", "가다", "길", "여기", "맞다"]);
+  // '따라오세요': 국립국어원 한국수어사전에 '따라오다'가 없어 같은 뜻 '이쪽으로 오세요'(여기 + 오다)
+  assert.deepEqual(match("따라오세요")?.line.parts?.map((p) => p.word), ["여기-1", "오다-1"]);
+  assert.deepEqual(match("이쪽으로 오세요")?.line.parts?.map((p) => p.word), ["여기-1", "오다-1"]);
   assert.deepEqual(match("반대편으로 어떻게 건너가요?")?.line.parts?.map((p) => p.word), ["반대-1", "건너다-1", "방법-1"]);
   assert.equal(match("반대편으로 어떻게 가요?")?.line.question, "wh");
   assert.deepEqual(match("감사합니다")?.line.parts?.map((p) => p.word), ["감사-1"]);
@@ -40,7 +43,7 @@ test("시나리오에 없는 문장은 원본 문장 재생으로 넘기지 않�
 
 test("시나리오 1: 줄이 정해 둔 순서대로 있고, 대조 기록이 비어 있지 않으며 '애매'·'다름'이 없다", () => {
   const sc = set.scenarios.find((s) => s.id === "subway")!;
-  assert.deepEqual(sc.lines.map((l) => l.korean), ["도움이 필요하세요?", "서울역 가는 방향이 여기예요?", "아니요, 반대편으로 건너가셔야 해요", "반대편으로 어떻게 건너가요?", "길 안내해 드릴까요?", "네", "감사합니다", "아니요", "반대편으로 건너가셔야 해요"]);
+  assert.deepEqual(sc.lines.map((l) => l.korean), ["도움이 필요하세요?", "서울역 가는 방향이 여기예요?", "아니요, 반대편으로 건너가셔야 해요", "반대편으로 어떻게 건너가요?", "길 안내해 드릴까요?", "네", "따라오세요", "감사합니다", "아니요", "반대편으로 건너가셔야 해요"]);
   for (const l of sc.lines) assert.ok(l.verification.words && !/애매|다름/.test(l.verification.words), `${l.korean}: ${l.verification.words}`);
   // 몸짓 줄(아니요·네)은 아바타 고개 동작으로 정방향 재생
   assert.equal(match("아니요")?.line.parts?.[0].motion, "/motions/gesture/headshake.json");
@@ -62,7 +65,13 @@ test("맥락으로 알 수 있는 '지하철'은 아바타가 빼고, 카메라�
   assert.equal(text.get("아니요(고개 젓기) 반대 건너다 가다"), "아니요, 반대편으로 건너가셔야 해요");
   assert.equal(text.get("아니요(고개 젓기) 지하철 반대 건너다 가다"), "아니요, 반대편으로 건너가셔야 해요");
   // 다른 말을 끼워 넣을 수 있는 순서는 그 줄의 수어 순서에서 '지하철'만 더한 것이다
-  for (const l of sc.lines) for (const alt of l.recognize ?? []) assert.deepEqual(alt.filter((g) => g !== "지하철"), l.glosses, l.korean);
+  // ('방향'을 나타내는 '길'을 넣지 않고 한 순서도 2번 줄로 알아듣는다)
+  for (const l of sc.lines) for (const alt of l.recognize ?? []) {
+    const ok = JSON.stringify(alt.filter((g) => g !== "지하철")) === JSON.stringify(l.glosses) || JSON.stringify(alt) === JSON.stringify(l.glosses?.filter((g) => g !== "길"));
+    assert.ok(ok, `${l.korean}: ${alt.join(" ")}`);
+  }
+  assert.equal(text.get("서울 기차역 가다 여기 맞다"), "서울역 가는 방향이 여기예요?");
+  assert.equal(text.get("여기 오다"), "따라오세요");
 });
 
 test("마침표로 끝난 입력은 평서문: 질문 줄과 같은 단어여도 질문 표정을 넣지 않는다", () => {
