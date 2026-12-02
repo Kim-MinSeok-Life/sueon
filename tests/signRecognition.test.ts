@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { assignHands, frameFeature, FEATURE_SIZE, handsRaised, type Vec3 } from "../src/lib/signRecognition/features.ts";
 import { classify, classifyContinuous, dtwDistance, type TemplateSet } from "../src/lib/signRecognition/classifier.ts";
 import { SignSegmenter } from "../src/lib/signRecognition/segmenter.ts";
+import { browHeight, questionByBrow, BROW_LEFT, BROW_RIGHT, EYE_LEFT, EYE_RIGHT } from "../src/lib/signRecognition/face.ts";
 
 // 견본(Python)과 앱(TS)의 특징 계산이 같아야 카메라 입력과 견본의 '영점'이 맞는다
 const cases = JSON.parse(readFileSync(new URL("./fixtures/sign_feature_parity.json", import.meta.url), "utf8")) as
@@ -116,4 +117,32 @@ test("여러 단어 나누기: 한 단어만 한 견본(다른 촬영자)은 쪼
   }
   // 알려진 한계: '곳'(검지로 가리킴 계열)이 '곳 내리다'로 쪼개지는 경우 2건(36건 중). 그 밖의 단어는 쪼개면 안 된다
   assert.ok(split.every((x) => x.startsWith("곳→")) && split.length <= 2, split.join(", "));
+});
+
+// 얼굴 478점 중 눈썹·눈 점만 정해 둔 가짜 얼굴(나머지는 0). lift = 눈썹이 눈보다 위에 있는 높이(화면 좌표, 아래로 갈수록 y가 크다)
+function fakeFace(lift: number) {
+  const pts = Array.from({ length: 478 }, () => ({ x: 0, y: 0 }));
+  for (const i of EYE_RIGHT) pts[i] = { x: 100, y: 200 };
+  for (const i of EYE_LEFT) pts[i] = { x: 200, y: 200 };
+  for (const i of BROW_RIGHT) pts[i] = { x: 100, y: 200 - lift };
+  for (const i of BROW_LEFT) pts[i] = { x: 200, y: 200 - lift };
+  return pts;
+}
+
+test("얼굴: 눈썹 높이 = (눈 y − 눈썹 y) ÷ 두 눈 사이 거리, 점이 모자라면 판단 안 함", () => {
+  assert.equal(browHeight(fakeFace(30)), 0.3);
+  assert.equal(browHeight(fakeFace(30).slice(0, 100)), null);
+  assert.equal(browHeight(null), null);
+});
+
+test("얼굴: 기준 자세보다 눈썹이 8% 넘게 올라가면 질문, 아니면 평서, 값이 모자라면 판단 안 함", () => {
+  const rest = [0.30, 0.31, 0.30, 0.29, 0.30];
+  // 수어 구간 뒤쪽 절반에서 눈썹이 오른 경우(문장 끝 표정)
+  assert.equal(questionByBrow(rest, [0.30, 0.30, 0.34, 0.35, 0.35, 0.34]), "question");
+  // 거의 그대로(5% 오름) → 평서
+  assert.equal(questionByBrow(rest, [0.30, 0.31, 0.315, 0.315]), "statement");
+  // 앞쪽에서만 올라갔다 내려온 경우 → 평서
+  assert.equal(questionByBrow(rest, [0.36, 0.36, 0.30, 0.30]), "statement");
+  assert.equal(questionByBrow(rest.slice(0, 3), [0.4, 0.4, 0.4, 0.4]), null);
+  assert.equal(questionByBrow(rest, [0.4, 0.4]), null);
 });
