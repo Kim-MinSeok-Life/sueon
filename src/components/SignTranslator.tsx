@@ -28,7 +28,7 @@ const legacyMotion = () => typeof window !== "undefined" && new URLSearchParams(
 // 예시 문장: 국립국어원 사전·문법과 대조해 검증한 시나리오 문장(public/scenarios/ksl/scenarios.json).
 // 앞 3개는 실제 농인 문장 촬영을 통째로 재생, 뒤 3개는 같은 말의 다른 뜻을 맥락으로 고르는 문장
 // (예전 예시의 '왼쪽'은 표준과 달라, '3호선'은 사전에 없어 뺐다)
-const EXAMPLES = SHOW_SAMPLES ? ["도움이 필요하세요?", "아니요", "반대편으로 건너가셔야 해요", "길 안내해 드릴까요?", "열차 시간이 지연되고 있어요", "5분 정도요"] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
+const EXAMPLES = SHOW_SAMPLES ? ["도움이 필요하세요?", "아니요", "반대편으로 건너가셔야 해요", "길 안내해 드릴까요?", "우산이 필요하세요?", "약이 필요하세요?"] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
 
 type Recognition = {
   lang: string;
@@ -245,7 +245,7 @@ export default function SignTranslator() {
       setScenarioHit(hit.line);
       toLoad = hit.line.parts.map((part) => ({
         expression_id: `AIHUB-SAMPLE-PART-${part.gloss}`, kind: "test" as const, korean: part.gloss, match: [],
-        motion_path: part.motion, source: `국립국어원 사전 #${part.dict}과 대조한 단어 동작`,
+        motion_path: part.motion, source: part.word ? `수어온사전 ${part.word}(국립국어원 한국수어사전 #${part.dict}과 대조)` : `국립국어원 사전 #${part.dict}과 대조한 단어 동작`,
         verification_status: "not_sign_language" as const, supported: true,
       }));
     } else if (hit?.line.motion) {
@@ -503,9 +503,10 @@ export default function SignTranslator() {
         {plan && <section className="result" aria-live="polite">
           <div className="result-head"><h2>이렇게 이해했어요</h2></div>
           {scenarioHit ? <div className="scenario-hit">
-            <p className="summary">{scenarioHit.parts?.length ? "국립국어원 표준 수어와 대조한 단어 동작을 순서대로 이어 보여 드려요." : "실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요."}</p>
-            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => signLabel(lexicon, part.gloss, part.dict)) : scenarioHit.glosses ?? []).join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>
+            <p className="summary">{scenarioHit.parts?.length ? "국립국어원 한국수어사전과 대조한 단어 동작을 순서대로 이어 보여 드려요." : "실제 사람이 이 문장을 한 번에 수어한 촬영(AI-Hub)을 그대로 옮겨 보여 드려요."}</p>
+            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{scenarioHit.question === "yesno" ? " (예/아니요 질문)" : scenarioHit.question === "wh" ? " (어디·무엇 질문)" : ""}</p>
             {detail && <ul className="plan-notes">
+              {scenarioHit.parts?.some((part) => part.word) && <li>수어온사전 단어: {scenarioHit.parts.filter((part) => part.word).map((part) => part.word).join(" · ")} (<a href="/dict">대조 화면</a>)</li>}
               {scenarioHit.sentence && <li>원본 문장: AI-Hub {scenarioHit.sentence} (촬영자 REAL02)</li>}
               {Object.entries(scenarioHit.verification).map(([k, v]) => <li key={k}>{CHECK_LABEL[k] ?? k}: {v}</li>)}
             </ul>}

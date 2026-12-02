@@ -1,0 +1,242 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AvatarStage, { type StageStatus } from "@/components/AvatarStage";
+import type { MotionPlayer } from "@/lib/MotionPlayer";
+import { validateClip } from "@/lib/motion";
+import type { MotionClip } from "@/lib/types";
+
+// 수어온사전 대조 화면(검수용): 단어마다 아바타 동작, 국립국어원 한국수어사전 영상, AI-Hub 수어 영상을 나란히 본다.
+// - 아바타 동작과 대조 결과: public/motions/sueon_dict/index.json
+// - 국립국어원 한국수어사전 영상: 복사하지 않고 그 서버의 영상을 바로 재생한다(안 되면 사전 화면 링크)
+// - AI-Hub 수어 영상: 배포 권한이 없어 이 PC의 개발 서버에서만 보인다
+// 본 결과(같음·다름·애매, 메모)는 이 브라우저에만 저장되므로 "결과 내려받기"로 파일을 남긴다.
+
+interface Check { result: string; note?: string }
+interface DictItem {
+  file: string; path: string; label: string; inputs: string[]; nikl: number[]; duration: number;
+  source: { dataset: string; take: string; gloss: string; segment_sec: [number, number] };
+  checks: { date?: string; status?: string; aihub?: Check; nikl?: Check };
+}
+type Verdict = "same" | "different" | "unsure";
+interface Review { verdict?: Verdict; memo?: string; at?: string }
+
+const STORE = "sueon-dict-review-v1";
+const VERDICT_TEXT: Record<Verdict, string> = { same: "같음", different: "다름", unsure: "애매" };
+const STATUS_CLASS: Record<string, string> = { 통과: "same", 다름: "different", 보류: "unsure" };
+const niklPage = (id: number) => `https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${id}&top_category=CTE`;
+
+function loadReviews(): Record<string, Review> {
+  try { return JSON.parse(localStorage.getItem(STORE) ?? "{}"); } catch { return {}; }
+}
+
+export default function DictPage() {
+  const [items, setItems] = useState<[string, DictItem][] | null>(null);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState(0);
+  const [filter, setFilter] = useState<"all" | "통과" | "보류" | "다름">("all");
+  const [speed, setSpeed] = useState(1);
+  const [reviews, setReviews] = useState<Record<string, Review>>({});
+  const [stage, setStage] = useState<StageStatus>({ kind: "loading", progress: 0 });
+  const [clip, setClip] = useState<MotionClip | null>(null);
+  const [niklNo, setNiklNo] = useState<number | null>(null);
+  const [nikl, setNikl] = useState<{ video: string | null; error?: string } | null>(null);
+  const [hasSource, setHasSource] = useState<boolean | null>(null);
+  const playerRef = useRef<MotionPlayer | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const niklRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    setReviews(loadReviews());
+    fetch("/motions/sueon_dict/index.json").then(async (r) => {
+      if (!r.ok) throw new Error(r.status === 403 ? "이 서버에서는 수어온사전 동작을 볼 수 없습니다." : `HTTP ${r.status}`);
+      setItems(Object.entries((await r.json()).items as Record<string, DictItem>));
+    }).catch((e: Error) => setError(e.message));
+  }, []);
+
+  const shown = useMemo(() => (items ?? []).map((row, i) => ({ row, i })).filter(({ row }) => filter === "all" || row[1].checks.status === filter), [items, filter]);
+  const current = items?.[selected] ?? null;
+  const id = current?.[0] ?? "";
+  const item = current?.[1] ?? null;
+  const review = reviews[id] ?? {};
+
+  // 동작 불러오기
+  useEffect(() => {
+    if (!item) return;
+    let alive = true;
+    setClip(null);
+    fetch(item.path).then((r) => r.json()).then((raw) => { if (alive) setClip(validateClip(raw)); })
+      .catch((e: Error) => alive && setError(`동작 파일을 불러오지 못했습니다: ${e.message}`));
+    return () => { alive = false; };
+  }, [item]);
+
+  // 국립국어원 한국수어사전 영상 주소
+  useEffect(() => { setNiklNo(item?.nikl[0] ?? null); }, [item]);
+  useEffect(() => {
+    setNikl(null);
+    if (niklNo == null) return;
+    let alive = true;
+    fetch(`/api/nikl-video?id=${niklNo}`).then(async (r) => (r.ok ? r.json() : { video: null, error: "이 서버에서는 영상을 바로 재생할 수 없습니다. 아래 링크로 열어 주세요." }))
+      .then((b) => { if (alive) setNikl(b); })
+      .catch(() => alive && setNikl({ video: null, error: "국립국어원 한국수어사전에 연결하지 못했습니다. 아래 링크로 열어 주세요." }));
+    return () => { alive = false; };
+  }, [niklNo]);
+
+  // AI-Hub 수어 영상이 이 서버에 있는가(개발 서버에서만 있음)
+  const take = item?.source.take ?? "";
+  useEffect(() => {
+    setHasSource(null);
+    if (!take) return;
+    let alive = true;
+    fetch(`/api/aihub-video/${take}`, { headers: { Range: "bytes=0-1" } }).then((r) => { if (alive) setHasSource(r.ok); }).catch(() => alive && setHasSource(false));
+    return () => { alive = false; };
+  }, [take]);
+
+  // 동작을 만든 구간(영상 시각). 동작 파일에 적힌 원본 프레임 번호로 정한다
+  const fps = clip?.retarget?.fps ?? 30;
+  const frames = clip?.retarget?.source_frames;
+  const range = useMemo((): [number, number] => (frames ? [frames[0] / fps, frames[1] / fps] : [0, 0]), [frames, fps]);
+
+  const playAll = useCallback(() => {
+    const n = niklRef.current;
+    if (n) { n.playbackRate = speed; n.currentTime = 0; void n.play().catch(() => {}); }
+    const v = videoRef.current;
+    if (hasSource && v) { v.playbackRate = speed; v.currentTime = range[0]; void v.play().catch(() => {}); }
+    else playerRef.current?.replay();
+  }, [speed, hasSource, range]);
+
+  // 영상이 있으면 영상 시각에 아바타를 맞추고, 없으면 아바타만 되풀이 재생한다
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!clip || !player || stage.kind !== "ready" || hasSource == null) return;
+    player.load([clip]);
+    if (!hasSource) {
+      player.replay();
+      const timer = window.setInterval(() => player.replay(), (clip.duration + 0.8) * 1000);
+      return () => window.clearInterval(timer);
+    }
+    let raf = 0;
+    let last = -1;
+    const tick = () => {
+      const v = videoRef.current;
+      if (v) {
+        const t = Math.max(0, Math.min(clip.duration, v.currentTime - range[0]));
+        if (Math.abs(t - last) > 1e-4) { player.seek(t); last = t; }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    playAll();
+    return () => cancelAnimationFrame(raf);
+  }, [clip, stage.kind, hasSource, range, playAll]);
+
+  const onTime = () => {
+    const v = videoRef.current;
+    if (v && v.currentTime >= range[1]) playAll();
+  };
+
+  const save = (patch: Partial<Review>) => {
+    if (!id) return;
+    const next = { ...reviews, [id]: { ...review, ...patch, at: new Date().toISOString() } };
+    setReviews(next);
+    try { localStorage.setItem(STORE, JSON.stringify(next)); } catch { /* 저장할 수 없는 환경: 화면에서만 유지 */ }
+  };
+
+  const exportReviews = () => {
+    const rows = (items ?? []).filter(([k]) => reviews[k]).map(([k, it]) => ({
+      word: k, motion: it.path, take: it.source.take, nikl: it.nikl, verdict: reviews[k].verdict ?? null, memo: reviews[k].memo ?? "", reviewed_at: reviews[k].at,
+    }));
+    const blob = new Blob([JSON.stringify({ format: "sueon-dict-review/v1", exported_at: new Date().toISOString(), rows }, null, 1)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `sueon_dict_review_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const handlePlayer = useCallback((p: MotionPlayer | null) => { playerRef.current = p; }, []);
+  const handleStatus = useCallback((s: StageStatus) => setStage(s), []);
+  const count = (s: string) => (items ?? []).filter(([, it]) => it.checks.status === s).length;
+
+  return (
+    <main className="app compare">
+      <header className="compare-head">
+        <h1>수어온사전 대조</h1>
+        <p className="muted">
+          {items ? <>단어 {items.length}개 · 통과 {count("통과")}개 · 보류 {count("보류")}개 · 다름 {count("다름")}개 (자체 대조, 농인 전문가 감수 전)</> : error || "수어온사전 불러오는 중…"}
+        </p>
+      </header>
+      {error && items && <p className="errors">{error}</p>}
+
+      <div className="compare-grid">
+        <aside className="panel compare-list">
+          <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="대조 결과로 거르기">
+            <option value="all">전체</option><option value="통과">통과</option><option value="보류">보류</option><option value="다름">다름</option>
+          </select>
+          <span className="muted">내가 본 것 {Object.values(reviews).filter((r) => r.verdict).length}개</span>
+          <ul>{shown.map(({ row: [k, it], i }) => (
+            <li key={k}><button type="button" aria-current={i === selected} onClick={() => setSelected(i)}>
+              <span>{k}</span>
+              <span className={`mini mini-${reviews[k]?.verdict ?? STATUS_CLASS[it.checks.status ?? ""] ?? "none"}`}>{reviews[k]?.verdict ? `내 판정 ${VERDICT_TEXT[reviews[k].verdict!]}` : it.checks.status ?? ""}</span>
+            </button></li>
+          ))}</ul>
+        </aside>
+
+        {item && <section className="compare-main">
+          <div className="compare-pair">
+            <figure>
+              <figcaption>AI-Hub 수어 영상 · {take.replace("NIA_SL_", "")} · &apos;{item.source.gloss}&apos; 구간</figcaption>
+              {hasSource
+                ? <video ref={videoRef} key={take} src={`/api/aihub-video/${take}`} muted playsInline preload="auto" onTimeUpdate={onTime} />
+                : <p className="muted">{hasSource == null ? "영상 확인 중…" : "AI-Hub 수어 영상은 배포 권한이 없어 이 서버에 올리지 않았습니다. 영상이 있는 PC의 개발 서버에서 이 화면을 열면 여기에 함께 재생됩니다."}</p>}
+            </figure>
+            <figure>
+              <figcaption>아바타 · 수어온사전 {id}</figcaption>
+              <AvatarStage onPlayer={handlePlayer} onStatus={handleStatus} viewMode="upper">
+                {stage.kind === "loading" && <p className="stage-loading">아바타 불러오는 중 {Math.round(stage.progress * 100)}%</p>}
+              </AvatarStage>
+            </figure>
+            <figure>
+              <figcaption>국립국어원 한국수어사전{niklNo != null ? ` · #${niklNo}` : ""}</figcaption>
+              {nikl?.video
+                ? <video ref={niklRef} key={nikl.video} src={nikl.video} muted playsInline autoPlay loop controls preload="auto" />
+                : <p className="muted">{niklNo == null ? "대조할 국립국어원 한국수어사전 번호가 없습니다." : nikl ? (nikl.error ?? "영상이 없습니다.") : "영상 찾는 중…"}</p>}
+              {item.nikl.map((no) => <p key={no} className="muted">
+                {item.nikl.length > 1 && <><button type="button" aria-pressed={niklNo === no} onClick={() => setNiklNo(no)}>#{no} 보기</button>{" "}</>}
+                <a href={niklPage(no)} target="_blank" rel="noreferrer">국립국어원 한국수어사전 #{no} 열기 ↗</a>
+              </p>)}
+            </figure>
+          </div>
+          <div className="controls">
+            <div className="buttons">
+              <button type="button" className="primary" onClick={playAll} disabled={!clip || stage.kind !== "ready"}>↺ 같이 재생</button>
+              <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="영상 재생 속도">
+                <option value={1}>1배</option><option value={0.5}>0.5배</option><option value={0.25}>0.25배</option>
+              </select>
+            </div>
+            <div className="buttons">
+              <button type="button" disabled={selected <= 0} onClick={() => setSelected(selected - 1)}>← 이전</button>
+              <button type="button" disabled={selected >= (items?.length ?? 1) - 1} onClick={() => setSelected(selected + 1)}>다음 →</button>
+            </div>
+          </div>
+
+          <div className="panel compare-info">
+            <h2>{id} <span className="muted">({item.label} · 받아들이는 말: {item.inputs.join(", ") || "없음"})</span></h2>
+            <ul className="plan-notes">
+              <li>자체 대조 결과: <b>{item.checks.status ?? "대조 전"}</b>{item.checks.date ? ` (${item.checks.date})` : ""}</li>
+              <li>아바타 ↔ AI-Hub 수어 영상: {item.checks.aihub?.result ?? "대조 전"}{item.checks.aihub?.note ? ` · ${item.checks.aihub.note}` : ""}</li>
+              <li>아바타 ↔ 국립국어원 한국수어사전: {item.checks.nikl?.result ?? "대조 전"}{item.checks.nikl?.note ? ` · ${item.checks.nikl.note}` : ""}</li>
+              <li>동작 구간: {item.source.segment_sec[0].toFixed(2)}~{item.source.segment_sec[1].toFixed(2)}초 · 길이 {item.duration}초</li>
+            </ul>
+            <div className="verdicts">
+              <span>내가 보기에 아바타와 영상이</span>
+              {(["same", "different", "unsure"] as Verdict[]).map((v) => <button type="button" key={v} aria-pressed={review.verdict === v} onClick={() => save({ verdict: v })}>{VERDICT_TEXT[v]}</button>)}
+            </div>
+            <textarea placeholder="메모 (예: 오른손이 더 위에 있어야 함, 끝부분이 잘림)" value={review.memo ?? ""} onChange={(e) => save({ memo: e.target.value })} rows={2} />
+            <div className="buttons"><button type="button" onClick={exportReviews} disabled={!Object.keys(reviews).length}>결과 내려받기 (JSON)</button></div>
+          </div>
+        </section>}
+      </div>
+    </main>
+  );
+}

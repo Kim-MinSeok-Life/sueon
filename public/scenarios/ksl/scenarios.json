@@ -1,7 +1,7 @@
 {
  "format": "sueon-scenarios/v1",
  "sign_language": "ksl",
- "note": "시연 시나리오. 청인 줄은 아바타가 수어로, 농인 줄은 사람이 수어하고 카메라가 글로 바꾼다. 모든 줄은 AI-Hub 실제 문장 촬영을 통째로 재생(단어 이어 붙이기 아님). 단어 판정: 국립국어원 한국수어사전 영상과 대조(작업자·독립 검토자). 문법 판정: 국립국어원 「한국수어 문법」(2021) 규칙과 원본 얼굴 좌표. agreement = 같은 문장을 같은 수어 순서로 한 촬영자 수.",
+ "note": "시연 시나리오. 청인 줄은 아바타가 수어로, 농인 줄은 사람이 수어하고 카메라가 글로 바꾼다. type이 composed인 줄은 수어온사전의 단어 동작(자체 대조 통과)을 순서대로 잇고, sentence인 줄은 AI-Hub 문장 촬영을 통째로 재생한다. 자체 대조: 아바타·AI-Hub 수어 영상·국립국어원 한국수어사전 영상을 나란히 놓고 봄(농인 전문가 감수 전). agreement = 같은 문장을 같은 수어 순서로 한 촬영자 수.",
  "scenarios": [
   {
    "id": "subway",
@@ -17,29 +17,33 @@
      "variants": [
       "도움이 필요하세요",
       "도와드릴까요?",
-      "도움 필요하세요?"
+      "도움 필요하세요?",
+      "도움이 필요하신가요?",
+      "도움이 필요해요?"
      ],
      "type": "composed",
      "glosses": [
-      "도움받다",
+      "도와주다",
       "필요"
      ],
      "question": "yesno",
      "parts": [
       {
-       "gloss": "도움받다",
-       "motion": "/motions/aihub_gloss/v0004.json",
-       "dict": 5447
+       "gloss": "도와주다",
+       "motion": "/motions/sueon_dict/s0001.json",
+       "dict": 5447,
+       "word": "돕다-1"
       },
       {
        "gloss": "필요",
-       "motion": "/motions/aihub_gloss/g0130.json",
-       "dict": 1420
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
       }
      ],
      "verification": {
-      "words": "도움받다 #5447(받는 방향, 2인 일치·촬영자 2명, SEN0182 구간)·필요 #1420(2인 일치·촬영자 2명) 일치",
-      "grammar": "농인 촬영자들이 이 문장을 '도움받다'로 시작(SEN0182), '필요'는 문장 끝(SEN0164). 판정의문 표정(규칙)"
+      "words": "수어온사전 돕다-1(국립국어원 한국수어사전 #5447) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "청인이 도움을 주겠다고 묻는 말이므로 '도와주다'(주는 방향)를 쓴다. 예/아니요 질문 표정(규칙)"
      }
     },
     {
@@ -68,33 +72,38 @@
      "parts": [
       {
        "gloss": "서울",
-       "motion": "/motions/aihub_gloss/g0042.json",
-       "dict": 5407
+       "motion": "/motions/sueon_dict/s0004.json",
+       "dict": 5407,
+       "word": "서울-1"
       },
       {
        "gloss": "기차역",
-       "motion": "/motions/aihub_gloss/w0089.json",
-       "dict": 2760
+       "motion": "/motions/sueon_dict/s0005.json",
+       "dict": 2760,
+       "word": "역-1"
       },
       {
        "gloss": "가다",
-       "motion": "/motions/aihub_gloss/g0211.json",
-       "dict": 11796
+       "motion": "/motions/sueon_dict/s0007.json",
+       "dict": 11796,
+       "word": "가다-1"
       },
       {
        "gloss": "여기",
-       "motion": "/motions/aihub_gloss/g0039.json",
-       "dict": 8472
+       "motion": "/motions/sueon_dict/s0008.json",
+       "dict": 8472,
+       "word": "여기-1"
       },
       {
        "gloss": "맞다",
-       "motion": "/motions/aihub_gloss/g0222.json",
-       "dict": 11077
+       "motion": "/motions/sueon_dict/s0009.json",
+       "dict": 11077,
+       "word": "맞다-1"
       }
      ],
      "verification": {
-      "words": "서울 #5407·역 #2760·가다 #11796·여기 #8472·맞다 #11077 모두 일치(2인). 서울+역 = 사전 '서울역'(#8569) 구성",
-      "grammar": "장소 → 가다(SEN0238 '서울역 가다…'), 맞다는 끝(SEN0359 '여기 내리다 맞다'). 판정의문 표정"
+      "words": "수어온사전 서울-1(국립국어원 한국수어사전 #5407) · 수어온사전 역-1(국립국어원 한국수어사전 #2760) · 수어온사전 가다-1(국립국어원 한국수어사전 #11796) · 수어온사전 여기-1(국립국어원 한국수어사전 #8472) · 수어온사전 맞다-1(국립국어원 한국수어사전 #11077): 자체 대조 통과",
+      "grammar": "예/아니요 질문 표정(규칙). '방향'은 아직 대조 전이라 넣지 않음"
      }
     },
     {
@@ -169,9 +178,7 @@
       "길을 안내해 드릴까요",
       "길 안내 도와드릴까요"
      ],
-     "type": "sentence",
-     "sentence": "SEN0387",
-     "motion": "/motions/scenario/SEN0387.json",
+     "type": "composed",
      "glosses": [
       "길",
       "안내하다",
@@ -179,10 +186,29 @@
      ],
      "question": "yesno",
      "verification": {
-      "words": "길 #6724·안내하다 #11012·도와주다 #5447 일치(검토자 판정, 안내하다는 구간 짧음)",
-      "grammar": "판정의문 표정(눈썹 최대 0.45)",
-      "agreement": "15/16"
-     }
+      "words": "수어온사전 길-1(국립국어원 한국수어사전 #6724) · 수어온사전 안내-1(국립국어원 한국수어사전 #11012) · 수어온사전 돕다-1(국립국어원 한국수어사전 #5447): 자체 대조 통과",
+      "grammar": "예/아니요 질문 표정(규칙)"
+     },
+     "parts": [
+      {
+       "gloss": "길",
+       "motion": "/motions/sueon_dict/s0015.json",
+       "dict": 6724,
+       "word": "길-1"
+      },
+      {
+       "gloss": "안내하다",
+       "motion": "/motions/sueon_dict/s0016.json",
+       "dict": 11012,
+       "word": "안내-1"
+      },
+      {
+       "gloss": "도와주다",
+       "motion": "/motions/sueon_dict/s0001.json",
+       "dict": 5447,
+       "word": "돕다-1"
+      }
+     ]
     },
     {
      "speaker": "deaf",
@@ -212,9 +238,7 @@
     {
      "speaker": "deaf",
      "korean": "감사합니다",
-     "type": "sentence",
-     "sentence": "SEN0355",
-     "motion": "/motions/scenario/SEN0355.json",
+     "type": "composed",
      "glosses": [
       "감사합니다"
      ],
@@ -222,10 +246,17 @@
       "감사합니다"
      ],
      "verification": {
-      "words": "감사합니다 #2372 일치(문장 촬영 기준 재판정)",
-      "grammar": "평서",
-      "agreement": "15/16"
-     }
+      "words": "수어온사전 감사-1(국립국어원 한국수어사전 #2372): 자체 대조 통과",
+      "grammar": "평서"
+     },
+     "parts": [
+      {
+       "gloss": "감사합니다",
+       "motion": "/motions/sueon_dict/s0018.json",
+       "dict": 2372,
+       "word": "감사-1"
+      }
+     ]
     },
     {
      "speaker": "hearing",
@@ -280,6 +311,376 @@
     "2번(서울역 가는 방향이 여기예요?) 뒤: 청인이 고개를 좌우로 젓는다 = '아니요'(「한국수어 문법」(2021): '네, 아니요'의 의미로 고개를 끄덕이거나 흔듦, 부정 표지 {고개좌우로흔들기}). 이어서 3번",
     "5번(길 안내해 드릴까요?) 뒤: 농인이 고개를 끄덕인다 = '네'(같은 근거)",
     "그다음: 청인이 따라오라는 손짓을 한다('따라오다' 동작 데이터 없음 — 몸짓)"
+   ]
+  },
+  {
+   "id": "needs",
+   "title": "필요한 것 묻기 (○○이 필요하세요?)",
+   "status": "초안",
+   "setup": [
+    "청인: 농인에게 필요한 물건을 하나씩 물어본다. 물건 이름만 바꿔 같은 틀로 묻는다"
+   ],
+   "lines": [
+    {
+     "speaker": "hearing",
+     "korean": "핸드폰이 필요하세요?",
+     "variants": [
+      "핸드폰 필요하세요?",
+      "핸드폰이 필요해요?",
+      "핸드폰 필요해요?",
+      "핸드폰이 필요하신가요?",
+      "휴대폰이 필요하세요?",
+      "휴대폰 필요하세요?",
+      "휴대폰이 필요해요?",
+      "휴대폰 필요해요?",
+      "휴대폰이 필요하신가요?",
+      "휴대전화가 필요하세요?",
+      "휴대전화 필요하세요?",
+      "휴대전화가 필요해요?",
+      "휴대전화 필요해요?",
+      "휴대전화가 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "핸드폰",
+       "motion": "/motions/sueon_dict/s0028.json",
+       "dict": 4399,
+       "word": "핸드폰-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "핸드폰",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 핸드폰-1(국립국어원 한국수어사전 #4399) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "엘리베이터가 필요하세요?",
+     "variants": [
+      "엘리베이터 필요하세요?",
+      "엘리베이터가 필요해요?",
+      "엘리베이터 필요해요?",
+      "엘리베이터가 필요하신가요?",
+      "승강기가 필요하세요?",
+      "승강기 필요하세요?",
+      "승강기가 필요해요?",
+      "승강기 필요해요?",
+      "승강기가 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "엘리베이터",
+       "motion": "/motions/sueon_dict/s0029.json",
+       "dict": 10772,
+       "word": "엘리베이터-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "엘리베이터",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 엘리베이터-1(국립국어원 한국수어사전 #10772) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "우산이 필요하세요?",
+     "variants": [
+      "우산 필요하세요?",
+      "우산이 필요해요?",
+      "우산 필요해요?",
+      "우산이 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "우산",
+       "motion": "/motions/sueon_dict/s0030.json",
+       "dict": 12059,
+       "word": "우산-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "우산",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 우산-1(국립국어원 한국수어사전 #12059) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "표가 필요하세요?",
+     "variants": [
+      "표 필요하세요?",
+      "표가 필요해요?",
+      "표 필요해요?",
+      "표가 필요하신가요?",
+      "승차권이 필요하세요?",
+      "승차권 필요하세요?",
+      "승차권이 필요해요?",
+      "승차권 필요해요?",
+      "승차권이 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "표",
+       "motion": "/motions/sueon_dict/s0033.json",
+       "dict": 2647,
+       "word": "표-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "표",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 표-1(국립국어원 한국수어사전 #2647) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "가방이 필요하세요?",
+     "variants": [
+      "가방 필요하세요?",
+      "가방이 필요해요?",
+      "가방 필요해요?",
+      "가방이 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "가방",
+       "motion": "/motions/sueon_dict/s0034.json",
+       "dict": 6361,
+       "word": "가방-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "가방",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 가방-1(국립국어원 한국수어사전 #6361) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "약이 필요하세요?",
+     "variants": [
+      "약 필요하세요?",
+      "약이 필요해요?",
+      "약 필요해요?",
+      "약이 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "약",
+       "motion": "/motions/sueon_dict/s0035.json",
+       "dict": 11990,
+       "word": "약-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "약",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 약-1(국립국어원 한국수어사전 #11990) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "카드가 필요하세요?",
+     "variants": [
+      "카드 필요하세요?",
+      "카드가 필요해요?",
+      "카드 필요해요?",
+      "카드가 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "카드",
+       "motion": "/motions/sueon_dict/s0036.json",
+       "dict": 9962,
+       "word": "카드-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "카드",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 카드-1(국립국어원 한국수어사전 #9962) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "안경이 필요하세요?",
+     "variants": [
+      "안경 필요하세요?",
+      "안경이 필요해요?",
+      "안경 필요해요?",
+      "안경이 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "안경",
+       "motion": "/motions/sueon_dict/s0037.json",
+       "dict": 7000,
+       "word": "안경-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "안경",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 안경-1(국립국어원 한국수어사전 #7000) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "열쇠가 필요하세요?",
+     "variants": [
+      "열쇠 필요하세요?",
+      "열쇠가 필요해요?",
+      "열쇠 필요해요?",
+      "열쇠가 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "열쇠",
+       "motion": "/motions/sueon_dict/s0038.json",
+       "dict": 7868,
+       "word": "열쇠-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "열쇠",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 열쇠-1(국립국어원 한국수어사전 #7868) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    },
+    {
+     "speaker": "hearing",
+     "korean": "의자가 필요하세요?",
+     "variants": [
+      "의자 필요하세요?",
+      "의자가 필요해요?",
+      "의자 필요해요?",
+      "의자가 필요하신가요?"
+     ],
+     "type": "composed",
+     "question": "yesno",
+     "parts": [
+      {
+       "gloss": "의자",
+       "motion": "/motions/sueon_dict/s0039.json",
+       "dict": 10887,
+       "word": "의자-1"
+      },
+      {
+       "gloss": "필요",
+       "motion": "/motions/sueon_dict/s0003.json",
+       "dict": 1420,
+       "word": "필요-1"
+      }
+     ],
+     "glosses": [
+      "의자",
+      "필요"
+     ],
+     "verification": {
+      "words": "수어온사전 의자-1(국립국어원 한국수어사전 #10887) · 수어온사전 필요-1(국립국어원 한국수어사전 #1420): 자체 대조 통과",
+      "grammar": "물건 이름 + 필요 + 예/아니요 질문 표정(규칙)"
+     }
+    }
    ]
   },
   {

@@ -11,14 +11,14 @@ const lex = buildLexicon({ glossItems: read("motions/aihub_gloss/index.json").it
 const match = (s: string) => matchScenarioLine(s, planSentence(s, lex).order.map((t) => t.lemma), set);
 
 test("시나리오 청인 줄: 표현이 조금 달라도 같은 원본 문장 동작으로 이어진다", () => {
-  assert.equal(match("길 안내해 드릴까요?")?.line.sentence, "SEN0387");
+  assert.deepEqual(match("길 안내해 드릴까요?")?.line.parts?.map((p) => p.word), ["길-1", "안내-1", "돕다-1"]);
   assert.equal(match("반대편으로 건너가셔야 해요")?.line.sentence, "SEN0283");
   // 농인 줄도 정방향(글 → 수어)으로 같은 수어가 나와야 한다
   assert.deepEqual(match("서울역 가는 방향이 여기예요?")?.line.parts?.map((p) => p.gloss), ["서울", "기차역", "가다", "여기", "맞다"]);
   assert.equal(match("반대편으로 어떻게 건너가요?")?.line.sentence, "SEN0284");
-  assert.equal(match("감사합니다")?.line.sentence, "SEN0355");
-  // 단어 동작을 잇는 줄: 사전 대조 일치 단어 동작을 순서대로
-  assert.deepEqual(match("도움이 필요하세요?")?.line.parts?.map((p) => p.gloss), ["도움받다", "필요"]);
+  assert.deepEqual(match("감사합니다")?.line.parts?.map((p) => p.word), ["감사-1"]);
+  // 단어 동작을 잇는 줄: 청인이 도움을 주겠다고 묻는 말이므로 돕다-1(도움을 주다)
+  assert.deepEqual(match("도움이 필요하세요?")?.line.parts?.map((p) => p.word), ["돕다-1", "필요-1"]);
   assert.equal(match("열차 시간이 지연되고 있어요")?.line.sentence, "SEN0127");
   assert.equal(match("5분 정도요")?.line.sentence, "SEN0129");
 });
@@ -41,6 +41,26 @@ test("시나리오 1: 모든 수어 줄의 단어가 사전 대조 2인 일치�
   assert.equal(match("아니요")?.line.parts?.[0].motion, "/motions/gesture/headshake.json");
   assert.equal(match("네")?.line.parts?.[0].motion, "/motions/gesture/nod.json");
   assert.equal(match("아니요, 반대편으로 가셔야 해요")?.line.parts?.length, 2);
+});
+
+test("수어온사전을 쓰는 줄: 동작 파일이 있고, 그 단어의 자체 대조 결과가 통과다", () => {
+  const dict = read("motions/sueon_dict/index.json").items as Record<string, { path: string; checks: { status?: string } }>;
+  let used = 0;
+  for (const sc of set.scenarios) for (const line of sc.lines) for (const part of line.parts ?? []) {
+    if (!part.word) continue;
+    used++;
+    assert.equal(dict[part.word]?.path, part.motion, `${line.korean}: ${part.word}`);
+    assert.equal(dict[part.word].checks.status, "통과", `${line.korean}: ${part.word}`);
+    assert.ok(read(part.motion.slice(1)).keyframes.length > 0, part.motion);
+  }
+  assert.ok(used > 0);
+});
+
+test("시나리오 2: 물건 이름을 바꿔 물어도, 조사를 빼도 같은 틀로 이어진다", () => {
+  assert.deepEqual(match("우산이 필요하세요?")?.line.parts?.map((p) => p.word), ["우산-1", "필요-1"]);
+  assert.deepEqual(match("우산 필요해요?")?.line.parts?.map((p) => p.word), ["우산-1", "필요-1"]);
+  assert.deepEqual(match("휴대폰이 필요하세요?")?.line.parts?.map((p) => p.word), ["핸드폰-1", "필요-1"]);
+  assert.deepEqual(match("약이 필요하신가요?")?.line.parts?.map((p) => p.word), ["약-1", "필요-1"]);
 });
 
 test("시나리오 원본 문장 동작 파일과 수어 순서가 데이터와 맞다", () => {
