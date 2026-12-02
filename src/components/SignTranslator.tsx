@@ -390,6 +390,9 @@ export default function SignTranslator() {
   }
 
   const hasPlayable = loadedClips.length > 0;
+  // 시나리오 줄에 이어졌으면 그 줄에 정해 둔 질문 종류를 따른다(화면의 "질문" 표시와 아바타 표정이 어긋나지 않게).
+  // 물음표 없이 들어온 음성 입력도 질문 줄이면 질문 표정이 나온다.
+  const questionKind = scenarioHit ? scenarioHit.question ?? null : plan?.question ?? null;
   const status = playerState?.status || "idle";
   const current = hasPlayable ? loadedClips[playerState?.clipIndex ?? 0] : null;
   // 문장 클립 재생 중이면 지금 시각의 수어 단어(gloss)를 보여 준다
@@ -480,7 +483,7 @@ export default function SignTranslator() {
           </button>
         </div>
         <AvatarStage onPlayer={handlePlayer} onStatus={handleStatus} viewMode={viewMode}
-          expression={plan?.question ? QUESTION_EXPRESSION[plan.question] : null}>
+          expression={questionKind ? QUESTION_EXPRESSION[questionKind] : null}>
           {sentence && <div className="bubble" aria-label="입력한 문장">{plan ? (debugMode ? describePlan(plan) || sentence : sentence) : segments.some((s) => s.entry?.expression_id.startsWith("EXTSRC-SAMPLE-")) ? "외부 데이터 3D 키포인트 동작 · 정확도 미검증" : segments.some((s) => s.entry?.kind === "test") ? "관절 테스트 · 한국수어 아님" : sentence}</div>}
           {stage.kind === "loading" && <p className="stage-loading">아바타 불러오는 중 {Math.round(stage.progress * 100)}%</p>}
           {debugMode && samplePlaying && <p className="test-flag">{current?.motion_id.startsWith("EXTSRC-") ? "외부 데이터 3D 리타기팅 · 한국수어 정확도 미검증" : "관절 제어용 테스트 · 한국수어 아님"}</p>}

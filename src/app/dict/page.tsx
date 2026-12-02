@@ -19,7 +19,8 @@ interface DictItem {
   checks: { date?: string; status?: string; extsrc?: Check; nikl?: Check };
 }
 type Verdict = "same" | "different" | "unsure";
-interface Review { verdict?: Verdict; memo?: string; at?: string }
+// take·seg: 판정할 때 본 동작(촬영 이름과 구간). 그 뒤 동작을 다른 촬영으로 다시 만들면 "다시 볼 것"으로 표시한다
+interface Review { verdict?: Verdict; memo?: string; at?: string; take?: string; seg?: [number, number] }
 
 const STORE = "sueon-dict-review-v1";
 const VERDICT_TEXT: Record<Verdict, string> = { same: "같음", different: "다름", unsure: "애매" };
@@ -28,6 +29,12 @@ const niklPage = (id: number) => `https://sldict.korean.go.kr/front/sign/signCon
 
 function loadReviews(): Record<string, Review> {
   try { return JSON.parse(localStorage.getItem(STORE) ?? "{}"); } catch { return {}; }
+}
+
+/** 판정한 뒤에 그 단어의 동작(촬영·구간)이 바뀌었는가. 촬영 이름을 적지 않던 예전 판정은 알 수 없으므로 그대로 둔다 */
+function isStale(r: Review | undefined, it: DictItem) {
+  if (!r?.take) return false;
+  return r.take !== it.source.take || (!!r.seg && (r.seg[0] !== it.source.segment_sec[0] || r.seg[1] !== it.source.segment_sec[1]));
 }
 
 export default function DictPage() {
@@ -59,6 +66,11 @@ export default function DictPage() {
   const id = current?.[0] ?? "";
   const item = current?.[1] ?? null;
   const review = reviews[id] ?? {};
+  const stale = !!item && isStale(reviews[id], item);
+  // 이전·다음은 지금 거른 목록 안에서 움직인다
+  const pos = shown.findIndex(({ i }) => i === selected);
+  const prevTarget = pos >= 0 ? shown[pos - 1] : shown.filter(({ i }) => i < selected).at(-1);
+  const nextTarget = pos >= 0 ? shown[pos + 1] : shown.find(({ i }) => i > selected);
 
   // 동작 불러오기
   useEffect(() => {
@@ -97,13 +109,22 @@ export default function DictPage() {
   const frames = clip?.retarget?.source_frames;
   const range = useMemo((): [number, number] => (frames ? [frames[0] / fps, frames[1] / fps] : [0, 0]), [frames, fps]);
 
-  const playAll = useCallback(() => {
+  // restartNikl=false: 외부 데이터 수어 영상 구간이 끝나 되풀이할 때는 국립국어원 한국수어사전 영상을 건드리지 않는다
+  // (그 영상은 스스로 되풀이하고, 사용자가 멈추거나 옮겨 둔 위치를 지킨다)
+  const playAll = useCallback((restartNikl = true) => {
     const n = niklRef.current;
-    if (n) { n.playbackRate = speed; n.currentTime = 0; void n.play().catch(() => {}); }
+    if (n && restartNikl) { n.playbackRate = speed; n.currentTime = 0; void n.play().catch(() => {}); }
     const v = videoRef.current;
     if (hasSource && v) { v.playbackRate = speed; v.currentTime = range[0]; void v.play().catch(() => {}); }
     else playerRef.current?.replay();
   }, [speed, hasSource, range]);
+
+  // 재생 속도는 고르는 즉시, 그리고 단어를 바꿔 새 영상이 뜰 때도 국립국어원 한국수어사전 영상에 적용한다
+  const niklVideo = nikl?.video ?? null;
+  useEffect(() => {
+    const n = niklRef.current;
+    if (n) { n.defaultPlaybackRate = speed; n.playbackRate = speed; }
+  }, [speed, niklVideo]);
 
   // 영상이 있으면 영상 시각에 아바타를 맞추고, 없으면 아바타만 되풀이 재생한다
   useEffect(() => {
@@ -132,12 +153,14 @@ export default function DictPage() {
 
   const onTime = () => {
     const v = videoRef.current;
-    if (v && v.currentTime >= range[1]) playAll();
+    if (v && v.currentTime >= range[1]) playAll(false);
   };
 
   const save = (patch: Partial<Review>) => {
-    if (!id) return;
-    const next = { ...reviews, [id]: { ...review, ...patch, at: new Date().toISOString() } };
+    if (!id || !item) return;
+    // 동작이 바뀐 뒤 다시 판정하면 예전 판정은 버리고 새로 적는다(메모는 남긴다)
+    const base = stale ? { memo: review.memo } : review;
+    const next = { ...reviews, [id]: { ...base, ...patch, at: new Date().toISOString(), take: item.source.take, seg: item.source.segment_sec } };
     setReviews(next);
     try { localStorage.setItem(STORE, JSON.stringify(next)); } catch { /* 저장할 수 없는 환경: 화면에서만 유지 */ }
   };
@@ -145,6 +168,8 @@ export default function DictPage() {
   const exportReviews = () => {
     const rows = (items ?? []).filter(([k]) => reviews[k]).map(([k, it]) => ({
       word: k, motion: it.path, take: it.source.take, nikl: it.nikl, verdict: reviews[k].verdict ?? null, memo: reviews[k].memo ?? "", reviewed_at: reviews[k].at,
+      // 판정한 뒤 동작이 바뀐 단어: 그 판정은 지금 동작을 본 것이 아니다
+      ...(isStale(reviews[k], it) ? { stale: true, reviewed_take: reviews[k].take } : {}),
     }));
     const blob = new Blob([JSON.stringify({ format: "sueon-dict-review/v1", exported_at: new Date().toISOString(), rows }, null, 1)], { type: "application/json" });
     const a = document.createElement("a");
@@ -157,6 +182,13 @@ export default function DictPage() {
   const handlePlayer = useCallback((p: MotionPlayer | null) => { playerRef.current = p; }, []);
   const handleStatus = useCallback((s: StageStatus) => setStage(s), []);
   const count = (s: string) => (items ?? []).filter(([, it]) => it.checks.status === s).length;
+  const seen = (items ?? []).filter(([k, it]) => reviews[k]?.verdict && !isStale(reviews[k], it)).length;
+  const changeFilter = (f: typeof filter) => {
+    setFilter(f);
+    // 고른 결과에 지금 단어가 없으면 그 목록의 첫 단어로 옮긴다
+    const list = (items ?? []).map((row, i) => ({ row, i })).filter(({ row }) => f === "all" || row[1].checks.status === f);
+    if (list.length && !list.some(({ i }) => i === selected)) setSelected(list[0].i);
+  };
 
   return (
     <main className="app compare">
@@ -170,16 +202,20 @@ export default function DictPage() {
 
       <div className="compare-grid">
         <aside className="panel compare-list">
-          <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="대조 결과로 거르기">
+          <select value={filter} onChange={(e) => changeFilter(e.target.value as typeof filter)} aria-label="대조 결과로 거르기">
             <option value="all">전체</option><option value="통과">통과</option><option value="보류">보류</option><option value="다름">다름</option><option value="항목 없음">국립국어원 한국수어사전에 항목 없음</option>
           </select>
-          <span className="muted">내가 본 것 {Object.values(reviews).filter((r) => r.verdict).length}개</span>
-          <ul>{shown.map(({ row: [k, it], i }) => (
-            <li key={k}><button type="button" aria-current={i === selected} onClick={() => setSelected(i)}>
-              <span>{k}</span>
-              <span className={`mini mini-${reviews[k]?.verdict ?? STATUS_CLASS[it.checks.status ?? ""] ?? "none"}`}>{reviews[k]?.verdict ? `내 판정 ${VERDICT_TEXT[reviews[k].verdict!]}` : it.checks.status ?? ""}</span>
-            </button></li>
-          ))}</ul>
+          <span className="muted">내가 본 것 {seen}개</span>
+          <ul>{shown.map(({ row: [k, it], i }) => {
+            const mine = reviews[k]?.verdict;
+            const old = isStale(reviews[k], it);
+            return (
+              <li key={k}><button type="button" aria-current={i === selected} onClick={() => setSelected(i)}>
+                <span>{k}</span>
+                <span className={`mini mini-${old ? "unsure" : mine ?? STATUS_CLASS[it.checks.status ?? ""] ?? "none"}`}>{old ? "동작 바뀜 · 다시 볼 것" : mine ? `내 판정 ${VERDICT_TEXT[mine]}` : it.checks.status ?? ""}</span>
+              </button></li>
+            );
+          })}</ul>
         </aside>
 
         {item && <section className="compare-main">
@@ -188,7 +224,9 @@ export default function DictPage() {
               <figcaption>외부 데이터 수어 영상 · {take.replace("NIA_SL_", "")} · &apos;{item.source.gloss}&apos; 구간</figcaption>
               {hasSource
                 ? <video ref={videoRef} key={take} src={`/api/extsrc-video/${take}`} muted playsInline preload="auto" onTimeUpdate={onTime} />
-                : <p className="muted">{hasSource == null ? "영상 확인 중…" : "외부 데이터 수어 영상은 배포 권한이 없어 이 서버에 올리지 않았습니다. 영상이 있는 PC의 개발 서버에서 이 화면을 열면 여기에 함께 재생됩니다."}</p>}
+                : <p className="muted">{hasSource == null ? "영상 확인 중…" : process.env.NODE_ENV === "production"
+                  ? "외부 데이터 수어 영상은 배포 권한이 없어 이 서버에 올리지 않았습니다. 영상이 있는 PC의 개발 서버에서 이 화면을 열면 여기에 함께 재생됩니다."
+                  : "이 촬영의 외부 데이터 수어 영상 파일이 이 PC에 없습니다(좌표만 있는 촬영). 아바타와 국립국어원 한국수어사전 영상만 비교할 수 있습니다."}</p>}
             </figure>
             <figure>
               <figcaption>아바타 · 수어온사전 {id}</figcaption>
@@ -209,14 +247,14 @@ export default function DictPage() {
           </div>
           <div className="controls">
             <div className="buttons">
-              <button type="button" className="primary" onClick={playAll} disabled={!clip || stage.kind !== "ready"}>↺ 같이 재생</button>
+              <button type="button" className="primary" onClick={() => playAll()} disabled={!clip || stage.kind !== "ready"}>↺ 같이 재생</button>
               <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="영상 재생 속도">
                 <option value={1}>1배</option><option value={0.5}>0.5배</option><option value={0.25}>0.25배</option>
               </select>
             </div>
             <div className="buttons">
-              <button type="button" disabled={selected <= 0} onClick={() => setSelected(selected - 1)}>← 이전</button>
-              <button type="button" disabled={selected >= (items?.length ?? 1) - 1} onClick={() => setSelected(selected + 1)}>다음 →</button>
+              <button type="button" disabled={!prevTarget} onClick={() => prevTarget && setSelected(prevTarget.i)}>← 이전</button>
+              <button type="button" disabled={!nextTarget} onClick={() => nextTarget && setSelected(nextTarget.i)}>다음 →</button>
             </div>
           </div>
 
@@ -230,8 +268,9 @@ export default function DictPage() {
             </ul>
             <div className="verdicts">
               <span>내가 보기에 아바타와 영상이</span>
-              {(["same", "different", "unsure"] as Verdict[]).map((v) => <button type="button" key={v} aria-pressed={review.verdict === v} onClick={() => save({ verdict: v })}>{VERDICT_TEXT[v]}</button>)}
+              {(["same", "different", "unsure"] as Verdict[]).map((v) => <button type="button" key={v} aria-pressed={!stale && review.verdict === v} onClick={() => save({ verdict: v })}>{VERDICT_TEXT[v]}</button>)}
             </div>
+            {stale && <p className="muted">전에 판정한 뒤 이 단어의 동작이 다른 촬영으로 바뀌었습니다(전에 본 촬영: {review.take?.replace("NIA_SL_", "")}, 그때 판정: {review.verdict ? VERDICT_TEXT[review.verdict] : "없음"}). 다시 보고 판정해 주세요.</p>}
             <textarea placeholder="메모 (예: 오른손이 더 위에 있어야 함, 끝부분이 잘림)" value={review.memo ?? ""} onChange={(e) => save({ memo: e.target.value })} rows={2} />
             <div className="buttons"><button type="button" onClick={exportReviews} disabled={!Object.keys(reviews).length}>결과 내려받기 (JSON)</button></div>
           </div>
