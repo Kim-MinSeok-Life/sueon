@@ -298,7 +298,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           {last && <p className="camsign-last">방금: {last}</p>}
           <p className="camsign-text" aria-live="polite">{text || "인식된 말이 여기에 나와요"}</p>
           <div className="camsign-actions">
-            <button type="button" className="primary" disabled={!text} onClick={() => onText(text)}>입력칸으로 보내기</button>
+            {/* 보낸 말은 지운다: 남겨 두면 다음 대사의 단어가 앞 대사 뒤에 붙어 줄 문장으로 바뀌지 않고, 다시 보낼 때 앞 대사가 두 번 들어간다 */}
+            <button type="button" className="primary" disabled={!text} onClick={() => { onText(text); setWords([]); setLast(""); }}>입력칸으로 보내기</button>
             <button type="button" disabled={!words.length} onClick={() => setWords((w) => w.slice(0, -1))}>한 단어 지우기</button>
             <button type="button" onClick={() => { const f = facing === "user" ? "environment" : "user"; setFacing(f); void start(f); }}>카메라 전환</button>
             <button type="button" onClick={() => setFitAll(!fitAll)}>{fitAll ? "꽉 채워 보기" : "전체 보기(축소)"}</button>
