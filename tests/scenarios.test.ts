@@ -1,12 +1,15 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildLexicon, planSentence, type DictEntry, type MotionSenses } from "../src/lib/ksl/planner.ts";
 import { lineTextByGlosses, matchScenarioLine, type ScenarioSet } from "../src/lib/scenarios.ts";
+import { localDataTest } from "./localData.ts";
 
+// 시나리오 줄 시험은 동작 목록·수어온사전·문장 동작(외부 데이터 파생, 데이터 신청자 PC에만 있음)이 있어야 한다
+const { skip, test } = localDataTest(["public/motions/extsrc_gloss/index.json", "public/motions/extsrc_gloss/senses.json",
+  "public/motions/sueon_dict/index.json", "public/motions/scenario"]);
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8"));
 const set = read("scenarios/ksl/scenarios.json") as ScenarioSet;
-const lex = buildLexicon({ glossItems: read("motions/extsrc_gloss/index.json").items, dictionary: read("ksl/dictionary.json").entries as DictEntry[],
+const lex = skip ? (null as unknown as ReturnType<typeof buildLexicon>) : buildLexicon({ glossItems: read("motions/extsrc_gloss/index.json").items, dictionary: read("ksl/dictionary.json").entries as DictEntry[],
   motionSenses: read("motions/extsrc_gloss/senses.json") as MotionSenses });
 const match = (s: string) => matchScenarioLine(s, planSentence(s, lex).order.map((t) => t.lemma), set);
 

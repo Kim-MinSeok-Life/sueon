@@ -2,13 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { matchSentence, playableEntries } from "../src/lib/matcher.ts";
+import { localDataTest } from "./localData.ts";
 
 const load = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const entries = load("../data/expressions.json").entries;
-const sources = load("../data/extsrc_morphemes.json").items;
+// 외부 데이터 라벨·동작(데이터 신청자 PC에만 있음)이 필요한 시험
+const local = localDataTest(["data/extsrc_morphemes.json", "data/morphemes", "public/motions/extsrc_real02", "public/motions/sample"]);
+const sources = local.skip ? [] : load("../data/extsrc_morphemes.json").items;
+if (local.skip) local.test("같은 촬영본(REAL02) 표제어-모션 대응", () => {});
 
 for (const sample of sources) {
-  test(`${sample.word_id} '${sample.korean}' 같은 촬영본(REAL02) 표제어-모션 대응 (정확도 미검증)`, () => {
+  local.test(`${sample.word_id} '${sample.korean}' 같은 촬영본(REAL02) 표제어-모션 대응 (정확도 미검증)`, () => {
     const segments = matchSentence(sample.korean, entries);
     assert.equal(segments.length, 1);
     assert.equal(segments[0].status, "playable");
@@ -61,7 +65,7 @@ test("기존 원본과 새 안정화 파생 모션 모두 공개 배포 차단 �
 });
 
 // 실제 촬영 문장(REAL SEN) 클립: 검색·재생일 뿐 번역·생성이 아님을 데이터로 보장한다
-test("문장 클립은 # 명령으로만 호출되고 같은 촬영본 형태소의 gloss 구간을 가진다", () => {
+local.test("문장 클립은 # 명령으로만 호출되고 같은 촬영본 형태소의 gloss 구간을 가진다", () => {
   const sens = entries.filter((e: { expression_id: string }) => e.expression_id.startsWith("EXTSRC-SAMPLE-SEN"));
   assert.ok(sens.length >= 1);
   for (const e of sens) {

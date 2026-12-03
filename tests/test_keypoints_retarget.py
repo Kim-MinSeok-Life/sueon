@@ -74,11 +74,16 @@ class FrameChecks(unittest.TestCase):
 
 class MorphemeAlignment(unittest.TestCase):
     def test_same_word_other_actor_not_aligned(self):
-        kp = ak.parse_name('NIA_SL_WORD1502_REAL02_F_000000000000_keypoints.json')
-        res = ak.morpheme_alignment(kp, ROOT / 'data/morphemes/NIA_SL_WORD1502_REAL16_F_morpheme.json', 105)
+        # 가짜 라벨 파일(외부 데이터 라벨은 저장소에 넣지 않음): 같은 단어, 다른 촬영자
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'NIA_SL_WORD1502_REAL16_F_morpheme.json'
+            p.write_text(json.dumps({'metaData': {'duration': 3.5}, 'data': [{'start': 1, 'end': 2, 'attributes': [{'name': 'x'}]}]}),
+                         encoding='utf-8')
+            kp = ak.parse_name('NIA_SL_WORD1502_REAL02_F_000000000000_keypoints.json')
+            res = ak.morpheme_alignment(kp, p, 105)
         self.assertFalse(res['aligned'])
         self.assertEqual(res['mismatch_fields'], ['actor'])
-        self.assertEqual(res['labels'], ['골키퍼'])
+        self.assertEqual(res['labels'], ['x'])
 
     def test_exact_take_aligned(self):
         with tempfile.TemporaryDirectory() as d:
@@ -277,6 +282,12 @@ class DepthFix(unittest.TestCase):
 
 class Lift2D(unittest.TestCase):
     """지문자(2D만 있음) 3D 복원: 실측 손바닥 모양을 돌려 화면에 투영한 뒤 되찾는지"""
+
+    @classmethod
+    def setUpClass(cls):
+        # 손 기준값(scripts/lift_ref.json)은 외부 데이터 3D 키포인트에서 잰 값이라 데이터 신청자 PC에만 있다
+        if not (ROOT / 'scripts' / 'lift_ref.json').exists():
+            raise unittest.SkipTest('외부 데이터 파생 파일 scripts/lift_ref.json 없음(데이터 신청자 PC에서만 실행)')
 
     def test_palm_rotation_recovered(self):
         import lift_2d

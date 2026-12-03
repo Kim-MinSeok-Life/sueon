@@ -163,6 +163,7 @@ export default function SignTranslator() {
   }
 
   const dataPaths = signLang.data;
+  const [motionsMissing, setMotionsMissing] = useState(false);
   useEffect(() => {
     if (!dataPaths) return;
     let alive = true;
@@ -176,6 +177,8 @@ export default function SignTranslator() {
       SHOW_SAMPLES ? get(dataPaths.scenarios) : null,
     ]).then(([gloss, dict, senses, scen]) => {
       if (!alive) return;
+      // 외부 데이터 데이터로 만든 동작은 저장소에 넣지 않는다(신청자 PC에만 있음). 없으면 화면에 알린다
+      setMotionsMissing(SHOW_SAMPLES && !gloss);
       setScenarios((scen as ScenarioSet | null) ?? null);
       setLexicon(buildLexicon({
         glossItems: gloss?.items ?? {},
@@ -488,6 +491,7 @@ export default function SignTranslator() {
           </div>
           {voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}
         </form>
+        {motionsMissing && <p className="data-local-note" role="status">외부 데이터 수어 영상으로 만든 수어 동작은 이용 조건에 따라 저장소에 넣지 않고 데이터 신청자의 PC에서만 씁니다. 이 사본에는 동작이 없어 수어 순서만 보여 줍니다.</p>}
         {debugMode && <details className="examples-toggle">
           <summary>예시 문장</summary>
           <div className="examples" aria-label="예시 문장">

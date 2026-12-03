@@ -48,3 +48,19 @@ AGENTS.md
 /GITHUB_GUIDE.md
 /reports/extsrc_*.json
 /reports/retarget_report*.json
+
+# 외부 데이터 수어 영상(데이터셋 103)으로 만든 파일: 이용 조건에 따라 저장소·배포·공유 금지, 데이터 신청자 PC에서만 사용
+/public/motions/extsrc_gloss/
+/public/motions/extsrc_real02/
+/public/motions/sample/
+/public/motions/scenario/
+/public/motions/stabilized/
+/public/motions/sueon_dict/
+/public/signs/ksl/templates.json
+/tests/fixtures/continuous_signs.json
+/tests/fixtures/sign_feature_parity.json
+/data/morphemes/
+/data/extsrc_morphemes.json
+/data/keypoints/
+/scripts/lift_ref.json
+/public/_check/
