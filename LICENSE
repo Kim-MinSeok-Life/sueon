@@ -25,53 +25,25 @@ Part 2. Data derived from third-party datasets
 ----------------------------------------------
 
 2.1 외부 데이터 "Sign Language Video" (수어 영상) dataset
-    Source : https://extsrc.or.kr/extsrcdata/data/view.do?dataSetSn=103
-    Notice : This repository uses data built under the "Intelligent Information
-             Industry Infrastructure" project of the Ministry of Science and ICT
-             and the National Information Society Agency (NIA, 한국지능정보사회진흥원).
-             (한국지능정보사회진흥원 사업 결과)
-    Rights : All rights to the original data belong to the dataset builders and NIA.
-             The data was obtained under the 외부 데이터 terms of use, with the stated
-             purpose "participation in an AI competition" (인공지능 경진대회 참가).
-    Files derived from this dataset:
-      - public/motions/extsrc_gloss/, public/motions/extsrc_real02/,
-        public/motions/scenario/, public/motions/sample/, public/motions/stabilized/
-        Avatar bone-rotation keyframes, computed from the dataset's 3D keypoints
-        by mathematical retargeting. They contain no original keypoints or video.
-      - public/signs/ksl/templates.json, tests/fixtures/*.json
-        Hand/body feature values (joint angles, directions) measured from the
-        dataset's videos with MediaPipe. No video frames or images are stored.
-      - data/morphemes/ (a few morpheme label files)
-    Terms  : These files are not covered by Part 1 and are not licensed for reuse.
-             Any use must follow the 외부 데이터 terms of use. The original dataset
-             (keypoints, videos) is NOT included in this repository.
-             In production builds, access to these files is blocked by default
-             (src/proxy.ts); a test server enables them only behind a password.
+    Source : 외부 데이터, 「수어 영상」 — https://extsrc.or.kr/extsrcdata/data/view.do?dataSetSn=103
+    Rights : All rights to the original data belong to the dataset builders and NIA
+             (한국지능정보사회진흥원). The data was obtained under the 외부 데이터 terms of use.
+    Use    : The original data and any data extracted, edited, processed or converted
+             from it (avatar motion keyframes, camera feature templates, label files)
+             are used only on the data applicant's own PC for development and analysis.
+             They are NOT included in this repository, the app, or any deployment,
+             and are not shared with anyone else.
+             This notice is attribution only and grants no right to the data.
 
 2.2 National Institute of Korean Language (국립국어원) — Korean Sign Language Dictionary
     Text   : public/ksl/dictionary.json is converted (format only) from
              "한국수어사전 한국어대응표현정보", Public Data Portal dataset 15135637,
              published with no restriction on scope of use (이용허락범위 제한 없음).
-    Videos : Dictionary videos are NOT included in this repository or the app,
-             and no avatar motion was created from them. All avatar motions come
-             from the 외부 데이터 dataset (2.1).
-             The team uses the videos only as the standard for checking whether
-             each avatar motion matches the dictionary sign:
-               - Internal visual comparison on team PCs. For some videos, hand/body
-                 joint coordinates were extracted only to aid this comparison.
-                 Neither the videos nor the extracted coordinates are published,
-                 distributed, or included in the app.
-               - The development-only review screen (src/app/compare/,
-                 src/app/api/nikl-video/route.ts) plays videos directly from
-                 sldict.korean.go.kr and does not store them. It is disabled
-                 in production builds.
-             The verification results (dictionary entry number and a match /
-             unclear / different verdict for each motion) are recorded in
-             public/motions/extsrc_gloss/senses.json. Motions judged "different"
-             from the dictionary are not played in the app.
-             Usage permission for the videos has been requested from the National
-             Institute of Korean Language; this section will be updated according
-             to its answer.
+    Videos : Dictionary videos are NOT included in this repository or the app.
+             They are viewed only as the reference for checking signs.
+             The development-only review screen (src/app/compare/,
+             src/app/api/nikl-video/route.ts) links to videos on sldict.korean.go.kr
+             without storing them, and is disabled in production builds.
 
 2.3 National Institute of Korean Language — 「한국수어 문법」 (2021)
     Used only as a reference for grammar checks; results are cited, and no text
