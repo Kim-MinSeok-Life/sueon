@@ -58,7 +58,8 @@ export default function DictPage() {
   useEffect(() => {
     setReviews(loadReviews());
     fetch("/motions/sueon_dict/index.json").then(async (r) => {
-      if (!r.ok) throw new Error(r.status === 403 ? "이 서버에서는 수어온사전 동작을 볼 수 없습니다." : `HTTP ${r.status}`);
+      if (!r.ok) throw new Error(r.status === 403 ? "이 서버에서는 수어온사전 동작을 볼 수 없습니다."
+        : r.status === 404 ? "수어온사전 동작은 AI-Hub 수어 영상으로 만들어 이용 조건에 따라 데이터 신청자의 PC에만 있습니다." : `HTTP ${r.status}`);
       setItems(Object.entries((await r.json()).items as Record<string, DictItem>));
     }).catch((e: Error) => setError(e.message));
   }, []);

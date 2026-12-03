@@ -5,9 +5,11 @@ import { assignHands, frameFeature, FEATURE_SIZE, handsRaised, type Vec3 } from 
 import { classify, classifyContinuous, dtwDistance, type TemplateSet } from "../src/lib/signRecognition/classifier.ts";
 import { SignSegmenter } from "../src/lib/signRecognition/segmenter.ts";
 import { browHeight, questionByBrow, BROW_LEFT, BROW_RIGHT, EYE_LEFT, EYE_RIGHT } from "../src/lib/signRecognition/face.ts";
+import { localDataTest } from "./localData.ts";
 
-// 견본(Python)과 앱(TS)의 특징 계산이 같아야 카메라 입력과 견본의 '영점'이 맞는다
-const cases = JSON.parse(readFileSync(new URL("./fixtures/sign_feature_parity.json", import.meta.url), "utf8")) as
+// 견본(Python)과 앱(TS)의 특징 계산이 같아야 카메라 입력과 견본의 '영점'이 맞는다.
+// 자료는 손으로 정한 가짜 몸·손 좌표(scripts/build_feature_fixture.py)라 AI-Hub 값이 들어 있지 않다
+const cases = JSON.parse(readFileSync(new URL("./fixtures/sign_feature_synthetic.json", import.meta.url), "utf8")) as
   { pose: Vec3[]; hands: Vec3[][]; expected: number[] | null }[];
 
 test("TS 특징 계산이 Python 견본 도구와 같다 (오차 0.0002 이하)", () => {
@@ -93,7 +95,10 @@ test("구간 나누기: 손을 올렸다 내리면 한 구간이 나온다", () 
   assert.equal(seg.flush(), null, "두 번째 flush는 빈 결과");
 });
 
-test("여러 단어 나누기: 손을 내리지 않고 이어 한 실제 문장(견본에 안 쓴 촬영본)을 단어로 나눈다", () => {
+// 카메라 견본과 시험 촬영본 특징은 AI-Hub 수어 영상에서 잰 값이라 데이터 신청자 PC에만 있다
+const local = localDataTest(["public/signs/ksl/templates.json", "tests/fixtures/continuous_signs.json"]);
+
+local.test("여러 단어 나누기: 손을 내리지 않고 이어 한 실제 문장(견본에 안 쓴 촬영본)을 단어로 나눈다", () => {
   const set = JSON.parse(readFileSync(new URL("../public/signs/ksl/templates.json", import.meta.url), "utf8")) as TemplateSet;
   const fx = JSON.parse(readFileSync(new URL("./fixtures/continuous_signs.json", import.meta.url), "utf8")) as { items: { take: string; gloss: string[]; frames: number[][] }[] };
   const vocab = ["맞다", "여기", "있다", "여기 있다", "괜찮다", "무엇", "곳", "내리다"];
@@ -105,7 +110,7 @@ test("여러 단어 나누기: 손을 내리지 않고 이어 한 실제 문장(
   }
 });
 
-test("여러 단어 나누기: 한 단어만 한 견본(다른 촬영자)은 쪼개지 않는다 (알려진 예외: 곳 2건)", () => {
+local.test("여러 단어 나누기: 한 단어만 한 견본(다른 촬영자)은 쪼개지 않는다 (알려진 예외: 곳 2건)", () => {
   const set = JSON.parse(readFileSync(new URL("../public/signs/ksl/templates.json", import.meta.url), "utf8")) as TemplateSet;
   const words = ["맞다", "여기", "괜찮다", "무엇", "곳", "내리다"];
   const train: TemplateSet = { ...set, words: {} };

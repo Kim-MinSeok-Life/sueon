@@ -1,11 +1,12 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildLexicon, planSentence, type DictEntry, type MotionSenses } from "../src/lib/ksl/planner.ts";
+import { localDataTest } from "./localData.ts";
 
 // 실제 데이터(동작 목록·국립국어원 사전·대조 판정)로 맥락에 따른 뜻 고르기를 검사한다
+const { skip, test } = localDataTest(["public/motions/aihub_gloss/index.json", "public/motions/aihub_gloss/senses.json"]);
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8"));
-const lex = buildLexicon({
+const lex = skip ? (null as unknown as ReturnType<typeof buildLexicon>) : buildLexicon({
   glossItems: read("motions/aihub_gloss/index.json").items,
   dictionary: read("ksl/dictionary.json").entries as DictEntry[],
   motionSenses: read("motions/aihub_gloss/senses.json") as MotionSenses,

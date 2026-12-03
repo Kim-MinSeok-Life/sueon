@@ -141,13 +141,15 @@ avatar.vrm(T-포즈 뼈 위치) + data/avatar_body_front.json ──────
 | 경로 | 내용 | Git |
 |---|---|:---:|
 | `public/models/avatar.vrm` | 아바타(VRM 1.0, 휴머노이드 본 54, 손가락 30) | ✅ |
-| `public/motions/aihub_gloss/` | 수어 단어 동작 1,351(문장 속 `g…` 317 + 단어 영상 `w…` 785 + 지문자 `f…` 249) + `index.json` — AI-Hub 파생 | ✅ |
-| `public/motions/aihub_real02/` | 단어 단독 9 + 원본 관절 오버레이 — AI-Hub 파생 | ✅ |
-| `public/motions/sample`, `stabilized` | 초기 근사 동작(비교용) | ✅ |
+| `public/motions/aihub_gloss/` | 수어 단어 동작 1,351(문장 속 `g…` 317 + 단어 영상 `w…` 785 + 지문자 `f…` 249) + `index.json` — AI 허브 가공 데이터, 신청자 PC에만 | ❌ |
+| `public/motions/aihub_real02/`, `sueon_dict/`, `scenario/` | 단어 단독 동작·수어온사전 동작·문장 통째 동작 — AI 허브 가공 데이터, 신청자 PC에만 | ❌ |
+| `public/motions/sample`, `stabilized` | 초기 근사 동작(비교용) — AI 허브 가공 데이터, 신청자 PC에만 | ❌ |
+| `public/motions/gesture/` | 끄덕임·고개 젓기(직접 제작) | ✅ |
 | `public/motions/test/` | 관절 테스트 동작 2(수어 아님) | ✅ |
 | `public/ksl/dictionary.json` | 국립국어원 사전 3,734 항목(뜻 분류·수형 설명) | ✅ |
 | `data/expressions.json` | 등록 표현(단어 예시·`#`명령용) | ✅ |
-| `data/aihub_morphemes.json`, `data/morphemes/` | 단어·문장 형태소 원본/요약 | ✅ |
+| `data/aihub_morphemes.json`, `data/morphemes/` | 단어·문장 형태소 원본/요약 — AI 허브 라벨, 신청자 PC에만 | ❌ |
+| `public/signs/ksl/templates.json` | 카메라 인식 견본 — AI 허브 가공 데이터, 신청자 PC에만 | ❌ |
 | `data/avatar_body_front.json` | 아바타 몸·머리 앞면 깊이 격자 + 머리 기준점 | ✅ |
 | `data/keypoints/` | 발췌 키포인트(테스트용, 재배포 금지) | ❌ |
 | `data/video_compare.json` | 비교표(로컬 ZIP 위치) | ❌ |
@@ -411,7 +413,7 @@ AI-Hub 원본 얼굴 좌표로 확인한 값: 같은 단어 평서↔판정의�
 | `src/proxy.ts` 파생 데이터 차단 | 운영(`NODE_ENV=production`)에서 `/motions/{sample,stabilized,aihub_real02,aihub_gloss,scenario}`, `/signs`를 403. 예외는 `NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC=true`뿐이며, 공개 배포에 켜려면 권리 확인 필요(시험 서버는 접근 잠금과 함께만) |
 | `/api/aihub-video*`, `/compare` | 운영에서 404 또는 안내문만 |
 | `/api/analyze`, `/api/transcribe` | 키가 없으면 503. 운영에서는 `SUEON_ENABLE_PAID_API_PUBLIC=true`가 아니면 차단. `/api/analyze` GET은 사용 가능 여부·공급자 이름만 알려 주고 키 값은 보내지 않는다 |
-| `.gitignore` | AI-Hub 원본·발췌 키포인트·비교표·참고 문서(PDF·PPTX·DOCX·CSV)·`.env*`·IDE 개인 설정 제외. 파생 동작(`public/motions/*`)은 2026-11-02부터 **포함**(2026-11-03 공개 저장소) |
+| `.gitignore` | AI 허브 원본·발췌 키포인트·**AI 허브 데이터로 만든 동작·견본·라벨**·비교표·참고 문서(PDF·PPTX·DOCX·CSV)·`.env*`·IDE 개인 설정 제외. AI 허브 이용 조건에 따라 가공 데이터도 외부 제공·해외 서버 업로드를 하지 않음 |
 | `scripts/make_release_zip.py` | node_modules·.next·원본 폴더(alhub_data 등)·참고 문서·비밀 설정을 빼고 묶는다. 루트의 `개발자참고.pdf`만 PDF 예외. ZIP은 프로젝트 밖 경로에 |
 
 ---
@@ -432,8 +434,7 @@ AI-Hub 원본 얼굴 좌표로 확인한 값: 같은 단어 평서↔판정의�
 | `python scripts/lift_2d.py build-ref\|validate <samples.json>` | 2D→3D 복원 기준값(`scripts/lift_ref.json`) 만들기 / REAL02 3D와 비교 검증 |
 | `python scripts/build_ksl_dictionary.py <CSV>` | 사전 JSON |
 | `python scripts/build_video_compare.py [--root 폴더]` | 비교표 |
-| `python scripts/make_release_zip.py <밖경로.zip>` | 공유 ZIP(파생 동작 + 발췌 키포인트, 팀 내부용) |
-| `python scripts/make_release_zip.py <밖경로.zip> --github` | GitHub용 ZIP(.gitignore 기준: 파생 동작 포함, 원본·발췌 키포인트 제외) |
+| `python scripts/make_release_zip.py <밖경로.zip> --github` | 공유용 ZIP(.gitignore 기준: AI 허브 원본·가공 데이터 제외). AI 허브 데이터는 데이터 이용 신청자 외에는 공유하지 않음 |
 | `python scripts/validate-morphemes.py`, `validate-avatar.py` | 형태소·아바타 구조 검사 |
 
 **디버그 주소**

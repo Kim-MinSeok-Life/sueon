@@ -199,6 +199,7 @@ textarea:focus, .reply-panel input:focus { border-color: var(--ok); outline: non
 /* 카메라: 칸 폭과 상관없이 화면 높이의 70%까지 세로로 길게(상반신과 두 손이 다 들어오게). 좌우는 잘라서 채움 */
 .camsign-stage { position: relative; border-radius: 14px; overflow: hidden; background: #000; width: 100%; height: min(70vh, 760px); min-height: 360px; }
 .camsign-known { margin: 0; font-size: .82rem; color: var(--ink-soft); }
+.data-local-note { margin: .6rem 0 0; font-size: .82rem; color: var(--ink-soft); }
 .camsign-stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .camsign-stage video.fit-all { object-fit: contain; }
 .camsign-stage video.mirror { transform: scaleX(-1); }

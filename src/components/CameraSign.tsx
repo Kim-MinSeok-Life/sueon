@@ -167,7 +167,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         fetch("/motions/sueon_dict/index.json").catch(() => null),
         fetch("/scenarios/ksl/scenarios.json").catch(() => null),
       ]);
-      if (!tplRes.ok) throw new Error("인식 견본을 불러오지 못했어요.");
+      // 견본은 AI-Hub 수어 영상에서 잰 값이라 이용 조건에 따라 저장소에 넣지 않는다(데이터 신청자의 PC에만 있음)
+      if (!tplRes.ok) throw new Error(tplRes.status === 404 ? "인식 견본은 AI-Hub 데이터로 만들어 데이터 신청자의 PC에만 있어요. 이 사본에서는 카메라 인식을 쓸 수 없어요." : "인식 견본을 불러오지 못했어요.");
       const set = (await tplRes.json()) as TemplateSet;
       const vocab = vocabRes.ok ? ((await vocabRes.json()).entries as VocabEntry[]) : [];
       // 견본이 있는 말은 모두 알아본다. 옆에는 수어온사전 자체 대조 결과를 붙인다(dictMark)
