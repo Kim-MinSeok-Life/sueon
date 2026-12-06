@@ -3,7 +3,7 @@
  *
  * - 나라마다 수어가 다르다(한국수어 KSL, 미국수어 ASL, 일본수어 JSL …). 같은 한국어라도 수어 종류가 바뀌면
  *   사전·동작·인식 견본이 통째로 바뀌어야 하므로, 데이터 경로를 수어 종류별로 묶어 둔다.
- * - 지금 데이터와 검증이 있는 것은 한국수어뿐이다. 나머지는 화면에서 '준비 중'으로만 보인다.
+ * - 지금 데이터와 검증이 있는 것은 한국수어뿐이다. 나머지는 화면에서 '미지원'으로만 보인다.
  */
 export type SignLanguageCode = "ksl" | "asl" | "jsl";
 
@@ -16,8 +16,8 @@ export interface SignLanguage {
   speechLang: string;     // 음성 인식·읽어주기 언어 (BCP 47)
   available: boolean;     // 데이터·검증이 준비됐는지
   data?: {
-    glossIndex: string;   // 수어 단어 → 동작 목록
-    motionSenses: string; // 동작별 표준 사전 뜻 번호·대조 판정, 같은 단어의 다른 뜻 동작
+    glossIndex?: string;   // 수어 단어 → 동작 목록(지금 한국수어는 데이터 없음)
+    motionSenses?: string; // 동작별 표준 사전 뜻 번호·대조 판정, 같은 단어의 다른 뜻 동작(지금 데이터 없음)
     dictionary: string;   // 표준 사전(뜻 구분용)
     signs: string;        // 카메라 인식 견본·인식 단어 목록 폴더
     scenarios: string;    // 시연 시나리오 문장표
@@ -28,7 +28,7 @@ export interface SignLanguage {
 export const SIGN_LANGUAGES: SignLanguage[] = [
   {
     code: "ksl", country: "대한민국", countryCode: "KR", name: "한국수어", nameKo: "한국수어", speechLang: "ko-KR", available: true,
-    data: { glossIndex: "/motions/extsrc_gloss/index.json", motionSenses: "/motions/extsrc_gloss/senses.json", dictionary: "/ksl/dictionary.json", signs: "/signs/ksl", scenarios: "/scenarios/ksl/scenarios.json" },
+    data: { dictionary: "/ksl/dictionary.json", signs: "/signs/ksl", scenarios: "/scenarios/ksl/scenarios.json" },
     standard: "국립국어원 한국수어사전 · 「한국수어 문법」(2021)",
   },
   { code: "asl", country: "미국", countryCode: "US", name: "American Sign Language", nameKo: "미국수어", speechLang: "en-US", available: false },

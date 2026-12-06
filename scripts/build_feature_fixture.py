@@ -1,7 +1,7 @@
 """
 특징 계산 일치 시험용 자료 만들기 (tests/fixtures/sign_feature_synthetic.json).
 
-외부 데이터 영상 값은 쓰지 않고, 손으로 정한 가짜 몸·손 좌표에 Python 견본 도구의 특징 계산
+실제 촬영 좌표는 쓰지 않고, 손으로 정한 가짜 몸·손 좌표에 Python 특징 계산
 (scripts/build_sign_templates.py frame_feature)을 적용해 정답 특징을 적는다.
 Node 시험(tests/signRecognition.test.ts)은 같은 좌표로 TS 특징 계산(features.ts)을 돌려 이 값과 비교한다.
 

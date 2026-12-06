@@ -4,9 +4,11 @@ import { NextResponse, type NextRequest } from "next/server";
 //
 // ① 접근 잠금(선택): 환경 변수 SUEON_ACCESS_PASSWORD가 있으면 모든 요청에 비밀번호(HTTP 기본 인증)를 요구한다.
 //    공개 전 시험 서버를 정해진 사람만 쓰게 할 때 배포 설정에만 넣는다. 값이 없으면(로컬 개발 등) 잠그지 않는다.
-// ② 외부 데이터 파생 데이터 차단: 공개 배포 권한을 확인하지 않은 외부 데이터 파생 동작·견본은 운영 모드에서 기본적으로 막는다.
+// ② 공개 배포 권한을 확인하지 않은 데이터 차단: 예전 촬영 자료로 만든 동작·견본은 운영 모드에서 기본적으로 막는다.
 //    시나리오 문장 통째 동작(/motions/scenario)과 카메라 인식 견본(/signs)도 같은 규칙.
-const ExtSrc_DERIVED = ["/motions/sample/", "/motions/stabilized/", "/motions/extsrc_real02/", "/motions/extsrc_gloss/", "/motions/sueon_dict/", "/motions/scenario/", "/motions/gesture/", "/signs/"];
+const BLOCKED_DATA_PATHS = ["/motions/sample/", "/motions/stabilized/", "/motions/sueon_dict/", "/motions/scenario/", "/motions/gesture/", "/signs/"];
+// 예전 동작 폴더 두 종류(이름이 _real02, _gloss 로 끝나는 폴더)도 같은 규칙으로 막는다
+const BLOCKED_OLD_MOTION = /^\/motions\/[a-z]+_(real02|gloss)\//;
 
 function authorized(request: NextRequest, password: string) {
   const header = request.headers.get("authorization") ?? "";
@@ -29,8 +31,8 @@ export function proxy(request: NextRequest) {
     return new NextResponse("비밀번호가 필요합니다.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="SUEON test", charset="UTF-8"' } });
   }
   const path = request.nextUrl.pathname;
-  if (ExtSrc_DERIVED.some((p) => path.startsWith(p)) && process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC !== "true") {
-    return new NextResponse("외부 데이터 파생 모션은 외부 배포 권한 검증 전입니다.", { status: 403 });
+  if ((BLOCKED_DATA_PATHS.some((p) => path.startsWith(p)) || BLOCKED_OLD_MOTION.test(path)) && process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC !== "true") {
+    return new NextResponse("이 데이터는 외부 배포 권한 검증 전입니다.", { status: 403 });
   }
   return NextResponse.next();
 }

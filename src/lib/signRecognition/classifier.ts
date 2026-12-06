@@ -99,10 +99,8 @@ export function classifyContinuous(
   seq: number[][], set: TemplateSet,
   opts: { vocabulary?: string[]; maxDistance?: number; minLen?: number; maxLen?: number; maxWords?: number; penalty?: number; step?: number } = {},
 ): { words: Candidate[]; whole: Candidate | null } {
-  // 기본값: 외부 데이터 실제 문장 15개(여기·내리다·맞다 조합, 견본에 안 쓴 촬영본)와 브라우저 전체 흐름 측정에서 고른 값. 같은 자료로 골라 낙관적일 수 있다.
-  // penalty 0.02: 앱처럼 손이 보인 프레임만 쓴 문장 15개 중 14개 정답. 0.03 이상이면 브라우저의 '여기 맞다'(25프레임)를 한 단어로 묶음.
-  //   대신 다른 촬영자의 '곳' 한 단어를 '곳 내리다'로 쪼개는 경우가 36건 중 2건 있다(곳은 여기·내리다와 헷갈리는 단어).
-  // step 2(나눌 위치를 2프레임 간격으로): 1과 정확도 같고 계산 약 4배 빠름. maxLen: 견본 단어 길이가 4~31프레임(15fps)이라 한 조각은 최대 32프레임까지만 본다(계산량을 줄임)
+  // 기본값(penalty 0.02, step 2, maxLen 32 등)은 지금 쓰지 않는 예전 촬영 자료로 고른 값이다. 견본 데이터가 생기면 다시 측정해야 한다.
+  // step 2: 나눌 위치를 2프레임 간격으로 본다(계산량을 줄임). maxLen: 한 조각은 최대 32프레임(15fps)까지만 본다
   const minLen = opts.minLen ?? 4, maxLen = opts.maxLen ?? 32, maxWords = opts.maxWords ?? 3, penalty = opts.penalty ?? 0.02, step = opts.step ?? 2;
   const n = seq.length;
   const whole = classify(seq, set, opts).best;

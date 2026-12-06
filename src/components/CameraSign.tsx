@@ -5,19 +5,22 @@
  *
  * 흐름: 카메라 프레임 → MediaPipe(손·몸 관절, 브라우저 안에서 처리, 영상은 서버로 가지 않음)
  *       → 몸 기준 특징(features.ts) → 수어 구간 나누기(segmenter.ts) → 견본 비교(classifier.ts) → 단어 → 글
- * 견본(templates.json)이 있는 말은 모두 알아본다. 알아본 말 옆에는 수어온사전 자체 대조 결과를 붙인다
+ * 화면 맞추기: 상반신(얼굴·두 어깨)만 보이면 되고, 어깨너비로 거리를 안내하며, 몸이 1초쯤 가만히 있어야 인식을 시작한다(camera.ts).
+ * 멀리 서서 손이 작으면 손목 주변을 잘라 키워 손을 다시 찾는다.
+ * 견본(templates.json)이 있는 말은 모두 알아본다. 견본이 없으면 찾기·안내만 하고 단어로 바꾸지 않는다. 알아본 말 옆에는 수어온사전 자체 대조 결과를 붙인다
  * (통과면 표시 없음, 아니면 '보류'·'국립국어원 한국수어사전과 다름'·'수어온사전에 없음').
  */
 import { useEffect, useRef, useState } from "react";
 import type { FaceLandmarker, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { browHeight, questionByBrow } from "@/lib/signRecognition/face";
-import { assignHands, frameFeature, handsRaised, toPx } from "@/lib/signRecognition/features";
+import { assignHands, frameFeature, handsRaised, toPx, type Vec3 } from "@/lib/signRecognition/features";
+import { framingAdvice, handCropRect, mapTileLandmarks, shoulders, StillnessGate, upperBodyVisible, type CropRect } from "@/lib/signRecognition/camera";
 import { SignSegmenter } from "@/lib/signRecognition/segmenter";
 import { classify, classifyContinuous, type TemplateSet } from "@/lib/signRecognition/classifier";
 import { lineTextByGlosses, scenarioGlosses, type ScenarioSet } from "@/lib/scenarios";
 
 interface VocabEntry { gloss: string; korean: string; verified: boolean }
-/** 수어온사전(public/motions/sueon_dict/index.json) 한 단어: 동작을 만든 외부 데이터 수어 이름(gloss)과 자체 대조 결과 */
+/** 수어온사전(public/motions/sueon_dict/index.json, 지금 데이터 없음) 한 단어: 수어 이름(gloss)과 자체 대조 결과 */
 interface DictItem { label: string; source: { gloss: string }; checks: { status: string } }
 type DictStatus = Map<string, string>;
 /** 수어 이름 → 수어온사전 상태. 같은 이름이 여러 단어면(눈-1·눈-2) 하나라도 통과면 통과 */
@@ -49,7 +52,8 @@ const POSE_LINKS: [number, number][] = [[11, 12], [11, 13], [13, 15], [12, 14], 
 const HAND_LINKS: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 type Pt = [number, number, number];
 /** 영상 위 캔버스에 관절을 그린다. 영상 표시 방식(전체 보기=contain, 꽉 채우기=cover)과 같은 비율로 맞춘다 */
-function drawOverlay(cv: HTMLCanvasElement | null, video: HTMLVideoElement, P: Pt[] | null, hands: Pt[][], who: { R: Pt[] | null; L: Pt[] | null }) {
+function drawOverlay(cv: HTMLCanvasElement | null, video: HTMLVideoElement, P: Pt[] | null, hands: Pt[][], who: { R: Pt[] | null; L: Pt[] | null },
+  dbg?: { crops: CropRect[]; text: string } | null) {
   if (!cv) return;
   const cw = cv.clientWidth, ch = cv.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
   if (!cw || !ch || !vw || !vh) return;
@@ -71,6 +75,14 @@ function drawOverlay(cv: HTMLCanvasElement | null, video: HTMLVideoElement, P: P
     for (const [a, b] of HAND_LINKS) { g.beginPath(); g.moveTo(X(hd[a]), Y(hd[a])); g.lineTo(X(hd[b]), Y(hd[b])); g.stroke(); }
     for (const p of hd) { g.beginPath(); g.arc(X(p), Y(p), 3, 0, 7); g.fill(); }
   }
+  // 개발 전용(?debug): 잘라 키운 손목 칸과 거리·흔들림 숫자
+  if (dbg) {
+    g.strokeStyle = "#facc15"; g.lineWidth = 2;
+    for (const r of dbg.crops) g.strokeRect(ox + r.x * k, oy + r.y * k, r.size * k, r.size * k);
+    // 위쪽 배지 아래에 쓴다(아래쪽은 사용자 안내 문구 자리)
+    g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(0, 36, cw, 20);
+    g.fillStyle = "#facc15"; g.font = "12px monospace"; g.fillText(dbg.text, 6, 50);
+  }
 }
 
 export default function CameraSign({ basePath, onText }: { basePath: string; onText: (text: string) => void }) {
@@ -84,6 +96,15 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   // 마지막으로 알아본 말의 다른 후보(2·3순위). 단어가 많아 1순위가 틀릴 수 있어 눌러서 바꿀 수 있게 한다
   // 처음에는 상대(농인)를 찍는 뒤쪽 카메라. 노트북처럼 카메라가 하나뿐이면 브라우저가 있는 카메라를 쓴다
   const [facing, setFacing] = useState<"user" | "environment">("environment");
+  // 앞(셀카) 카메라면 거울처럼 좌우를 뒤집어 보여 준다. 기기가 알려 주는 방향(facingMode)·이름으로 정한다
+  const [mirror, setMirror] = useState(false);
+  // 이 기기의 카메라 목록(허용 뒤에야 이름이 보임). 초광각(0.5배) 뒤 카메라가 따로 있으면 여기서 골라 넓게 찍는다
+  const [cams, setCams] = useState<{ id: string; label: string }[]>([]);
+  const [camId, setCamId] = useState<string>("");
+  // 거리 안내(어깨너비 ÷ 화면 너비): 좋아요 / 조금 뒤로 / 조금 앞으로. 사람이 안 보이면 빈 값
+  const [framing, setFraming] = useState<"" | "ok" | "back" | "forward">("");
+  // 몸이 1초쯤 가만히 있어야 인식 시작(자리를 옮기는 움직임을 수어로 잘못 알아보지 않게)
+  const [ready, setReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   // 관절 선 그리기(영상 위): 몸(어깨·팔·얼굴)과 두 손 좌표를 실시간으로 보여 줘서 무엇을 인식하는지 눈으로 확인
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -132,7 +153,14 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
     streamRef.current = null;
   }
 
-  async function start(face = facing) {
+  /** 카메라 바꾸기: 목록의 다음 카메라로 다시 시작 */
+  function nextCamera() {
+    if (cams.length < 2) return;
+    const i = cams.findIndex((c) => c.id === camId);
+    void start(facing, cams[(i + 1) % cams.length].id);
+  }
+
+  async function start(face = facing, deviceId?: string) {
     // 개발·자동 시험 전용: ?camtest=<영상 주소> 이면 카메라 대신 그 영상을 넣는다(사람 없이 전체 흐름 시험)
     const camtest = process.env.NODE_ENV !== "production" ? new URLSearchParams(window.location.search).get("camtest") : null;
     if (!camtest && (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)) {
@@ -148,12 +176,23 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         // 메모리(blob)에 올려야 구간 요청을 지원하지 않는 서버의 영상도 위치를 옮길 수 있다(1/15초씩 처리용)
         video.src = URL.createObjectURL(await (await fetch(camtest)).blob());
         video.muted = true;
+        setMirror(false);
       } else {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: face, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+        // 해상도는 1280×720을 바란다(멀리 선 사람의 손을 잘라 키울 때 화질이 남게). 기기가 못 하면 브라우저가 낮춘다
+        const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+        const stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: face, ...size }, audio: false });
         streamRef.current = stream;
         video.srcObject = stream;
         setZoom(null);
         const track = stream.getVideoTracks()[0];
+        const settings = track.getSettings?.() ?? {};
+        const list = (await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[]))
+          .filter((d) => d.kind === "videoinput" && d.deviceId)
+          .map((d, i) => ({ id: d.deviceId, label: d.label || `카메라 ${i + 1}` }));
+        setCams(list);
+        setCamId(settings.deviceId ?? deviceId ?? "");
+        const label = list.find((c) => c.id === settings.deviceId)?.label ?? track.label ?? "";
+        setMirror(settings.facingMode ? settings.facingMode === "user" : /front|전면|user|facetime/i.test(label));
         const zc = (track.getCapabilities?.() as { zoom?: { min: number; max: number; step: number } } | undefined)?.zoom;
         if (zc && zc.max > zc.min) {
           await track.applyConstraints({ advanced: [{ zoom: zc.min } as MediaTrackConstraintSet] }).catch(() => {});
@@ -167,17 +206,18 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         fetch("/motions/sueon_dict/index.json").catch(() => null),
         fetch("/scenarios/ksl/scenarios.json").catch(() => null),
       ]);
-      // 견본은 외부 데이터 수어 영상에서 잰 값이라 이용 조건에 따라 저장소에 넣지 않는다(데이터 신청자의 PC에만 있음)
-      if (!tplRes.ok) throw new Error(tplRes.status === 404 ? "인식 견본은 외부 데이터 데이터로 만들어 데이터 신청자의 PC에만 있어요. 이 사본에서는 카메라 인식을 쓸 수 없어요." : "인식 견본을 불러오지 못했어요.");
-      const set = (await tplRes.json()) as TemplateSet;
+      // 단어 견본 파일(templates.json)이 없으면 단어 인식은 하지 않고, 몸·손 찾기와 자리 안내만 한다.
+      // 견본이 없어도 몸·손 찾기, 거리 안내, '자리 잡는 중' 판단은 그대로 돌린다(단어로 바꾸는 단계만 쉰다)
+      let set: TemplateSet | null = null;
+      if (tplRes.ok) { try { set = (await tplRes.json()) as TemplateSet; } catch { set = null; } }
+      if (set && !Object.keys(set.words ?? {}).length) set = null;
       const vocab = vocabRes.ok ? ((await vocabRes.json()).entries as VocabEntry[]) : [];
       // 견본이 있는 말은 모두 알아본다. 옆에는 수어온사전 자체 대조 결과를 붙인다(dictMark)
       const dictStatus = dictRes?.ok ? dictStatusByGloss(((await dictRes.json()) as { items: Record<string, DictItem> }).items) : new Map<string, string>();
       // 시나리오 줄: 인식된 수어 순서가 어떤 줄의 수어 순서와 같으면 그 줄의 한국어 문장으로 보여 준다(정방향과 같은 문장)
       let scen: ScenarioSet | null = null;
       try { scen = scenRes?.ok ? ((await scenRes.json()) as ScenarioSet) : null; } catch { /* 시나리오 표가 없어도 단어 인식은 그대로 */ }
-      const all = Object.keys(set.words);
-      if (!all.length) throw new Error("인식 견본이 비어 있어요.");
+      const all = set ? Object.keys(set.words) : [];
       const korean = new Map(vocab.map((v) => [v.gloss, v.korean]));
       const isVerified = new Set(vocab.filter((v) => v.verified).map((v) => v.gloss));
       // 손을 내리지 않고 이어 한 여러 단어 나누기는 계산이 많아 후보를 줄인다:
@@ -194,9 +234,20 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       });
       let hand: HandLandmarker = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, handOptions(delegate)));
       let handOnCpu = false, bodyNoHand = 0, swapping = false;
+      // 손목 주변 잘라 키우기용 손 찾기(한 장씩 따로 보는 방식). 멀리 서서 손이 작게 찍혀도 잡게 한다.
+      // 오프라인 실험(사전 영상 20개)에서 전체 화면만 볼 때보다 손 찾는 비율이 올라 넣었다. 만들지 못하면 전체 화면만 쓴다
+      const handCrop: HandLandmarker | null = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, {
+        ...handOptions(delegate), runningMode: "IMAGE" as const, numHands: 1,
+      })).catch(() => null);
+      const CROP_PX = 256;
+      const cropCanvas = document.createElement("canvas"); cropCanvas.width = cropCanvas.height = CROP_PX;
+      const cropCtx = cropCanvas.getContext("2d");
       const pose: PoseLandmarker = await make((delegate) => vision.PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: "/models/mediapipe/pose_landmarker_lite.task", delegate }, runningMode: "VIDEO",
       }));
+      const closeAll = () => { hand.close(); handCrop?.close(); pose.close(); faceLm?.close(); };
+      const gate = new StillnessGate();
+      const debugView = process.env.NODE_ENV !== "production" && new URLSearchParams(window.location.search).has("debug");
       // 얼굴(의문문 표지 = 눈썹 올림). 모델 파일이 없으면 얼굴은 보지 않고 손·몸만으로 인식한다
       const FACE_MODEL = "/models/mediapipe/face_landmarker.task";
       let faceLm: FaceLandmarker | null = null;
@@ -230,7 +281,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       const headBuf: { t: number; x: number; y: number }[] = [];
       let lastHeadGesture = 0;
       const turns = (v: number[]) => { let n = 0, dir = 0; for (let i = 1; i < v.length; i++) { const d = v[i] - v[i - 1]; if (Math.abs(d) < 0.01) continue; const s1 = Math.sign(d); if (dir && s1 !== dir) n++; dir = s1; } return n; };
-      setPhase("running"); setMessage("손을 올려 수어를 하고, 한 단어가 끝나면 손을 내려 주세요.");
+      setPhase("running");
+      setMessage(set ? "자리를 잡고 1초쯤 가만히 서면 인식을 시작해요. 손을 올려 수어를 하고, 한 단어가 끝나면 손을 내려 주세요."
+        : "아직 수어 단어 견본 데이터가 없어 동작을 글로 바꾸지 못해요. 몸·손 찾기와 자리 안내만 됩니다.");
       const debug: Record<string, unknown> | null = process.env.NODE_ENV !== "production"
         ? ((window as unknown as { __CAMSIGN__?: Record<string, unknown> }).__CAMSIGN__ = { frames: 0, feats: 0, segments: 0, ms: 0 }) : null;
       /** 한 프레임 처리: 관절 → 특징 → 구간 → (구간이 끝나면) 견본 비교. end=true면 진행 중인 구간을 마무리 */
@@ -246,9 +299,41 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             vision.HandLandmarker.createFromOptions(fileset, handOptions("CPU")).then((h) => { hand.close(); hand = h; handOnCpu = true; }).catch(() => {}).finally(() => { swapping = false; });
           }
         }
-        const P = pr.landmarks[0] ? toPx(pr.landmarks[0], w, h) : null;
-        const hands = P ? assignHands(P, hr.landmarks.map((l) => toPx(l, w, h))) : { R: null, L: null };
+        // 몸: 상반신(코·두 어깨)만 화면 안에 보이면 된다. 엉덩이는 가까이 서면 화면 밖이라 보지 않는다
+        const rawPose = pr.landmarks[0];
+        const bodyOk = upperBodyVisible(rawPose);
+        const P = bodyOk ? toPx(rawPose, w, h) : null;
+        const handPts: Vec3[][] = hr.landmarks.map((l) => toPx(l, w, h));
+        const hands = P ? assignHands(P, handPts) : { R: null, L: null };
+        // 전체 화면에서 못 찾은 손: 그쪽 손목이 올라와 있으면 손목 주변을 잘라 키워 다시 찾는다(얼굴 모델의 코 주변 자르기와 같은 방식)
+        const crops: CropRect[] = [];
+        let cropFound = 0;
+        if (P && handCrop && cropCtx) {
+          const sh = shoulders(P);
+          for (const side of ["R", "L"] as const) {
+            const wr = P[side === "R" ? 16 : 15];
+            if (hands[side] || wr[1] > sh.cy + 1.2 * sh.sw || wr[0] < 0 || wr[0] > w || wr[1] < 0 || wr[1] > h) continue;
+            const r = handCropRect(P, side);
+            crops.push(r);
+            cropCtx.fillStyle = "#000"; cropCtx.fillRect(0, 0, CROP_PX, CROP_PX);
+            cropCtx.drawImage(video, r.x, r.y, r.size, r.size, 0, 0, CROP_PX, CROP_PX);
+            let best: Vec3[] | null = null, bestD = 0.8 * sh.sw; // 손목에서 어깨너비 0.8배 안에서 찾은 손만 인정
+            for (const lm of handCrop.detect(cropCanvas).landmarks) {
+              const pts = mapTileLandmarks(lm, [r]).pts;
+              const d = Math.hypot(pts[0][0] - wr[0], pts[0][1] - wr[1]);
+              if (d < bestD) { best = pts; bestD = d; }
+            }
+            if (best) { hands[side] = best; handPts.push(best); cropFound++; }
+          }
+        }
         const f = P ? frameFeature(P, hands) : null;
+        // 거리 안내와 '자리 잡는 중': 어깨 가운데·어깨너비가 1초 동안 거의 그대로여야 인식한다
+        const sh = P ? shoulders(P) : null;
+        const fr = sh && w ? framingAdvice(sh.sw / w) : "";
+        setFraming((x) => (x === fr ? x : fr));
+        const isReady = gate.push(now, sh) === "ready";
+        setReady((x) => (x === isReady ? x : isReady));
+        if (!isReady && seg.isSigning) seg.reset(); // 몸이 움직이면 하던 구간은 버린다(자리 옮기는 동작)
         const up = handsRaised(P, hands);
         if (faceLm) {
           let fl: { x: number; y: number }[] | undefined, fw = w, fh = h;
@@ -264,7 +349,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             else if (!seg.isSigning) { restBrow.push(bh); if (restBrow.length > 15) restBrow.shift(); }
           }
         }
-        if (P && !up && now - lastHeadGesture > 1500) {
+        if (P && isReady && !up && now - lastHeadGesture > 1500) {
           const sw = Math.hypot(P[11][0] - P[12][0], P[11][1] - P[12][1]) || 1;
           const cx = (P[11][0] + P[12][0]) / 2, cy = (P[11][1] + P[12][1]) / 2;
           headBuf.push({ t: now, x: (P[0][0] - cx) / sw, y: (P[0][1] - cy) / sw });
@@ -275,16 +360,30 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             const g = ax > 0.12 && ax > ay * 1.5 && turns(xs) >= 2 ? "아니요(고개 젓기)" : ay > 0.08 && ay > ax * 1.5 && turns(ys) >= 2 ? "네(고개 끄덕임)" : null;
             if (g) { lastHeadGesture = now; headBuf.length = 0; setWords((ws) => [...ws, g]); setLast(`몸짓: ${g}`); }
           }
-        } else if (up) headBuf.length = 0;
-        drawOverlay(canvasRef.current, video, P, hr.landmarks.map((l) => toPx(l, w, h)), hands);
-        const nextHint = !P ? "몸이 안 보여요. 어깨와 얼굴이 화면에 들어오게 조금 멀리서 찍어 주세요"
-          : !hr.landmarks.length ? "손이 안 보여요. 두 손이 화면 안에 들어오게 해 주세요"
+        } else if (up || !isReady) headBuf.length = 0;
+        const spread = gate.spread();
+        drawOverlay(canvasRef.current, video, P, handPts, hands, debugView
+          ? { crops, text: `어깨/화면 ${sh && w ? (sh.sw / w).toFixed(3) : "-"} 이동 ${spread.move.toFixed(2)} 크기 ${spread.scale.toFixed(2)} 잘라찾음 ${cropFound} ${w}x${h}` } : null);
+        // 사람이 이해하기 쉬운 순서로 한 가지만 안내한다
+        const anyPose = !!rawPose;
+        // 몸 관절로 본 손목이 올라와 있는가(손을 내리고 있으면 '손이 안 보여요' 대신 '손을 올리면' 안내)
+        const wristUp = !!P && !!sh && [P[15], P[16]].some((p) => p[1] < sh.cy + 1.2 * sh.sw);
+        const nextHint = !anyPose ? "사람이 안 보여요. 얼굴과 두 어깨가 화면에 들어오게 해 주세요"
+          : !P ? "얼굴과 두 어깨가 다 보이게 해 주세요. 너무 가까우면 조금 뒤로 가 주세요"
+          : fr === "back" ? "조금 뒤로 가 주세요. 손을 올리면 화면 밖으로 나갈 수 있어요"
+          : !isReady ? "자리 잡는 중이에요. 1초만 그대로 서 주세요"
+          : !hands.R && !hands.L && wristUp ? "손이 안 보여요. 두 손이 화면 안에 들어오게 해 주세요"
+          : fr === "forward" && !up ? "조금 앞으로 와 주세요. 손이 작게 찍혀요"
           : !up ? "손을 가슴~어깨 높이로 올리면 인식을 시작해요" : "";
         setHint((h0) => (h0 === nextHint ? h0 : nextHint));
-        const done = end ? seg.push(f, up) ?? seg.flush() : seg.push(f, up);
+        const done = !isReady ? null : end ? seg.push(f, up) ?? seg.flush() : seg.push(f, up);
         if (debug) {
           (debug.frames as number)++; if (f) (debug.feats as number)++; if (done) (debug.segments as number)++; debug.ms = Math.round(performance.now() - t0);
-          ((debug.trace ??= []) as unknown[]).push({ t: video.currentTime, f, n: hr.landmarks.length });   // 견본 도구(Python)와 특징 비교용
+          debug.readyFrames = ((debug.readyFrames as number) ?? 0) + (isReady ? 1 : 0);
+          debug.bodyFrames = ((debug.bodyFrames as number) ?? 0) + (P ? 1 : 0);
+          debug.cropTried = ((debug.cropTried as number) ?? 0) + crops.length;
+          debug.cropFound = ((debug.cropFound as number) ?? 0) + cropFound;
+          ((debug.trace ??= []) as unknown[]).push({ t: video.currentTime, f, n: hr.landmarks.length, c: cropFound, ready: isReady, fr, hint: nextHint, mv: spread.move, sc: spread.scale });   // 견본 도구(Python)와 특징 비교용
         }
         setSigning(seg.isSigning);
         if (done) {
@@ -294,6 +393,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           signBrow.length = 0;
           setAsk(mood === "question");
           const moodNote = mood === "question" ? " · 눈썹 올림: 질문으로 봄" : mood === "statement" ? " · 눈썹 그대로: 평서로 봄" : "";
+          if (!set) { setLast("수어 동작은 잡았지만, 단어 견본 데이터가 없어 글로 바꾸지 못했어요."); return; }
           // ① 전체 견본과 한 단어(또는 문장 견본)로 비교 ② 이어 한 여러 단어로 나눠 비교 → 더 잘 맞는 쪽
           const res = classify(done, set, { vocabulary: all, maxDistance: MAX_DISTANCE });
           const one = res.best;
@@ -322,12 +422,12 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           }
           step(i * FRAME_MS + 1, i === n);
         }
-        hand.close(); pose.close(); faceLm?.close();
+        closeAll();
       } else {
         await video.play();
         let lastT = 0;
         const loop = (now: number) => {
-          if (stopRef.current) { hand.close(); pose.close(); faceLm?.close(); return; }
+          if (stopRef.current) { closeAll(); return; }
           rafRef.current = requestAnimationFrame(loop);
           if (now - lastT < FRAME_MS || video.readyState < 2) return;
           lastT = now;
@@ -366,10 +466,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         </div>
       )}
       <div className="camsign-stage" hidden={phase !== "running" && phase !== "loading"}>
-        <video ref={videoRef} playsInline muted autoPlay className={`${facing === "user" ? "mirror" : ""}${fitAll ? " fit-all" : ""}`} />
-        <canvas ref={canvasRef} className={`camsign-overlay${facing === "user" ? " mirror" : ""}`} aria-hidden="true" />
+        <video ref={videoRef} playsInline muted autoPlay className={`${mirror ? "mirror" : ""}${fitAll ? " fit-all" : ""}`} />
+        <canvas ref={canvasRef} className={`camsign-overlay${mirror ? " mirror" : ""}`} aria-hidden="true" />
         {phase === "running" && hint && <p className="camsign-hint">{hint}</p>}
-        <span className={`camsign-badge${signing ? " on" : ""}`}>{signing ? "수어 인식 중" : "대기"}</span>
+        <span className={`camsign-badge${signing ? " on" : ""}`}>{signing ? "수어 인식 중" : phase === "running" && framing && !ready ? "자리 잡는 중" : "대기"}</span>
+        {phase === "running" && framing && (
+          <span className={`camsign-framing ${framing}`}>{framing === "ok" ? "거리: 좋아요" : framing === "back" ? "조금 뒤로" : "조금 앞으로"}</span>
+        )}
       </div>
       {message && <p className="camsign-msg" role="status">{message}</p>}
       {phase === "running" && (
@@ -381,7 +484,14 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             {/* 보낸 말은 지운다: 남겨 두면 다음 대사의 단어가 앞 대사 뒤에 붙어 줄 문장으로 바뀌지 않고, 다시 보낼 때 앞 대사가 두 번 들어간다 */}
             <button type="button" className="primary" disabled={!text} onClick={() => { onText(text); setWords([]); setLast(""); setAsk(false); }}>입력칸으로 보내기</button>
             <button type="button" disabled={!words.length} onClick={() => setWords((w) => w.slice(0, -1))}>한 단어 지우기</button>
-            <button type="button" onClick={() => { const f = facing === "user" ? "environment" : "user"; setFacing(f); void start(f); }}>카메라 전환</button>
+            {/* 카메라가 셋 이상(예: 뒤 일반·뒤 초광각·앞)이면 목록에서 차례로 고른다. 초광각을 고르면 1배보다 넓게 찍힌다 */}
+            {cams.length > 2 ? (
+              <button type="button" onClick={nextCamera}>
+                카메라 바꾸기 ({Math.max(1, cams.findIndex((c) => c.id === camId) + 1)}/{cams.length} · {cams.find((c) => c.id === camId)?.label ?? "알 수 없음"})
+              </button>
+            ) : (
+              <button type="button" onClick={() => { const f = facing === "user" ? "environment" : "user"; setFacing(f); void start(f); }}>카메라 전환</button>
+            )}
             <button type="button" onClick={() => setFitAll(!fitAll)}>{fitAll ? "꽉 채워 보기" : "전체 보기(축소)"}</button>
             {zoom && (
               <div className="camsign-zoom">
@@ -390,7 +500,10 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
                 <button type="button" onClick={() => changeZoom(1)} disabled={zoom.value >= zoom.max}>＋ 가깝게</button>
               </div>
             )}
-            <button type="button" onClick={() => { stop(); setPhase("intro"); setMessage(""); setWords([]); setLast(""); setAsk(false); }}>끄기</button>
+            {zoom && zoom.value <= zoom.min && zoom.min >= 1 && cams.length > 2 && (
+              <p className="camsign-note">이 카메라는 더 넓게 찍지 못해요. &lsquo;카메라 바꾸기&rsquo;로 넓게 찍히는(초광각) 카메라를 골라 보세요.</p>
+            )}
+            <button type="button" onClick={() => { stop(); setPhase("intro"); setMessage(""); setWords([]); setLast(""); setAsk(false); setFraming(""); setReady(false); }}>끄기</button>
           </div>
         </>
       )}

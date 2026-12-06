@@ -4,7 +4,7 @@
 출처: 공공데이터포털 15135637 '문화체육관광부 국립국어원_한국수어사전_한국어대응표현정보'(이용허락범위 제한 없음).
 - 같은 한국어라도 의미가 다르면 수어 표제어 번호가 다르다(예: 배 → 신체/과일/선박/배수).
 - "(맛이)짜다"처럼 괄호 안 문맥 단서를 따로 보관해 문장 분석기의 의미 고르기에 쓴다.
-- 일상생활 수어 전부 + 전문용어 수어 중 외부 데이터 문장 gloss와 같은 표현만 담는다(파일 크기 축소).
+- 일상생활 수어만 담는다(파일 크기 축소). 전문용어 수어는 넣지 않는다.
 일반 데이터 변환이며 AI 학습이 아니다.
 
 사용 예:
@@ -21,7 +21,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'public/ksl/dictionary.json'
-SEN_GLOSSES = ROOT / 'reports/extsrc_sen_morpheme_report_real02.json'
 
 
 def split_expr(e: str) -> tuple[str, str]:
@@ -40,10 +39,6 @@ def main(argv=None):
     raw = Path(a.csv).read_bytes()
     text = raw.decode('utf-8-sig') if raw[:3] == b'\xef\xbb\xbf' else raw.decode('utf-8', errors='strict')
     rows = list(csv.DictReader(text.splitlines()))
-    sen_gl = set()
-    if SEN_GLOSSES.exists():
-        sen = json.loads(SEN_GLOSSES.read_text(encoding='utf-8'))
-        sen_gl = {re.sub(r'\d+$', '', g) for v in sen.values() for g in v['glosses']}
     entries = []
     for r in rows:
         exprs = [split_expr(e) for e in r['한국어 대응표현'].split(',') if e.strip()]
@@ -52,7 +47,7 @@ def main(argv=None):
             continue
         cat = [x.strip() for x in r['대/중 분류'].split('>')]
         daily = cat[0].startswith('일상생활')
-        if not daily and not any(w in sen_gl for w, _ in exprs):
+        if not daily:
             continue
         entries.append({'id': int(r['수어 표제어 번호']), 'w': [[w, c] if c else [w] for w, c in exprs],
                         'c': ' > '.join(cat[1:]) if len(cat) > 1 else cat[0], 'd': daily,

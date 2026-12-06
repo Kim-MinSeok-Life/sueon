@@ -39,21 +39,6 @@ export interface ExpressionEntry {
   /** motion_path가 있고 재생 가능한 경우에만 true */
   supported: boolean;
   note?: string;
-  /** 형태소 파일에서 확인한 WORD ID (모션 촬영자 일치를 의미하지 않음) */
-  morpheme_ref?: string;
-  /** 근사 키프레임 원본 촬영자: 확인 전에는 unknown */
-  motion_source_actor?: string;
-  source_video?: string;
-  gloss_interval_sec?: [number, number];
-  motion_quality?: "experimental_unvalidated";
-  /** 초기 변환식 모션 경로. 개발 비교(?legacy=1)용 */
-  legacy_motion_path?: string;
-  /** 모션을 만든 실제 촬영본 (예: NIA_SL_WORD1502_REAL02_F) */
-  motion_take?: string;
-  /** 표제어(형태소)와 모션이 같은 촬영자에서 왔는지 */
-  label_motion_same_actor?: boolean;
-  /** 실제 촬영 문장의 수어 gloss 순서 (한국어 번역문 아님) */
-  gloss_sequence?: string[];
 }
 
 /** 쿼터니언 [x, y, z, w] — VRM 정규화 본 공간 기준 */
@@ -77,7 +62,7 @@ export interface MotionClip {
   source: string;
   keyframes: MotionKeyframe[];
   /**
-   * 표정·고개 트랙(선택). 외부 데이터 원본 얼굴 좌표에서 프레임마다 뽑은 값(scripts/build_scenario_sentences.py).
+   * 표정·고개 트랙(선택). 원본 영상의 얼굴 좌표에서 프레임마다 뽑은 값. 지금 이 트랙을 가진 동작 데이터는 없다.
    * frames[i] = [눈썹 올림 0~1, 눈 감음 0~1, 입 벌림 0~1, 고개 회전 쿼터니언 x, y, z, w] — 클립 시작부터 1/fps초 간격
    */
   face?: { fps: number; channels: string[]; frames: number[][]; source: string };

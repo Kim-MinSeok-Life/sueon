@@ -22,9 +22,6 @@ const STATUSES = new Set(["verified", "unverified", "data_pending", "not_sign_la
 
 const errors = [];
 const err = (id, msg) => errors.push(`[${id}] ${msg}`);
-// 외부 데이터 파생 동작 경로(저장소에 없고 데이터 신청자 PC에만 있음)
-const LOCAL_ONLY = ["/motions/sample/", "/motions/stabilized/", "/motions/extsrc_real02/", "/motions/extsrc_gloss/", "/motions/sueon_dict/", "/motions/scenario/"];
-let localMissing = 0;
 const ids = new Set();
 const surfaces = new Map();
 
@@ -70,11 +67,7 @@ for (const e of registry.entries) {
   if (e.supported && !e.source) err(id, "supported=true 이지만 데이터 출처(source)가 없습니다");
 
   const file = new URL(`public${e.motion_path}`, root);
-  if (!existsSync(file)) {
-    // 외부 데이터 수어 영상으로 만든 동작은 이용 조건에 따라 저장소에 넣지 않는다(데이터 신청자 PC에만 있음) → 없으면 건너뜀
-    if (LOCAL_ONLY.some((p) => e.motion_path.startsWith(p))) { localMissing++; continue; }
-    err(id, `동작 파일이 존재하지 않습니다: ${e.motion_path}`); continue;
-  }
+  if (!existsSync(file)) { err(id, `동작 파일이 존재하지 않습니다: ${e.motion_path}`); continue; }
   let clip;
   try { clip = JSON.parse(readFileSync(file, "utf8")); } catch { err(id, "동작 파일 JSON 파싱 실패"); continue; }
   if (clip.kind !== e.kind) err(id, `표현 kind(${e.kind})와 동작 파일 kind(${clip.kind})가 다릅니다`);
@@ -87,7 +80,6 @@ const tests = registry.entries.filter((e) => e.kind === "test");
 console.log(`표현 ${registry.entries.length}건 검사`);
 console.log(`  한국수어(ksl) ${ksl.length}건 중 동작 데이터 연결: ${kslPlayable.length}건`);
 console.log(`  테스트 동작(test, 한국수어 아님): ${tests.length}건`);
-if (localMissing) console.log(`  외부 데이터 파생 동작 ${localMissing}건은 이 사본에 없어 건너뜀(데이터 신청자 PC에서만 검사)`);
 
 if (errors.length) {
   console.error(`\n오류 ${errors.length}건:`);

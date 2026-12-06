@@ -4,7 +4,7 @@ import { SIGN_LANGUAGES, type SignLanguageCode } from "@/lib/signLanguages";
 
 /**
  * 나라·수어 선택 화면. 처음 방문할 때 한 번 뜨고, 머리글의 나라 버튼으로 다시 열 수 있다.
- * 데이터와 검증이 준비되지 않은 수어는 '준비 중'으로 보이며 고를 수 없다.
+ * 데이터와 검증이 준비되지 않은 수어는 '미지원'으로 보이며 고를 수 없다.
  */
 export default function LanguagePicker({ current, onPick, onClose }: {
   current: SignLanguageCode | null;
@@ -28,7 +28,7 @@ export default function LanguagePicker({ current, onPick, onClose }: {
               >
                 <span className="lang-country">{l.country}</span>
                 <span className="lang-name">{l.nameKo}{l.name !== l.nameKo ? ` · ${l.name}` : ""}</span>
-                <span className="lang-state">{l.available ? (current === l.code ? "사용 중" : "선택") : "준비 중"}</span>
+                <span className="lang-state">{l.available ? (current === l.code ? "사용 중" : "선택") : "미지원"}</span>
               </button>
             </li>
           ))}

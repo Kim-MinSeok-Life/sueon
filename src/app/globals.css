@@ -227,3 +227,11 @@ textarea:focus, .reply-panel input:focus { border-color: var(--ok); outline: non
 .camsign-zoom { display: flex; align-items: center; gap: 8px; }
 .camsign-zoom button { flex: 1; }
 .camsign-zoom span { min-width: 3.5em; text-align: center; font-size: .9rem; }
+.camsign-framing { position: absolute; top: 8px; right: 8px; padding: 4px 10px; border-radius: 20px; font-size: .75rem; background: rgba(0, 0, 0, .55); color: #fff; }
+.camsign-framing.ok { background: var(--ok); color: #08231f; }
+.camsign-framing.back, .camsign-framing.forward { background: #f59e0b; color: #1f1300; }
+.camsign-note { flex-basis: 100%; margin: 0; font-size: .8rem; color: var(--ink-soft); }
+
+/* 화면 맨 아래 작은 링크(오픈소스 고지) */
+.app-footer { margin: 24px 0 8px; text-align: center; font-size: 13px; }
+.app-footer a { color: #6b7378; }

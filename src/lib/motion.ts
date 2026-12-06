@@ -41,9 +41,8 @@ export function validateClip(raw: unknown): MotionClip {
  * 표현의 kind와 동작 파일의 kind가 다르면 거부한다
  * (테스트 동작이 한국수어 표현에 연결되는 사고를 막기 위함).
  */
-export async function loadClipForEntry(entry: ExpressionEntry, useLegacy = false): Promise<MotionClip> {
-  // useLegacy: 개발 비교용으로 이전 변환식 모션을 불러온다
-  const path = useLegacy && entry.legacy_motion_path ? entry.legacy_motion_path : entry.motion_path;
+export async function loadClipForEntry(entry: ExpressionEntry): Promise<MotionClip> {
+  const path = entry.motion_path;
   if (!path) throw new MotionDataError(`${entry.korean}: 연결된 동작 데이터가 없습니다.`);
   const res = await fetch(path);
   if (!res.ok) throw new MotionDataError(`${entry.korean}: 동작 파일을 불러오지 못했습니다 (HTTP ${res.status}).`);

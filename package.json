@@ -11,13 +11,8 @@
     "motions:build": "node scripts/build-test-motions.mjs",
     "data:validate": "node scripts/validate-data.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "morphemes:validate": "python scripts/validate-morphemes.py",
-    "motions:stabilize": "python scripts/stabilize-sample-motions.py",
     "test:py": "python -m unittest tests/test_keypoints_retarget.py",
-    "keypoints:report": "python scripts/extsrc_keypoints.py report",
-    "keypoints:extract": "python scripts/extsrc_keypoints.py extract",
-    "motions:retarget": "python scripts/retarget_vrm.py --compare-legacy",
-    "videos:compare": "python scripts/build_video_compare.py"
+    "motions:retarget": "python scripts/retarget_vrm.py"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.3.0",

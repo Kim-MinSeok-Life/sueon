@@ -1,34 +1,36 @@
 #!/usr/bin/env python3
-"""외부 데이터 3D 키포인트(sueon-keypoints3d/v1) → VRM 정규화 본 회전(sueon-keyframes/v1) 리타기팅.
+"""3D 키포인트(sueon-keypoints3d/v1) → VRM 정규화 본 회전(sueon-keyframes/v1) 리타기팅.
 
 AI 학습 모델이 아니라 벡터·회전 수학(좌표계 변환, 직교 기저 정렬, 쿼터니언)으로 처리한다.
 
-기존 import-extsrc-sample.py 대비 수정점
-1. 뼈 방향만 맞추던 최소 회전(from_to)이 아니라 '방향 + 보조축'으로 전체 회전을 구한다.
+계산 방식
+1. 뼈 방향만 맞추는 최소 회전(from_to)이 아니라 '방향 + 보조축'으로 전체 회전을 구한다.
    - 위팔: 팔꿈치가 굽는 방향(아래팔 방향)으로 비틀림 결정
    - 아래팔·손: 검지 MCP→새끼 MCP 축(엄지 쪽 방향)으로 손바닥 방향(회내/회외) 결정
 2. 손가락은 단일 Z축 굽힘이 아니라 각 마디 방향을 부모 뼈 좌표계로 옮겨 3D 회전(굽힘+벌림)을 구한다.
    엄지도 실제 엄지 축으로 계산한다.
 3. 아바타의 실제 T-포즈 뼈 방향을 avatar.vrm(glTF 노드)에서 직접 읽는다(추정 상수 사용 안 함).
 4. 촬영자 몸통 기준 좌표계로 정규화하고, 어깨선 회전은 upperChest에 소폭 반영한다.
-5. 단위(m/mm) 정규화는 extsrc_keypoints.py에서 처리한다. 30fps 전 프레임 사용 + 약한 시간 평활.
+5. 입력 좌표 단위는 미터다. 30fps 전 프레임 사용 + 약한 시간 평활.
 
 한계: 뼈 길이 비율이 달라 손의 절대 위치(얼굴·몸 접촉점)는 촬영자와 다를 수 있다(IK 미적용).
       표정·입모양(비수지)은 변환하지 않는다. 한국수어 의미 정확성은 이 스크립트로 판정할 수 없다.
 
 사용 예:
-  python scripts/retarget_vrm.py data/keypoints/word1502_real02_F.json --out-dir public/motions/extsrc_real02 --compare-legacy
+  python scripts/retarget_vrm.py <keypoints3d.json> --out-dir <결과 폴더>
 """
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import struct
 import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import arm_safety as AS  # noqa: E402  관절 범위·충돌 검사(해부학 제한, 몸통 단면, 캡슐)
 
 ROOT = Path(__file__).resolve().parents[1]
 AVATAR = ROOT / 'public/models/avatar.vrm'
@@ -39,7 +41,7 @@ HEAD_LATERAL_MIN_Y = 1.32  # 이 높이보다 높은 손(얼굴·머리 옆)도 
 HEAD_NEAR, HEAD_FAR = 0.14, 0.26
 HEAD_CLEARANCE = 0.008  # 얼굴에 닿는 동작은 몸통(2.5cm)보다 얼굴 표면에 가깝게 둔다
 
-# sueon-keypoints3d/v1 의 body 배열 순서(extsrc_keypoints.UPPER_BODY = BODY_25 0..9,12,15..18)
+# sueon-keypoints3d/v1 의 body 배열 순서(nikl_to_lift.UPPER_BODY = BODY_25 0..9,12,15..18)
 B_NOSE, B_NECK, B_RSHO, B_RELB, B_RWRI, B_LSHO, B_LELB, B_LWRI, B_MIDHIP = range(9)
 B_REYE, B_LEYE, B_REAR, B_LEAR = 11, 12, 13, 14
 
@@ -157,7 +159,7 @@ def load_rest(path: Path = AVATAR) -> dict[str, np.ndarray]:
 
 # ---------------------------------------------------------------- 좌표 준비
 def to_avatar_axes(p) -> np.ndarray:
-    """외부 데이터 F카메라 좌표(x 오른쪽, y 아래, z 깊이) → VRM 월드(x 아바타 왼쪽, y 위, z 정면).
+    """정면 카메라 좌표(x 오른쪽, y 아래, z 깊이) → VRM 월드(x 아바타 왼쪽, y 위, z 정면).
     촬영자는 카메라를 바라보므로 촬영자 왼손(영상 오른쪽 +x)이 아바타 왼손(+X)이 된다.
     (x,-y,-z)는 X축 180° 회전으로 거울상 반전이 아니다(det=+1)."""
     p = np.asarray(p, dtype=float)
@@ -176,6 +178,41 @@ def smooth(arr: np.ndarray, sigma: float) -> np.ndarray:
     for i in range(len(arr)):
         out[i] = np.tensordot(k, pad[i:i + 2 * r + 1], axes=(0, 0))
     return out
+
+
+# 돌림각·위팔 밀어내기·손 방향 우선 보정량의 시간 평활 sigma(초)
+SWIVEL_SMOOTH_SEC = 0.1
+
+
+def smooth_keep(need: np.ndarray, sigma: float, win: int = 3) -> np.ndarray:
+    """보정량 시간 평활: 성분별 ±win 프레임 최대 크기 필터 후 가우시안. 필요량보다 작아지지 않게(크기 기준) 둔다.
+    프레임마다 켜졌다 꺼지는 보정(밀어내기·돌림각 재선택·손 방향 우선)이 튀지 않게 하면서 필요한 양은 지킨다."""
+    a = np.asarray(need, float)
+    flat = a.reshape(len(a), -1)
+    m = np.empty_like(flat)
+    for k in range(len(flat)):
+        w = flat[max(0, k - win):k + win + 1]
+        m[k] = w[np.abs(w).argmax(axis=0), np.arange(flat.shape[1])]
+    sm = smooth(m, sigma)
+    return np.where(np.abs(sm) >= np.abs(flat), sm, flat).reshape(a.shape)
+
+
+def rotvec_from_matrix(r) -> np.ndarray:
+    """회전 행렬 → 회전 벡터(축 × 각, 라디안)"""
+    q = quat_from_matrix(r)
+    if q[3] < 0:
+        q = -q
+    s = float(np.linalg.norm(q[:3]))
+    if s < 1e-9:
+        return np.zeros(3)
+    return q[:3] / s * 2 * np.arctan2(s, q[3])
+
+
+def matrix_from_rotvec(v) -> np.ndarray:
+    a = float(np.linalg.norm(v))
+    if a < 1e-9:
+        return np.eye(3)
+    return AS.axis_angle(np.asarray(v, float) / a, a)
 
 
 def fix_hand_depth(hand: np.ndarray, cam: np.ndarray, half_width: float, torso_len: float, z_min=0.03) -> bool:
@@ -214,20 +251,41 @@ def prepare(kp: dict, sigma: float):
         for i in range(len(arr)):
             fixed[side] += fix_hand_depth(arr[i], cam, half_w, torso)
     body, left, right = smooth(body, sigma), smooth(left, sigma), smooth(right, sigma)
+    # 프레임별 쉼 가중치(nikl_to_lift.rest_weights가 기록, 없으면 0 = 항상 동작). '_'로 시작하는 값은 보고서에 쓰지 않음
+    rest_w = np.array([f.get('rest', [0.0, 0.0]) for f in kp['frames']], dtype=float)
     return body, left, right, {
         'shoulder_width_m': half_w * 2,
         'neck_to_midhip_m': torso,
         'depth_corrected_frames': fixed,
+        '_rest_w': rest_w,
     }
 
 
 # ---------------------------------------------------------------- 리타기팅
 class Retargeter:
     def __init__(self, rest: dict[str, np.ndarray], chest_weight: float = 0.6,
-                 ik_origin: np.ndarray | None = None, ik_scale: float = 1.0):
+                 ik_origin: np.ndarray | None = None, ik_scale: float = 1.0,
+                 safety: bool = False, torso: 'AS.Torso | None' = None, rest_pose: dict | None = None):
         """ik_origin이 주어지면 손목 '위치'를 목표로 2-본 IK를 푼다(얼굴·몸 접촉 위치 보존).
-        ik_origin: 촬영자 어깨 중점(몸통 좌표), ik_scale: 아바타 어깨폭 / 촬영자 어깨폭"""
+        ik_origin: 촬영자 어깨 중점(몸통 좌표), ik_scale: 아바타 어깨폭 / 촬영자 어깨폭(safety일 때 어깨→손목 거리는 reach_scale로 따로 맞춤)
+        safety: 해부학 관절 범위(팔꿈치 굽힘 145°, 아래팔 비틀림은 손 뼈로 옮겨 엎침 80°·뒤침 85°, 손목·손가락 범위),
+                팔꿈치 돌림각(swivel) 선택(수어자 정면 2D 팔꿈치 방향 우선, 위팔 돌림·어깨 범위·위팔-몸통 관통을 피할 때만 벗어남),
+                쉼 가중치로 기본 자세 섞기(섞는 중 관통은 위팔을 바깥으로 밀어냄), 몸 부위(얼굴) 기준 손목 목표.
+        torso: 위팔·팔꿈치 관통 검사용 몸통 단면. rest_pose: 쉼 자세 로컬 회전(앱 기본 자세)"""
         self.rest = rest
+        self.safety = safety
+        self.torso = torso
+        self.rest_pose = rest_pose or {}
+        self.rest_w = {'left': 0.0, 'right': 0.0}  # 프레임별 쉼 가중치(retarget()이 매 프레임 설정)
+        self.k = 0  # 현재 프레임 번호(돌림각 고정값 조회용)
+        self.swivel_fixed: dict[str, np.ndarray] | None = None  # 평활한 돌림각(라디안)을 쓰는 두 번째 패스
+        self.swivel_log = {'left': [], 'right': []}
+        self.prev_phi = {'left': 0.0, 'right': 0.0}
+        self.prev_twist: dict[str, float] = {}
+        self.clamped = {'elbow': 0, 'twist': 0, 'wrist': 0, 'finger': 0, 'blend_push': 0, 'upper_push': 0, 'hand_priority': 0}  # 범위 제한·밀어내기가 작동한 횟수
+        self.reach_scale: dict[str, float] = {}  # 아바타 팔 길이 / 수어자 팔 길이(팔별). safety일 때 손목 거리 축척
+        self.head_w = {'left': 0.0, 'right': 0.0}  # 얼굴 근처 가중치(retarget()이 매 프레임 설정)
+        self.base_forward = {'left': np.zeros(3), 'right': np.zeros(3)}  # forward 중 기본 앞 이동 몫
         self.chest_weight = chest_weight
         self.prev_bend = {}
         self.ik_origin = ik_origin
@@ -238,19 +296,57 @@ class Retargeter:
         self.forward = {'left': np.zeros(3), 'right': np.zeros(3)}
         # 프레임별 얼굴 근처 보정 벡터(m). head_offsets()가 계산해 retarget()이 매 프레임 설정
         self.head = {'left': np.zeros(3), 'right': np.zeros(3)}
+        # 몸 부위 기준 손 위치(contact_override). retarget()이 매 프레임 설정
+        # aim[side] = (손 점 j, 아바타 얼굴 기준 목표 m, 가중치, 닿음)
+        self.aim: dict[str, tuple] = {}
+        # 손 방향 우선으로 아래팔을 돌린 각(라디안, 프레임 번호 → 값). hand_priority가 기록
+        self.hp_log = {'left': {}, 'right': {}}
+        self.ov_fixed: dict | None = None  # side → (손목 목표, 가중치). 있으면 contact_override가 그대로 씀
+        # 세 번째 패스용 기록·고정값(retarget().run이 설정): 두 번째 패스에서 실제 쓴 돌림각, 위팔 밀어내기 회전 벡터
+        self.swivel_used = {'left': {}, 'right': {}}
+        self.push_log = {'left': {}, 'right': {}}
+        self.swivel_strict = False  # True면 swivel_fixed를 그대로 씀(다시 고르지 않음)
+        self.push_fixed: dict | None = None  # side → (n,3) 위팔 밀어내기 회전 벡터(시간 평활)
+        self.hp_fixed: dict | None = None  # side → (n,) 손 방향 우선 아래팔 회전각(시간 평활)
+        self.override_log = {'frames': 0}
+        self.cur_h: dict[str, np.ndarray] = {}  # 현재 프레임 수어자 손 21점(contact_wrist_cost용, frame()이 설정)
+        self.cur_parent = np.eye(3)
 
     def wrist_target(self, p):
         """촬영자 몸통 좌표의 점 → 아바타 월드 좌표 (어깨 중점 기준 균일 축척)"""
         return self.avatar_origin + (p - self.ik_origin) * self.ik_scale
 
-    def solve_arm(self, side, rc, p_sho, p_elb, p_wri):
-        """2-본 IK: 손목 목표에 닿도록 팔꿈치 위치를 정하고, 팔꿈치가 굽는 면은 원본 팔꿈치 방향을 따른다."""
+    def solve_arm(self, side, rc, p_sho, p_elb, p_wri, override=None):
+        """2-본 IK: 손목 목표에 닿도록 팔꿈치 위치를 정하고, 팔꿈치가 굽는 면은 원본 팔꿈치 방향을 따른다.
+        override = (손목 목표 m, 가중치): 몸 부위 기준 손목 목표(contact_override)를 가중치만큼 섞는다(관통 해소 추가 이동은 그대로 더함)"""
         up, low, hand = (self.rest[f'{side}{b}'] for b in ('UpperArm', 'LowerArm', 'Hand'))
         chest = self.rest['upperChest']
         s = chest + rc @ (up - chest)  # 어깨 관절의 현재 월드 위치(upperChest 회전 반영)
-        t = self.wrist_target(p_wri) + self.head[side] + self.forward[side]
+        t = self.wrist_target(p_wri)
         lu, lf = np.linalg.norm(low - up), np.linalg.norm(hand - low)
-        dist = float(np.clip(np.linalg.norm(t - s), abs(lu - lf) + 1e-4, lu + lf - 1e-4))
+        if self.safety and self.reach_scale.get(side):
+            # 기본 앞 이동(base_forward, 5cm)은 방향에만 반영하고 거리는 굽힘각 기준으로 둔다(거리에 더하면 기본 이동만으로
+            # 팔이 펴진다: '화장실' 팔꿈치 60°→38° 확인). 관통·두 팔 겹침 해소용 추가 이동은 아래에서 그대로 더한다
+            base = self.base_forward[side]
+            extra = self.forward[side] - base
+            t = t + base
+            # 팔 길이 비율 보정: 방향은 어깨폭 축척 목표(몸 기준 위치·두 손 맞닿음 유지) 쪽, 어깨에서의 거리는
+            # 수어자 '어깨→손목 거리 ÷ 팔 길이'를 아바타 팔 길이에 곱한 값 → 팔꿈치 굽힘각이 수어자와 같아진다.
+            # (팔이 짧은 수어자를 어깨폭으로만 줄이면 팔이 긴 아바타는 팔꿈치를 과하게 접는다.)
+            # 얼굴 근처(head_w=1)는 머리 비율 보정이 우선이라 예전 목표를 쓴다.
+            reach = float(np.linalg.norm(p_wri - p_sho)) * self.reach_scale[side]
+            t_r = s + unit(t - s) * reach
+            hw = float(self.head_w.get(side, 0.0))
+            t = t_r * (1 - hw) + t * hw + self.head[side] + extra
+        else:
+            t = t + self.head[side] + self.forward[side]
+        if override is not None and override[1] > 1e-3:
+            ow = float(override[1])
+            t = t * (1 - ow) + (override[0] + self.forward[side] - self.base_forward[side]) * ow
+        # 팔꿈치 최대 굽힘(ROM elbow_flex_max)보다 더 접어야 닿는 목표는 그 굽힘까지만(손목이 조금 덜 닿음)
+        dmin = (np.sqrt(lu * lu + lf * lf - 2 * lu * lf * np.cos(np.pi - np.radians(AS.ROM['elbow_flex_max'])))
+                if self.safety else abs(lu - lf) + 1e-4)
+        dist = float(np.clip(np.linalg.norm(t - s), dmin, lu + lf - 1e-4))
         u = unit(t - s)
         reach = unit(p_wri - p_sho)
         pole = (p_elb - p_sho) - np.dot(p_elb - p_sho, reach) * reach
@@ -262,15 +358,364 @@ class Retargeter:
         self.prev_bend[side + '_ik'] = v
         cos_a = (lu * lu + dist * dist - lf * lf) / (2 * lu * dist)
         a = np.arccos(np.clip(cos_a, -1, 1))
+        if self.safety:  # 팔꿈치를 어깨-손목 축 둘레로 돌려(손목 위치는 그대로) 수어자 팔꿈치 방향을 따르고 관통을 피한다
+            phi = self.pick_swivel(side, s, u, v, a, lu, dist, p_elb - p_sho)
+            v = np.cos(phi) * v + np.sin(phi) * np.cross(u, v)
         e = s + lu * (np.cos(a) * u + np.sin(a) * v)
         self.targets[side] = t
         return e - s, (s + u * dist) - e
+
+    # 돌림각 후보(라디안, 5° 간격 한 바퀴). 0 = 원본 3D 팔꿈치 쪽 굽힘면
+    SWIVEL_CANDIDATES = np.radians(np.arange(-180, 180, 5))
+    SWIVEL_MISMATCH_W = 0.3   # 정면 2D 팔꿈치 방향 차이 0.1(약 6°)당 비용. 관통 1cm(비용 약 1)보다 작게 둬 관통 회피가 우선
+    SWIVEL_POLE_W = 0.05      # 원본 3D 굽힘면에서 30° 벗어날 때 비용(정면에서 같아 보이는 앞·뒤 두 해 중 고르는 용도)
+    SWIVEL_SMOOTH_W = 0.5     # 직전 프레임과 20° 차이당 비용
+
+    def swivel_mismatch(self, u, v, a, lu, sig_up):
+        """후보 돌림각별로 아바타 위팔(어깨→팔꿈치)과 수어자 위팔의 정면(x·y, 화면 평면) 방향 차이.
+        각 위팔을 자기 길이로 나눈 2D 성분의 차이 크기(0이면 정면에서 같은 방향). 수어자 2D 팔꿈치는 영상에서 직접 보여
+        깊이 복원 오차가 없다."""
+        c = self.SWIVEL_CANDIDATES
+        w_ = np.cross(u, v)
+        E = np.cos(a) * u[None] + np.sin(a) * (np.cos(c)[:, None] * v[None] + np.sin(c)[:, None] * w_[None])
+        L = float(np.linalg.norm(sig_up))
+        if L < 1e-6:
+            return np.zeros(len(c))
+        return np.linalg.norm(E[:, :2] - sig_up[None, :2] / L, axis=1)
+
+    def swivel_cost(self, side, s, u, v, a, lu, dist, phi):
+        """돌림각 phi의 비용 = 어깨 범위 초과²(도) + 위팔·팔꿈치·아래팔 앞쪽의 몸통 관통²(cm). 위반이 없으면 0"""
+        vp = np.cos(phi) * v + np.sin(phi) * np.cross(u, v)
+        e = s + lu * (np.cos(a) * u + np.sin(a) * vp)
+        w = s + u * dist
+        sv = AS.shoulder_violation(e - s, w - e, side)
+        cost = sum(x * x for x in sv.values()) / 100
+        if self.torso is not None:
+            for p, r in ((s + 0.6 * (e - s), AS.R_UPPER - AS.UPPER_ROOT_ALLOW), (s + 0.8 * (e - s), AS.R_UPPER),
+                         (e, AS.R_UPPER), (e + 0.25 * (w - e), AS.R_FORE), (e + 0.5 * (w - e), AS.R_FORE)):
+                d, _ = self.torso.depth(p, r)
+                if d > AS.CONTACT_TOL * 0.5:
+                    cost += ((d - AS.CONTACT_TOL * 0.5) * 100) ** 2
+        cost += self.contact_wrist_cost(side, e - s, w - e)
+        return cost
+
+    def contact_wrist_cost(self, side, d_up, d_low) -> float:
+        """얼굴 접촉 프레임(닿음 가중치 t)에서 이 팔꿈치 위치일 때 수어자 손 방향을 만들려면 손목이 범위를 넘는 정도의 비용.
+        손목 범위 제한(limit_arm)이 손 방향을 자르면 접촉점이 목표에서 벗어난다(실측 '괜찮다' C: 계획한 손 방향과 35° 차이,
+        새끼손가락 끝이 턱 앞 11cm). 접촉 위치를 지키도록 팔꿈치 돌림각을 손목이 범위 안에 드는 쪽으로 고르게 한다.
+        비용 = (넘친 각, 도)² / 100 × t (어깨 범위 초과와 같은 축척). 접촉이 아닌 프레임은 0"""
+        aim = self.aim.get(side)
+        h = self.cur_h.get(side)
+        if aim is None or h is None or aim[3] < 0.05:
+            return 0.0
+        tmp_l, tmp_w = {}, {}
+        prev = dict(self.prev_bend)
+        self.set_arm(side, self.cur_parent, d_up, d_low, h, tmp_l, tmp_w)
+        self.prev_bend = prev
+        m, ratio, _ = self.wrist_swing(side, tmp_l)
+        if ratio <= 1.0:
+            return 0.0
+        ex = np.degrees(m) * (1 - 1 / ratio)
+        return float(ex * ex / 100 * aim[3])
+
+    def pick_swivel(self, side, s, u, v, a, lu, dist, sig_up=None) -> float:
+        """첫 패스: 관통·어깨 범위 비용(swivel_cost)이 0인 후보 가운데 싼 비용(정면 2D 팔꿈치 방향 차이(수어자 영상 기준)
+        + 원본 3D 굽힘면에서 벗어난 정도 + 직전 프레임과 차이)이 가장 작은 것을 고른다.
+        즉 수어자 팔꿈치 방향을 따르고, 관통·범위 위반을 피할 때만 벗어난다(위반 회피가 항상 우선).
+        싼 비용 순으로 보다가 위반 없는 첫 후보에서 멈춘다. 위반 없는 후보가 없으면 위반 비용이 가장 작은 것
+        (그래도 남는 위팔 관통은 frame()의 push_out_of_torso가 처리).
+        두 번째 패스(swivel_fixed): 시간 평활한 값을 쓰되, 그 값에서 위반이 생기면 ±30° 안에서 같은 규칙으로 다시 고른다."""
+        c = self.SWIVEL_CANDIDATES
+        if self.swivel_fixed is not None:
+            phi = float(self.swivel_fixed[side][self.k])
+            if self.swivel_strict:
+                return phi
+            best = None
+            for dphi in sorted(np.radians(np.arange(-30, 31, 5)), key=abs):  # 평활 값에서 가까운 순
+                sc = self.swivel_cost(side, s, u, v, a, lu, dist, phi + dphi)
+                if sc <= 0:
+                    best = (0.0, phi + dphi)
+                    break
+                if best is None or sc < best[0]:
+                    best = (sc, phi + dphi)
+            self.swivel_used[side][self.k] = float(best[1])
+            return float(best[1])
+        mis = self.swivel_mismatch(u, v, a, lu, sig_up) if sig_up is not None else np.zeros(len(c))
+        prev = self.prev_phi[side]
+        cheap = (self.SWIVEL_MISMATCH_W * (mis / 0.1) ** 2 + self.SWIVEL_POLE_W * (np.degrees(c) / 30) ** 2
+                 + self.SWIVEL_SMOOTH_W * (np.degrees(AS.wrap(c - prev)) / 20) ** 2)
+        best = None
+        for idx in np.argsort(cheap):
+            sc = self.swivel_cost(side, s, u, v, a, lu, dist, c[idx])
+            if sc <= 0:
+                best = (0.0, float(c[idx]))
+                break
+            if best is None or sc < best[0]:
+                best = (sc, float(c[idx]))
+        phi = prev + float(AS.wrap(best[1] - prev))  # 이어지게 펼친 값(평활용)
+        self.prev_phi[side] = phi
+        self.swivel_log[side].append(phi)
+        return phi
+
+    def limit_arm(self, side, local):
+        """해부학 관절 범위 적용(local 직접 수정). 손가락 로컬 회전(손 모양)은 손 기준으로 유지한다.
+        1) LowerArm: 스윙-비틀림 분해 → 비틀림은 Hand로 옮기고(메시의 롤 보조 뼈가 아래팔에 나눠 줌),
+           남은 경첩 굽힘을 0~145°로, 옆꺾임 제거
+        2) Hand: 아래팔 비틀림(엎침·뒤침)을 직전 프레임에 이어지게 펼친 뒤 엎침 80°·뒤침 85°, 손목 굽힘·치우침 타원 범위
+           (범위 밖 방향은 같은 비율로 줄여 경계로 옮기되, 얼굴 기준 프레임은 그 가중치만큼 경계의 가장 가까운 점 쪽으로 옮김)
+        3) 손가락(엄지 제외): 뿌리 마디 굽힘 0~90°·벌림 ±25°, 중간 0~100°, 끝 0~80° 경첩(출처는 arm_safety.py)"""
+        R = AS.ROM
+        # 비틀림 축은 아바타 아래팔 실제 방향(X에서 약 0.3° 기욺): 이 축으로 나눠야 손목 위치가 정확히 그대로다
+        d_f0 = unit(self.rest_dir(f'{side}LowerArm', f'{side}Hand'))
+        S, tw = AS.split_twist(local[f'{side}LowerArm'], d_f0)
+        S, _, hit = AS.limit_hinge(S, d_f0, AS.Z, R['elbow_flex_min'], R['elbow_flex_max'])
+        self.clamped['elbow'] += hit
+        H = AS.axis_angle(d_f0, tw) @ local[f'{side}Hand']
+        S_h, tw_h = AS.split_twist(H, AS.X)
+        prev = self.prev_twist.get(side)
+        if prev is not None:
+            tw_h = prev + AS.wrap(tw_h - prev)
+        self.prev_twist[side] = tw_h
+        # 두 팔 모두 X축 둘레 + 비틀림 = 엎침(손바닥이 뒤로), - = 뒤침. 엎침 80°·뒤침 85°(arm_safety ROM 출처)
+        lo, hi = -np.radians(R['supination']), np.radians(R['pronation'])
+        tw_c = float(np.clip(tw_h, lo, hi))
+        self.clamped['twist'] += tw_c != tw_h
+        d_h0 = unit(self.rest_dir(f'{side}Hand', f'{side}MiddleProximal'))
+        hand = S_h @ AS.axis_angle(AS.X, tw_c)
+        aim = self.aim.get(side)
+        near_w = float(np.clip(aim[2], 0.0, 1.0)) if aim is not None else 0.0  # 얼굴 기준 가중치(face_anchor_targets의 w)
+        for it in range(3):  # 원뿔 제한 회전이 X축 비틀림을 조금 섞으므로 다시 분해해 2~3번 반복
+            S_h, tw_now = AS.split_twist(hand, AS.X)
+            tw_now = float(np.clip(tw_now, lo, hi))
+            # 손목 굽힘·치우침은 엎침·뒤침한 아래팔 끝 기준으로 잰다: hand = T(비틀림) @ S2 (비틀림 먼저, 그다음 손목 스윙).
+            # S_h(비틀림 전 아래팔 기준 스윙)로 재면 엎침 70°일 때 손목 폄이 옆 치우침으로 섞여 좁은 치우침 범위에 잘린다('화장실')
+            S2 = AS.axis_angle(AS.X, -tw_now) @ S_h @ AS.axis_angle(AS.X, tw_now)
+            S2_in = S2
+            S2, ratio = AS.limit_cone(S2_in, d_h0, -AS.Y, AS.Z, (-R['wrist_ext'], R['wrist_flex']),
+                                      (-R['wrist_ulnar'], R['wrist_radial']))
+            if ratio > 1 and near_w > 1e-3:
+                # 얼굴 기준 프레임(가중치 near_w)은 범위 밖 방향을 타원 위 가장 가까운 점으로 옮긴다(limit_cone_nearest 설명:
+                # 같은 비율로 줄이면 범위 안인 굽힘까지 줄어, 턱에 대려고 젖힌 손이 다시 서고 접촉점이 벗어남). 두 결과 모두 범위 경계
+                # 위라 가중치로 섞어도 범위 안이다. 그 밖의 프레임은 limit_cone 그대로 둔다(모든 프레임에 쓰면 시험 5단어에서
+                # 손바닥 법선 차이는 줄었지만 손목 각가속도가 1~6% 늘어, 따로 확인하기 전에는 넓히지 않음)
+                S2n, _ = AS.limit_cone_nearest(S2_in, d_h0, -AS.Y, AS.Z, (-R['wrist_ext'], R['wrist_flex']),
+                                               (-R['wrist_ulnar'], R['wrist_radial']))
+                S2 = AS.slerp_mat(S2, S2n, near_w)
+            if it == 0:
+                self.clamped['wrist'] += ratio > 1
+            hand = AS.axis_angle(AS.X, tw_now) @ S2
+            if ratio <= 1.0001:
+                break
+        local[f'{side}LowerArm'] = S
+        local[f'{side}Hand'] = hand
+        for finger in ('Index', 'Middle', 'Ring', 'Little'):
+            segs = DEFAULT_SEGMENTS
+            for k, seg in enumerate(segs):
+                bone = f'{side}{finger}{seg}'
+                child = f'{side}{finger}{segs[k + 1]}' if k + 1 < len(segs) else bone + '_tip'
+                d0 = unit(self.rest_dir(bone, child))
+                if seg == 'Proximal':  # 굽힘·벌림을 따로 자름(타원으로 자르면 젖힘 0° 쪽에서 벌림까지 없어짐, limit_flex_side 설명)
+                    m, hit = AS.limit_flex_side(local[bone], d0, -AS.Y, AS.Z, (-R['mcp_ext'], R['mcp_flex']),
+                                                (-R['mcp_abd'], R['mcp_abd']))
+                elif seg == 'Intermediate':
+                    m, _, hit = AS.limit_hinge(local[bone], d0, -AS.Y, -R['pip_ext'], R['pip_flex'])
+                else:
+                    m, _, hit = AS.limit_hinge(local[bone], d0, -AS.Y, -R['dip_ext'], R['dip_flex'])
+                self.clamped['finger'] += bool(hit)
+                local[bone] = m
+
+    def avatar_hand_offsets(self, side, h, rh) -> np.ndarray:
+        """수어자 손 21점 h의 방향(손 회전 rh·손가락 마디 방향)대로 아바타 손을 놓았을 때 손목 기준 21점 위치(m).
+        frame()의 손·손가락 회전 계산과 같은 식이다(손가락 범위 제한 전)."""
+        out = np.zeros((21, 3))
+        hand = self.rest[f'{side}Hand']
+        for finger, ids in FINGERS.items():
+            segs = SEGMENTS.get(finger, DEFAULT_SEGMENTS)
+            parent_w = rh
+            p = rh @ (self.rest[f'{side}{finger}{segs[0]}'] - hand)
+            out[ids[0]] = p
+            for k, seg in enumerate(segs):
+                bone = f'{side}{finger}{seg}'
+                child = f'{side}{finger}{segs[k + 1]}' if k + 1 < len(segs) else bone + '_tip'
+                parent_w = parent_w @ from_to(self.rest_dir(bone, child), parent_w.T @ (h[ids[k + 1]] - h[ids[k]]))
+                p = p + parent_w @ (self.rest[child] - self.rest[bone])
+                out[ids[k + 1]] = p
+        return out
+
+    def contact_override(self, side, h, local, world):
+        """몸 부위 기준 손목 목표. 반환 (손목 목표 m, 가중치) 또는 None.
+        1) 얼굴(self.aim): 접촉 손 점 j의 목표 T(아바타 얼굴 기준점 + 수어자 어깨폭 비율 차이)
+           (두 손 접촉을 왼손 기준으로 두는 방식도 시험했으나, 손목 범위 제한 뒤 손 방향이 바뀌고 접촉점이 프레임마다 바뀌어
+            감사 두 손 간격이 오히려 벌어져 뺐다)
+        2) 수어자 손 방향 그대로 아바타 손을 놓았을 때 손목→j 벡터 v(아바타 손 크기)로 손목 목표 W = T - v.
+           (아바타 손은 어깨폭 대비 수어자보다 약 1.6배 커서, 몸 비율로 옮긴 손목에 그대로 두면 손끝이 목표를 지나친다)
+        한계: 손목 관절 범위·몸통 관통 해소가 손 방향·손목 위치를 바꾸면 접촉점이 목표에서 벗어난다(괜찮다 턱 약 8~12cm 남음).
+        아바타 턱(z≈0.06m)이 가슴 앞면(z≈0.10~0.13m)보다 뒤에 있어, 수어자처럼 손끝이 위·앞을 향한 채로는 손목이 가슴 속에 들어가기 때문"""
+        if self.ov_fixed is not None:  # retarget()이 미리 계산해 시간 평활한 (손목 목표, 가중치)
+            W, w = self.ov_fixed[side]
+            if w <= 1e-3:
+                return None
+            self.override_log['frames'] += w > 0.5
+            return np.asarray(W, float), float(w)
+        if side not in self.aim or self.aim[side][2] <= 1e-3:
+            return None
+        j, T, w, _ = self.aim[side]
+        rh = align(self.rest_dir(f'{side}Hand', f'{side}MiddleProximal'), self.thumb_side_rest(side), h[9] - h[0], h[5] - h[17])
+        if rh is None:
+            return None
+        W = T - self.avatar_hand_offsets(side, h, rh)[j]
+        self.override_log['frames'] += w > 0.5
+        return W, w
+
+    def push_out_of_torso(self, side, local, step_deg=2.0, max_steps=30, parts=('upper', 'fore', 'hand')) -> int:
+        """팔(위팔 60% 지점~손끝 표본점)이 몸통 단면을 CONTACT_TOL/2 넘게 뚫으면, 가장 깊은 점이 몸 바깥 방향으로
+        나가도록 어깨를 중심으로 위팔을 step_deg씩 돌린다(팔 전체가 함께 움직임, 팔꿈치·손목 각은 그대로).
+        반환: 돌린 횟수(0이면 관통 없음)"""
+        eye = np.eye(3)
+        rc = local.get('upperChest', eye)
+        for it in range(max_steps):
+            c = AS.chain(local, self.rest, side)
+            pts, rad, part = AS.arm_samples(c)
+            best, best_p, best_o = 0.0, None, None
+            for p, r, pa in zip(pts, rad, part):
+                if pa not in parts:
+                    continue
+                d, o = self.torso.depth(p, r)
+                if d > best:
+                    best, best_p, best_o = d, p, o
+            if best <= AS.CONTACT_TOL * 0.5 or best_o is None:
+                return it
+            axis = unit(np.cross(best_p - c['sho'], best_o))
+            if np.linalg.norm(axis) < 0.5:
+                return it
+            local[f'{side}UpperArm'] = rc.T @ AS.axis_angle(axis, np.radians(step_deg)) @ c['wu']
+        return max_steps
+
+    def side_world(self, side, local, world):
+        """한 팔의 월드 회전을 로컬 회전에서 다시 계산(범위 제한·쉼 섞기 뒤)"""
+        wu = world['upperChest'] @ local[f'{side}UpperArm']
+        wl = wu @ local[f'{side}LowerArm']
+        wh = wl @ local[f'{side}Hand']
+        world[f'{side}UpperArm'], world[f'{side}LowerArm'], world[f'{side}Hand'] = wu, wl, wh
+        for finger in FINGERS:
+            p = wh
+            for seg in SEGMENTS.get(finger, DEFAULT_SEGMENTS):
+                bone = f'{side}{finger}{seg}'
+                p = p @ local[bone]
+                world[bone] = p
 
     def rest_dir(self, a: str, b: str):
         return self.rest[b] - self.rest[a]
 
     def thumb_side_rest(self, side: str):
         return self.rest_dir(f'{side}LittleProximal', f'{side}IndexProximal')
+
+    def shoulder_pos(self, rc, side):
+        """어깨 관절의 현재 월드 위치(upperChest 회전 반영)"""
+        chest = self.rest['upperChest']
+        return chest + rc @ (self.rest[f'{side}UpperArm'] - chest)
+
+    def set_arm(self, side, parent, d_up, d_low, h, local, world):
+        """위팔·아래팔 방향(d_up, d_low)과 수어자 손 21점 h로 위팔·아래팔·손 회전을 정해 local·world에 쓴다. 반환 (ru, rl, rh)"""
+        # 위팔: 방향 + 팔꿈치 굽힘 방향(기본자세에서 아래팔이 굽는 쪽 = 정면 +Z)
+        ru = align(self.rest_dir(f'{side}UpperArm', f'{side}LowerArm'), np.array([0, 0, 1.0]), d_up, d_low)
+        if ru is None:  # 팔이 거의 펴져 굽힘면이 없으면 직전 굽힘 방향 사용
+            ru = align(self.rest_dir(f'{side}UpperArm', f'{side}LowerArm'), np.array([0, 0, 1.0]), d_up,
+                       self.prev_bend.get(side, np.array([0, 0, 1.0])))
+        else:
+            self.prev_bend[side] = d_low - np.dot(d_low, unit(d_up)) * unit(d_up)
+        local[f'{side}UpperArm'] = parent.T @ ru
+        world[f'{side}UpperArm'] = ru
+        # 아래팔: 방향 + 엄지 쪽 축(회내/회외)
+        thumb_side = h[5] - h[17]
+        rl = align(self.rest_dir(f'{side}LowerArm', f'{side}Hand'), self.thumb_side_rest(side), d_low, thumb_side)
+        if rl is None:
+            rl = from_to(self.rest_dir(f'{side}LowerArm', f'{side}Hand'), d_low) @ ru
+        local[f'{side}LowerArm'] = ru.T @ rl
+        world[f'{side}LowerArm'] = rl
+        # 손: 손목→중지 MCP + 엄지 쪽 축
+        rh = align(self.rest_dir(f'{side}Hand', f'{side}MiddleProximal'), self.thumb_side_rest(side),
+                   h[9] - h[0], thumb_side)
+        if rh is None:
+            rh = rl
+        local[f'{side}Hand'] = rl.T @ rh
+        world[f'{side}Hand'] = rh
+        return ru, rl, rh
+
+    def wrist_swing(self, side, local):
+        """limit_arm과 같은 분해(아래팔 비틀림을 손으로 옮기고 엎침·뒤침 범위 적용)로 본 손목 스윙 크기 m(라디안)과
+        그 방향의 타원 한계 대비 비율(1 넘으면 범위 밖), 굽힘 성분(라디안, +굽힘 / -폄)"""
+        R = AS.ROM
+        d_f0 = unit(self.rest_dir(f'{side}LowerArm', f'{side}Hand'))
+        _, tw = AS.split_twist(local[f'{side}LowerArm'], d_f0)
+        H = AS.axis_angle(d_f0, tw) @ local[f'{side}Hand']
+        S_h, tw_h = AS.split_twist(H, AS.X)
+        tw_c = float(np.clip(tw_h, -np.radians(R['supination']), np.radians(R['pronation'])))
+        S_h = AS.axis_angle(AS.X, -tw_c) @ S_h @ AS.axis_angle(AS.X, tw_c)  # 엎침·뒤침한 아래팔 끝 기준(limit_arm과 같음)
+        d_h0 = unit(self.rest_dir(f'{side}Hand', f'{side}MiddleProximal'))
+        v = unit(S_h @ d_h0)
+        m = float(np.arccos(np.clip(np.dot(v, d_h0), -1, 1)))
+        n_flex = unit(-AS.Y - np.dot(-AS.Y, d_h0) * d_h0)  # limit_cone과 같은 굽힘 방향
+        t = v - np.dot(v, d_h0) * d_h0
+        flex = m * float(np.dot(unit(t), n_flex)) if np.linalg.norm(t) > 1e-9 else 0.0
+        _, ratio = AS.limit_cone(S_h, d_h0, -AS.Y, AS.Z, (-R['wrist_ext'], R['wrist_flex']),
+                                 (-R['wrist_ulnar'], R['wrist_radial']))
+        return m, float(ratio), flex
+
+    HAND_PRIORITY_MAX_DEG = 60.0  # 손 방향 우선으로 아래팔을 돌리는 최대 각(이보다 크면 손목 범위 제한이 나머지를 자른다)
+
+    def hand_priority(self, side, parent, d_up, d_low, h, local):
+        """손 방향 우선(손목 범위 안에서 수어자 손 방향 유지): 손목을 폄 한계(70°)보다 더 젖혀야 하면 팔꿈치는 그대로 두고
+        아래팔을 손목 굽힘 축(수어자 손의 엄지 쪽 가로축) 둘레로 넘친 폄 각만큼 돌린다(아래팔이 서고 손목 위치가 바뀜).
+        옆 치우침 초과는 고치지 않는다(limit_arm이 자름). 팔꿈치 최대 굽힘 145°, 최대 HAND_PRIORITY_MAX_DEG까지.
+        바꿀 필요가 없으면 None, 있으면 새 아래팔 벡터(길이 같음)."""
+        hd = unit(h[9] - h[0])
+        ts = h[5] - h[17]
+        axis = unit(ts - np.dot(ts, hd) * hd)
+        if not np.all(np.isfinite(axis)) or np.linalg.norm(axis) < 0.5:
+            return None
+        if self.hp_fixed is not None:  # 세 번째 패스: 두 번째 패스 회전(회전 벡터)을 시간 평활한 값을 그대로 쓴다(축 떨림도 평활)
+            rvec = np.asarray(self.hp_fixed[side][self.k], float)
+            if np.linalg.norm(rvec) < 1e-4:
+                return None
+            d = matrix_from_rotvec(rvec) @ d_low
+            if np.arccos(np.clip(np.dot(unit(d_up), unit(d)), -1, 1)) > np.radians(AS.ROM['elbow_flex_max']):
+                return None
+            self.clamped['hand_priority'] = self.clamped.get('hand_priority', 0) + 1
+            return d
+        ext_lim = np.radians(AS.ROM['wrist_ext'])
+        _, _, flex = self.wrist_swing(side, local)
+        if -flex <= ext_lim + np.radians(0.5):
+            return None
+        lf = float(np.linalg.norm(d_low))
+        d0 = unit(d_low)
+        tmp_l, tmp_w = dict(local), {}
+        max_flex = np.radians(AS.ROM['elbow_flex_max'])
+        lim = np.radians(self.HAND_PRIORITY_MAX_DEG)
+
+        def ext_after(beta):
+            d = AS.axis_angle(axis, beta) @ d0
+            self.set_arm(side, parent, d_up, d * lf, h, tmp_l, tmp_w)
+            return -self.wrist_swing(side, tmp_l)[2], d
+        # 폄을 줄이는 회전 방향을 작은 시험 회전으로 정한다
+        sgn = 1.0 if ext_after(np.radians(3))[0] < ext_after(-np.radians(3))[0] else -1.0
+        beta, ext = 0.0, -flex
+        for _ in range(5):
+            step = ext - ext_lim + np.radians(1.0)
+            nb = float(np.clip(beta + sgn * step, -lim, lim))
+            ext_n, d = ext_after(nb)
+            if np.arccos(np.clip(np.dot(unit(d_up), d), -1, 1)) > max_flex:  # 팔꿈치 굽힘 범위 밖이면 그만
+                break
+            beta, ext = nb, ext_n
+            if ext <= ext_lim + np.radians(0.5) or abs(beta) >= lim:
+                break
+        if beta == 0.0:
+            return None
+        self.hp_log[side][self.k] = axis * beta  # 회전 벡터(월드)
+        self.set_arm(side, parent, d_up, d_low, h, tmp_l, tmp_w)  # prev_bend를 원래 값으로
+        total = beta
+        self.clamped['hand_priority'] = self.clamped.get('hand_priority', 0) + 1
+        return AS.axis_angle(axis, total) @ d0 * lf
 
     def frame(self, body, hands: dict[str, np.ndarray], base_shoulder) -> tuple[dict[str, np.ndarray], dict]:
         """한 프레임의 정규화 본 로컬 회전(행렬)과 월드 회전을 반환"""
@@ -285,34 +730,24 @@ class Retargeter:
         world['upperChest'] = rc
         for side, (sho, elb) in (('left', (B_LSHO, B_LELB)), ('right', (B_RSHO, B_RELB))):
             h = hands[side]
+            ov = None
+            if self.safety and self.ik_origin is not None:
+                ov = self.contact_override(side, h, local, world)
+
             p_sho, p_elb, p_wri = body[sho], body[elb], h[0]
             parent = world['upperChest']  # shoulder(쇄골) 본은 기본자세 유지
             d_up, d_low = p_elb - p_sho, p_wri - p_elb
             if self.ik_origin is not None:
-                d_up, d_low = self.solve_arm(side, rc, p_sho, p_elb, p_wri)
-            # 위팔: 방향 + 팔꿈치 굽힘 방향(기본자세에서 아래팔이 굽는 쪽 = 정면 +Z)
-            ru = align(self.rest_dir(f'{side}UpperArm', f'{side}LowerArm'), np.array([0, 0, 1.0]), d_up, d_low)
-            if ru is None:  # 팔이 거의 펴져 굽힘면이 없으면 직전 굽힘 방향 사용
-                ru = align(self.rest_dir(f'{side}UpperArm', f'{side}LowerArm'), np.array([0, 0, 1.0]), d_up,
-                           self.prev_bend.get(side, np.array([0, 0, 1.0])))
-            else:
-                self.prev_bend[side] = d_low - np.dot(d_low, unit(d_up)) * unit(d_up)
-            local[f'{side}UpperArm'] = parent.T @ ru
-            world[f'{side}UpperArm'] = ru
-            # 아래팔: 방향 + 엄지 쪽 축(회내/회외)
-            thumb_side = h[5] - h[17]
-            rl = align(self.rest_dir(f'{side}LowerArm', f'{side}Hand'), self.thumb_side_rest(side), d_low, thumb_side)
-            if rl is None:
-                rl = from_to(self.rest_dir(f'{side}LowerArm', f'{side}Hand'), d_low) @ ru
-            local[f'{side}LowerArm'] = ru.T @ rl
-            world[f'{side}LowerArm'] = rl
-            # 손: 손목→중지 MCP + 엄지 쪽 축
-            rh = align(self.rest_dir(f'{side}Hand', f'{side}MiddleProximal'), self.thumb_side_rest(side),
-                       h[9] - h[0], thumb_side)
-            if rh is None:
-                rh = rl
-            local[f'{side}Hand'] = rl.T @ rh
-            world[f'{side}Hand'] = rh
+                self.cur_h[side], self.cur_parent = h, parent
+                d_up, d_low = self.solve_arm(side, rc, p_sho, p_elb, p_wri, ov)
+            ru, rl, rh = self.set_arm(side, parent, d_up, d_low, h, local, world)
+            if self.safety and self.ik_origin is not None:
+                # 손 방향 우선: 손목을 범위 밖으로 젖혀야 하는 프레임은 팔꿈치를 더 굽혀 아래팔을 손 쪽으로 세운다(손목 위치가 바뀜)
+                d_low2 = self.hand_priority(side, parent, d_up, d_low, h, local)
+                if d_low2 is not None:
+                    d_low = d_low2
+                    ru, rl, rh = self.set_arm(side, parent, d_up, d_low, h, local, world)
+                    self.targets[side] = self.shoulder_pos(rc, side) + d_up + d_low
             # 손가락: 각 마디 방향을 부모 좌표계로 옮겨 최소 회전(굽힘+벌림)
             for finger, ids in FINGERS.items():
                 parent_w = rh
@@ -325,6 +760,26 @@ class Retargeter:
                     local[bone] = lq
                     parent_w = parent_w @ lq
                     world[bone] = parent_w
+            if self.safety:
+                self.limit_arm(side, local)
+                if self.torso is not None:
+                    # 돌림각을 골라도 위팔(팔꿈치 쪽)이 몸통을 뚫는 프레임(B '화장실' 89프레임, 모두 위팔): 위팔을 바깥으로 민다.
+                    # 아래팔·손 관통은 retarget()의 손목 이동 반복이 맡으므로 여기서는 위팔 표본만 본다.
+                    # 세 번째 패스는 두 번째 패스의 밀어내기 회전을 시간 평활한 값(push_fixed)을 먼저 적용하고 남은 관통만 더 민다
+                    wu0 = rc @ local[f'{side}UpperArm']
+                    if self.push_fixed is not None:
+                        local[f'{side}UpperArm'] = rc.T @ matrix_from_rotvec(self.push_fixed[side][self.k]) @ wu0
+                    self.clamped['upper_push'] += self.push_out_of_torso(side, local, parts=('upper',)) > 0
+                    self.push_log[side][self.k] = rotvec_from_matrix(rc @ local[f'{side}UpperArm'] @ wu0.T)
+            w = float(self.rest_w.get(side, 0.0))
+            if w > 1e-3 and self.rest_pose:  # 손을 내려 쉬는 구간: 앱 기본 자세(팔 내림)로 섞는다
+                for name in [n for n in local if n.startswith(side)]:
+                    local[name] = AS.slerp_mat(local[name], self.rest_pose.get(name, np.eye(3)), w)
+                if self.safety and self.torso is not None and w < 1 - 1e-3:
+                    # 섞는 중간 자세는 손목 목표·돌림각 선택을 거치지 않아 팔꿈치 안쪽이 몸통을 뚫을 수 있다 → 따로 검사
+                    self.clamped['blend_push'] += self.push_out_of_torso(side, local) > 0
+            if self.safety or w > 1e-3:
+                self.side_world(side, local, world)
         return local, world
 
 
@@ -457,6 +912,106 @@ def head_offsets(body, hands: dict[str, np.ndarray], rest: dict, landmarks: dict
     return out, weight, k
 
 
+def face_anchor_targets(frames_kp: list, body, hands: dict, rest: dict, face_lm: dict, signer_origin, scale: float,
+                        rest_w=None) -> dict:
+    """몸 부위(얼굴) 기준 손 위치. nikl_to_lift.face_anchors가 프레임마다 적은 [기준점, 손 점 j, dx, dy, 가중치, 닿음]으로
+    아바타 얼굴의 같은 기준점(arm_safety.avatar_face_landmarks, VRM 메시에서 잼)에서 같은 어깨폭 비율만큼 떨어진 목표를 만든다.
+    - x·y: 아바타 기준점 + (dx, -dy) × 아바타 어깨폭 (영상 y는 아래가 +, 아바타 y는 위가 +)
+    - 깊이: 닿음이면 아바타 얼굴 표면(기준점 z + HEAD_CLEARANCE), 아니면 수어자 손 점의 코 대비 깊이를 몸 비율로 옮긴 값. 그 사이는 닿음 값으로 섞음
+    반환: side → {'w': (n,), 'j': (n,), 'target': (n,3), 'move': (n,3) 몸 비율 위치에서 목표까지 이동(초기값)}"""
+    asw = float(np.linalg.norm(rest['leftUpperArm'] - rest['rightUpperArm']))
+    av_origin = (rest['leftUpperArm'] + rest['rightUpperArm']) / 2
+    n = len(frames_kp)
+    out = {}
+    for si, side in enumerate(('left', 'right')):
+        w, t, j = np.zeros(n), np.zeros(n), np.zeros(n, int)
+        tgt, move = np.zeros((n, 3)), np.zeros((n, 3))
+        for k, f in enumerate(frames_kp):
+            a = (f.get('anchor') or {}).get(side)
+            if not a or a[0] not in face_lm:
+                continue
+            name, jj, dx, dy, ww, tt = a
+            A = face_lm[name]
+            q = hands[side][k][int(jj)]
+            z_body = face_lm['nose'][2] + (q[2] - body[k][B_NOSE][2]) * scale
+            T = np.array([A[0] + dx * asw, A[1] - dy * asw, tt * (A[2] + HEAD_CLEARANCE) + (1 - tt) * z_body])
+            w[k] = ww * (1.0 - (float(rest_w[k, si]) if rest_w is not None else 0.0))
+            t[k] = tt * w[k]
+            j[k], tgt[k] = int(jj), T
+            move[k] = T - (av_origin + (q - signer_origin) * scale)
+        out[side] = {'w': w, 't': t, 'j': j, 'target': tgt, 'move': move}
+    return out
+
+
+CONTACT_PIVOT_MAX_DEG = 75.0  # 접촉점 둘레로 손을 세우는 최대 각(넘는 몫은 예전처럼 손 전체를 앞으로 옮김)
+CONTACT_PIVOT_STEP_DEG = 2.5
+
+
+def contact_pivot(rt: 'Retargeter', anchor: dict, hands: dict, a: int, b: int, body_front: 'BodyFront',
+                  clearance: float, sigma: float) -> dict:
+    """얼굴 접촉 동작에서 손목이 몸 안에 들어가는 프레임은 접촉점(손 점 j)을 축으로 손을 뒤로 젖혀 손목을 몸 앞으로 뺀다.
+    아바타 턱(z≈0.055m)이 가슴 앞면(z≈0.10~0.13m)보다 뒤에 있어, 수어자 손 방향 그대로 접촉점을 턱에 두면 손목이 가슴 속에
+    들어간다(실측 '괜찮다' C: 손목 목표 z 0.01~0.05m). 예전에는 escape()가 손 전체를 앞으로 약 14.5cm 옮겨 손가락 끝이 턱 앞
+    16~21cm에 떠 있었고, 두드림마다 앞뒤·옆 이동량이 달라 빗겨 치는 것처럼 보였다.
+    접촉 위치(수위)는 엄격히 지키고 손 기울기(수향의 사선 각도)는 덜 엄격하다는 판단(「한국수어 문법」(2021) p.44, p.59)에 따라,
+    위치를 지키고 기울기를 바꾼다. 수어자 손 21점을 손목 기준으로 돌린다(손가락 모양은 그대로, 손 방향만 바뀜).
+    - 축: 손목→접촉점 벡터 v와 뒤쪽(-Z)이 이루는 면의 법선 → v가 뒤로 젖혀져 손목 W = T - Rv가 앞으로 나온다
+    - 각: 손목과 손 점이 몸 앞면 + clearance + 아래팔 반지름 앞에 오는 가장 작은 각(최대 CONTACT_PIVOT_MAX_DEG)
+    - 시간: 회전 벡터를 smooth_keep으로 평활(필요량보다 작아지지 않게) → 두드림마다 손 기울기가 바뀌지 않음
+    hands(촬영자 몸통 좌표, (전체 프레임,21,3))를 제자리에서 고친다. 반환: 손별 최대 각(도)과 젖힌 프레임 수"""
+    margin = clearance + AS.R_FORE  # 손목 둘레(아래팔 반지름)까지 escape() 간격 밖에 두어야 escape가 손을 다시 밀지 않음
+    n = b - a + 1
+    out = {}
+    for s in ('left', 'right'):
+        need = np.zeros((n, 3))
+        an = anchor[s]
+        for k in range(n):
+            w = float(an['w'][k])
+            if w <= 1e-3:
+                continue
+            h = hands[s][a + k]
+            rh = align(rt.rest_dir(f'{s}Hand', f'{s}MiddleProximal'), rt.thumb_side_rest(s), h[9] - h[0], h[5] - h[17])
+            if rh is None:
+                continue
+            off = rt.avatar_hand_offsets(s, h, rh)
+            j = int(an['j'][k])
+            T = an['target'][k]
+            v = off[j]
+            # 축은 손목 굽힘·폄 축(손의 엄지 쪽 가로축). 뒤쪽(-Z)으로 젖히는 축을 쓰면 손 방향에 따라 손목 옆 치우침(노뼈 쪽 20°)이
+            # 되어 limit_arm이 잘라 버렸다(실측 '괜찮다' C: 계획한 기울기가 잘려 손끝이 턱 앞 11~15cm에 남음)
+            hd = unit(h[9] - h[0])
+            ts = h[5] - h[17]
+            axis = unit(ts - np.dot(ts, hd) * hd)
+            if np.linalg.norm(axis) < 0.5:
+                continue
+            # 손목이 앞(+Z)으로 나오는 쪽으로 돈다
+            if (T - AS.axis_angle(axis, 0.1) @ v)[2] < (T - AS.axis_angle(axis, -0.1) @ v)[2]:
+                axis = -axis
+
+            def deficit(th):
+                R = AS.axis_angle(axis, th)
+                W = T - R @ v
+                # 손목과 손바닥 가운데(손목→중지 뿌리 절반)만 본다. 손가락은 얼굴에 닿아야 하므로 검사하지 않는다
+                pts = (W, W + 0.5 * R @ off[9])
+                return max(body_front.front(p[0], p[1]) + margin - p[2] for p in pts)
+            if deficit(0.0) <= 0:
+                continue
+            th = 0.0
+            lim = np.radians(CONTACT_PIVOT_MAX_DEG)
+            while th < lim and deficit(th) > 0:
+                th = min(lim, th + np.radians(CONTACT_PIVOT_STEP_DEG))
+            need[k] = axis * th * w
+        sm = smooth_keep(need, sigma) if need.any() else need
+        for k in range(n):
+            if np.linalg.norm(sm[k]) < 1e-4:
+                continue
+            h = hands[s][a + k]
+            hands[s][a + k] = h[0] + (h - h[0]) @ matrix_from_rotvec(sm[k]).T
+        out[s] = {'max_deg': round(float(np.degrees(np.linalg.norm(sm, axis=1).max())), 1),
+                  'frames': int((np.linalg.norm(sm, axis=1) > np.radians(1)).sum())}
+    return out
+
+
 def morpheme_range(kp: dict, morpheme: dict | None, fps: float, pad_sec=0.2, max_len_diff=0.1):
     """같은 촬영본(단어ID+촬영자+카메라) 형태소의 수어 구간으로 자를 프레임 범위.
     키포인트 길이와 형태소 영상 길이 차이가 max_len_diff초를 넘으면 시간축이 어긋났다고 보고 None.
@@ -477,11 +1032,19 @@ def morpheme_range(kp: dict, morpheme: dict | None, fps: float, pad_sec=0.2, max
 
 def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=True,
              forward=0.05, clearance=0.025, body_front: BodyFront | None = None, morpheme: dict | None = None,
-             pad_sec: float = 0.2, head: bool = True):
+             pad_sec: float = 0.2, head: bool = True, safety: bool = True,
+             torso: 'AS.Torso | None' = None, rest_pose: dict | None = None):
     """forward: 손 목표를 항상 앞(+Z)으로 미는 기본량(m). clearance: 몸 앞면과 최소 간격(m).
     촬영자 손 깊이를 어깨폭 비율로 줄이면 셔츠를 포함해 두꺼운 아바타 몸통(앞면 z≈0.13) 안에 손이 들어가므로
-    손 목표를 카메라 쪽으로 옮겨 아래팔·손가락이 몸 앞면 + clearance 앞에 오도록 한다."""
+    손 목표를 카메라 쪽으로 옮겨 아래팔·손가락이 몸 앞면 + clearance 앞에 오도록 한다.
+    safety(기본 켬, IK일 때): 관절 범위·팔꿈치 돌림각·쉼 자세 섞기, 팔 길이 비율로 어깨→손목 거리 축척,
+    몸통 단면(옆·뒤 포함)·두 팔 사이 관통을 손목 목표 이동으로 해소. torso·rest_pose는 없으면 아바타에서 읽는다."""
     body, left, right, stats = prepare(kp, sigma)
+    rest_w_all = stats.pop('_rest_w')
+    safety = bool(safety and ik)
+    if safety:
+        torso = torso or AS.Torso.from_vrm()
+        rest_pose = rest_pose if rest_pose is not None else AS.load_rest_pose()
     fps = float(kp.get('fps', 30))
     mr = morpheme_range(kp, morpheme, fps, pad_sec=pad_sec) if trim else None
     if mr:  # 같은 촬영본의 형태소 구간(앞뒤 0.2초 여유)
@@ -498,7 +1061,25 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
     base_shoulder = np.median(body[:, B_LSHO] - body[:, B_RSHO], axis=0)
     origin = np.median((body[:, B_LSHO] + body[:, B_RSHO]) / 2, axis=0)
     scale = float(np.linalg.norm(rest['leftUpperArm'] - rest['rightUpperArm'])) / stats['shoulder_width_m']
-    stats.update({'ik': ik, 'avatar_scale': round(scale, 4), 'signer_origin': origin})
+    rest_w = rest_w_all[a:b + 1]
+    reach_scale = {}
+    if safety:
+        # 팔별 거리 축척(아바타 팔 길이 / 수어자 팔 길이): Retargeter.solve_arm이 어깨→손목 '거리'에만 쓴다.
+        # 팔이 짧은 수어자를 어깨폭으로만 줄이면 팔이 긴 아바타는 손목이 어깨에 너무 가까워 팔꿈치를 과하게 접는다
+        # (팔꿈치가 들리고 위팔이 소매 밖으로 나오는 원인). 방향·두 손 위치 관계는 어깨폭 축척 그대로 둔다.
+        av_arm = float(np.linalg.norm(rest['leftLowerArm'] - rest['leftUpperArm'])
+                       + np.linalg.norm(rest['leftHand'] - rest['leftLowerArm']))
+        lens = []
+        for k_s, (sho, elb), h in ((0, (B_LSHO, B_LELB), left), (1, (B_RSHO, B_RELB), right)):
+            act = rest_w_all[:, k_s] < 0.5
+            if act.sum() < 10:
+                act = np.ones(len(body), bool)
+            L = np.linalg.norm(body[act, elb] - body[act, sho], axis=1) + np.linalg.norm(h[act, 0] - body[act, elb], axis=1)
+            lens.append(float(np.median(L)))
+        reach_scale = {s: float(av_arm / L) for s, L in zip(('left', 'right'), lens)}
+        stats.update({'shoulder_scale': round(scale, 4), 'signer_arm_m': [round(x, 3) for x in lens],
+                      'reach_scale': {s: round(v, 4) for s, v in reach_scale.items()}})
+    stats.update({'ik': ik, 'avatar_scale': round(scale, 4), 'signer_origin': origin, 'safety': safety})
     n = b - a + 1
     offsets = {s: np.zeros((n, 3)) for s in ('left', 'right')}
     head_off = {s: np.zeros((n, 3)) for s in ('left', 'right')}
@@ -511,14 +1092,97 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
         stats['head_scale'] = [round(float(v), 3) for v in hk]
         stats['head_offset_cm'] = {s: round(float(np.linalg.norm(v, axis=1).max()) * 100, 1) for s, v in head_off.items()}
         stats['head_frames'] = {s: int((v > 0.5).sum()) for s, v in head_w.items()}
-    outward = {'left': 1.0, 'right': -1.0}  # 아바타 왼손은 +X, 오른손은 -X가 몸 바깥쪽
+    # 몸 부위 기준 손 위치(얼굴 접촉): safety일 때만. Retargeter.contact_override가 프레임마다 손목 목표를 정한다.
+    # 얼굴 기준 가중치만큼 기본 앞 이동을 빼고 얼굴 근처 간격(HEAD_CLEARANCE)을 쓴다(head_w와 같은 취급)
+    sl = slice(a, b + 1)
+    anchor = None
+    if safety:
+        face_lm = AS.avatar_face_landmarks()
+        anchor = face_anchor_targets(kp['frames'][a:b + 1], body[sl], {'left': left[sl], 'right': right[sl]}, rest,
+                                     face_lm, origin, scale, rest_w)
+        for s in ('left', 'right'):
+            head_w[s] = np.maximum(head_w[s], anchor[s]['w'])
+        stats['anchor_frames'] = {s: int((anchor[s]['w'] > 0.5).sum()) for s in ('left', 'right')}
+        # 얼굴 기준 손목 목표를 미리 프레임마다 계산해 시간 평활한다. 접촉 손 점(j)·기준점이 프레임마다 바뀌면
+        # 아바타 손 크기 차이 때문에 손목 목표가 튀어 아래팔 각가속도가 커졌다('괜찮다' C 895→1353°/s²)
+        rt0 = Retargeter(rest, chest_weight, origin, scale, safety=True)
+        ov_sig = max(1.0, SWIVEL_SMOOTH_SEC * fps)
+        if body_front is not None:
+            left, right = left.copy(), right.copy()
+            pivot = contact_pivot(rt0, anchor, {'left': left, 'right': right}, a, b, body_front, clearance, ov_sig)
+            stats['contact_pivot_deg'] = pivot
+        for s in ('left', 'right'):
+            Wk, wk = np.zeros((n, 3)), np.zeros(n)
+            hs = left if s == 'left' else right
+            for k, i in enumerate(range(a, b + 1)):
+                rt0.aim = {s: (int(anchor[s]['j'][k]), anchor[s]['target'][k], float(anchor[s]['w'][k]), 0.0)}
+                r = rt0.contact_override(s, hs[i], {}, {})
+                if r is not None:
+                    Wk[k], wk[k] = r
+            if (wk > 1e-3).any():
+                ok = np.where(wk > 1e-3)[0]
+                for k in range(n):  # 가중치 0인 프레임은 가장 가까운 유효 목표로 채워 평활이 끌려가지 않게
+                    if wk[k] <= 1e-3:
+                        Wk[k] = Wk[ok[np.abs(ok - k).argmin()]]
+                Wk = smooth(Wk, ov_sig)
+            anchor[s]['W'], anchor[s]['w_ov'] = Wk, wk
+    outward ={'left': 1.0, 'right': -1.0}  # 아바타 왼손은 +X, 오른손은 -X가 몸 바깥쪽
+
+    fps_sig = max(1.0, SWIVEL_SMOOTH_SEC * fps)  # 돌림각·보정량 시간 평활 sigma(프레임)
+    base_fwd = {s: np.zeros((n, 3)) for s in ('left', 'right')}  # 기본 앞 이동(아래 몸 앞면 보정 때 채움)
+    clamp_stats = {}
 
     def run():
-        rt = Retargeter(rest, chest_weight, origin if ik else None, scale)
+        rt = Retargeter(rest, chest_weight, origin if ik else None, scale, safety=safety, torso=torso,
+                        rest_pose=rest_pose)
+        rt.reach_scale = reach_scale
+        out = one(rt)
+        if safety:  # 첫 패스에서 고른 돌림각(이어지게 펼친 값)을 가우시안 평활 후 고정해 다시 푼다(튐 방지).
+            # 평활 때문에 관통이 다시 생기는 프레임은 pick_swivel 두 번째 패스가 ±30° 안에서 다시 고른다
+            fixed = {}
+            for s in ('left', 'right'):
+                ph = np.array(rt.swivel_log[s] or [0.0] * n)
+                fixed[s] = smooth(ph[:, None], fps_sig)[:, 0]
+            rt2 = Retargeter(rest, chest_weight, origin, scale, safety=True, torso=torso, rest_pose=rest_pose)
+            rt2.swivel_fixed = fixed
+            rt2.reach_scale = reach_scale
+            out = one(rt2)
+            # 세 번째 패스: 두 번째 패스에서 프레임마다 켜졌다 꺼진 보정(돌림각 재선택, 위팔 밀어내기, 손 방향 우선)을
+            # smooth_keep으로 시간 평활해 고정하고 다시 푼다(아래팔 각가속도 튐 방지). 남은 위팔 관통만 프레임별로 더 민다
+            nb = len(fixed['left'])
+            sw3, pr3, hp3 = {}, {}, {}
+            for s in ('left', 'right'):
+                used = np.array([rt2.swivel_used[s].get(k, fixed[s][k]) for k in range(nb)])
+                sw3[s] = fixed[s] + smooth_keep(used - fixed[s], fps_sig)
+                pr3[s] = smooth_keep(np.array([rt2.push_log[s].get(k, np.zeros(3)) for k in range(nb)]), fps_sig)
+                hp3[s] = smooth_keep(np.array([rt2.hp_log[s].get(k, np.zeros(3)) for k in range(nb)]), fps_sig)
+            rt3 = Retargeter(rest, chest_weight, origin, scale, safety=True, torso=torso, rest_pose=rest_pose)
+            rt3.swivel_fixed, rt3.swivel_strict, rt3.push_fixed, rt3.hp_fixed = sw3, True, pr3, hp3
+            rt3.reach_scale = reach_scale
+            out = one(rt3)
+            clamp_stats.clear()
+            clamp_stats.update(rt3.clamped)
+            clamp_stats['override_frames'] = int(rt3.override_log['frames'])
+            # 돌림각 범위(원본 3D 굽힘면 기준, 도). 0에서 멀수록 원본 3D 팔꿈치와 다르게(정면 2D·관통 회피 쪽으로) 놓음
+            clamp_stats['swivel_range_deg'] = {s: [round(float(np.degrees(v.min())), 1), round(float(np.degrees(v.max())), 1)]
+                                               for s, v in sw3.items()}
+            clamp_stats['hand_priority_max_deg'] = {s: round(float(np.degrees(np.linalg.norm(v, axis=1).max())), 1)
+                                                    for s, v in hp3.items()}
+        return out
+
+    def one(rt):
         out, prev_q = [], {}
         for k, i in enumerate(range(a, b + 1)):
+            rt.k = k
+            rt.rest_w = {'left': float(rest_w[k, 0]), 'right': float(rest_w[k, 1])}
             rt.forward = {s: offsets[s][k].copy() for s in offsets}
             rt.head = {s: head_off[s][k] for s in head_off}
+            if anchor is not None:
+                rt.aim = {s: (int(anchor[s]['j'][k]), anchor[s]['target'][k], float(anchor[s]['w'][k]), float(anchor[s]['t'][k]))
+                          for s in ('left', 'right')}
+                rt.ov_fixed = {s: (anchor[s]['W'][k], float(anchor[s]['w_ov'][k])) for s in ('left', 'right')}
+            rt.head_w = {s: float(head_w[s][k]) for s in head_w}
+            rt.base_forward = {s: base_fwd[s][k] for s in base_fwd}
             local, world = rt.frame(body[i], {'left': left[i], 'right': right[i]}, base_shoulder)
             bones = {}
             for name, m in local.items():
@@ -551,6 +1215,157 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
                 return np.array([outward[s] * dx, 0, 0])
         return np.array([0, 0, dz])
 
+    # arm_points() 결과에서 손 점 번호(hand21) → 표본 번호
+    hand_pt = {ids[0]: 3 + 4 * fi for fi, ids in enumerate(FINGERS.values())}
+    hand_pt.update({ids[k + 1]: 3 + 4 * fi + k + 1 for fi, ids in enumerate(FINGERS.values()) for k in range(3)})
+    CONTACT_ITERS = 3
+
+    # 되먹임으로 W를 처음 값에서 옮길 수 있는 최대량(m, x·y·z). 관통 해소(escape)와 맞서 둘 다 커지는 것을 막는다
+    # (제한 없이 번갈아 맞추면 '괜찮다' C에서 W가 뒤로 43cm, 앞 이동이 55cm까지 커지며 발산함을 확인)
+    CONTACT_SHIFT_MAX = np.array([0.06, 0.06, 0.12])
+
+    def contact_step(frames, mask=(1.0, 1.0, 1.0)) -> bool:
+        """close_contact의 한 걸음: 접촉점 오차(mask 성분만)만큼 W를 옮긴다(다시 풀지는 않음). 옮겼으면 True"""
+        moved = False
+        for s in ('left', 'right'):
+            an = anchor[s]
+            tt = an['t']
+            if not (tt > 0.05).any():
+                continue
+            an.setdefault('W0', an['W'].copy())
+            err = np.zeros((n, 3))
+            for k, fr in enumerate(frames):
+                if tt[k] <= 0.05:
+                    continue
+                p = arm_points(fr['local'], fr['world'], rest, s)[hand_pt[int(an['j'][k])]]
+                err[k] = (an['target'][k] - p) * tt[k] * np.asarray(mask)
+            W = an['W'] + smooth(err, ov_sig)
+            an['W'] = an['W0'] + np.clip(W - an['W0'], -CONTACT_SHIFT_MAX, CONTACT_SHIFT_MAX)
+            moved = True
+        return moved
+
+    def close_contact(frames):
+        """얼굴 접촉 되먹임: 손목 범위 제한·손가락 범위 제한 뒤 실제 접촉점(손 점 j)이 목표 T에서 벗어난 만큼 손목 목표(W)를
+        닿음 가중치(t)만큼 옮겨 다시 푼다(CONTACT_ITERS번). 미리 계산한 W는 수어자 손 방향 그대로를 가정해, 손목 범위가 손 방향을
+        자르면 접촉점이 턱 앞에 떠 있었다. 오차는 시간 평활해 두드림마다 같은 양으로 옮긴다. 남는 관통은 뒤의 escape()가 맡는다"""
+        for _ in range(CONTACT_ITERS):
+            if not contact_step(frames):
+                return frames
+            frames = run()
+        return frames
+
+    def contact_xy_error(frames) -> float:
+        """닿음 가중치 0.5 넘는 프레임에서 접촉점(손 점 j)의 옆·위아래 오차 최댓값(m)"""
+        worst = 0.0
+        for s in ('left', 'right'):
+            an = anchor[s]
+            for k, fr in enumerate(frames):
+                if an['t'][k] > 0.5:
+                    p = arm_points(fr['local'], fr['world'], rest, s)[hand_pt[int(an['j'][k])]]
+                    worst = max(worst, float(np.abs((an['target'][k] - p)[:2]).max()))
+        return worst
+
+    def push_needed(frames) -> float:
+        """이 결과에 관통 해소 이동이 더 필요한 양(m, 0이면 관통 없음). 관통 반복의 resid와 같은 식"""
+        extra = extra_push(frames) if safety else {s: np.zeros((n, 3)) for s in offsets}
+        return max(float(np.abs(np.array([escape(p, s, k) for k, p in enumerate(points(frames, s))]) + extra[s]).max())
+                   for s in offsets)
+
+    CONTACT_POLISH_ITERS = 4
+    CONTACT_POLISH_PUSH_ITERS = 3
+    CONTACT_XY_OK = 0.005
+
+    def push_step(frames) -> float:
+        """관통 반복의 한 걸음: 이 결과에 필요한 손목 이동(offsets)을 구해 시간 평활해 넣는다(다시 풀지는 않음).
+        반환: 더 필요한 이동량 최댓값(m). 1e-6 이하면 offsets를 바꾸지 않는다"""
+        extra = extra_push(frames) if safety else {s: np.zeros((n, 3)) for s in offsets}
+        need = {s: offsets[s] + np.array([escape(p, s, k) for k, p in enumerate(points(frames, s))]) + extra[s]
+                for s in offsets}
+        resid = max(float(np.abs(need[s] - offsets[s]).max()) for s in offsets)
+        if resid <= 1e-6:
+            return resid
+        for s in offsets:
+            # 급격한 튐 방지: 성분별 최대 크기 필터(±3프레임) 후 가우시안 평활(필요량보다 작아지지 않게)
+            m = np.array([need[s][max(0, k - 3):k + 4][np.abs(need[s][max(0, k - 3):k + 4]).argmax(axis=0), [0, 1, 2]]
+                          for k in range(n)])
+            sm = smooth(m, 2.0)
+            offsets[s] = np.where(np.abs(sm) >= np.abs(need[s]), sm, need[s])
+        return resid
+
+    def polish_contact(frames):
+        """관통 반복이 끝난 결과는 마지막 관통 해소 이동만큼 접촉점이 옆·위아래로 밀린 채일 수 있다(되먹임이 한 걸음 늦음).
+        접촉점 옆·위아래 오차가 CONTACT_XY_OK보다 크면 그 오차만큼 손목 목표를 더 옮겨 다시 푼다. 옮긴 탓에 관통이 새로 생기면
+        관통 해소 이동을 CONTACT_POLISH_PUSH_ITERS번까지 더 구해 푼 뒤(예전에는 관통이 조금이라도 생기면 바로 버려, 입력이 조금만
+        달라져도 마무리가 되다 말다 했다: '괜찮다' C 접촉점 옆 오차 0.6cm ↔ 1.4cm), 관통이 없고 오차가 줄어든 결과만 받아들인다
+        (앞뒤 거리는 관통 해소가 정한 그대로)."""
+        for _ in range(CONTACT_POLISH_ITERS):
+            e0 = contact_xy_error(frames)
+            if e0 <= CONTACT_XY_OK:
+                break
+            keep_W = {s: anchor[s]['W'].copy() for s in offsets}
+            keep_off = {s: offsets[s].copy() for s in offsets}
+            keep_clamp = dict(clamp_stats)
+            contact_step(frames, (1.0, 1.0, 0.0))
+            cand = run()
+            for _ in range(CONTACT_POLISH_PUSH_ITERS):
+                if push_step(cand) <= 1e-6:
+                    break
+                cand = run()
+            if push_needed(cand) > 1e-6 or contact_xy_error(cand) >= e0:
+                for s in offsets:
+                    anchor[s]['W'] = keep_W[s]
+                    offsets[s] = keep_off[s]
+                clamp_stats.clear()
+                clamp_stats.update(keep_clamp)
+                break
+            frames = cand
+        return frames
+
+    mover_memo: dict[int, str] = {}
+
+    def extra_push(frames):
+        """safety 전용 추가 손목 이동(m): (1) 몸 앞면 격자가 못 보는 옆·뒤 몸통 관통(아래팔·손),
+        (2) 두 팔 캡슐 겹침(앞쪽에 있는 팔을 겹친 방향으로 밀어냄). 쉼 가중치만큼 줄인다."""
+        out = {s: np.zeros((n, 3)) for s in ('left', 'right')}
+        for k, fr in enumerate(frames):
+            ch = {s: AS.chain(fr['local'], rest, s) for s in ('left', 'right')}
+            for s in ('left', 'right'):
+                if rest_w[k, 0 if s == 'left' else 1] > 0.95:
+                    continue
+                pts, rad, part = AS.arm_samples(ch[s])
+                sel = [j for j, p_ in enumerate(part) if p_ != 'upper']
+                fp = [pts[j] for j in sel]
+                if body_front is not None and penetration(np.array(fp), body_front) > 0:
+                    continue  # 앞면 관통은 escape()가 처리
+                d, o = torso.max_depth(fp, [rad[j] for j in sel])
+                if d > AS.CONTACT_TOL * 0.5 and o is not None:
+                    push = o * (d - AS.CONTACT_TOL * 0.5 + 0.005)
+                    # 얼굴 접촉 프레임(닿음 tc)은 접촉점의 옆·위아래를 되먹임(contact_step)이 지키므로 옆으로 민 몫은 되먹임이
+                    # 되돌리고, 둘이 맞서다 되먹임 한도(CONTACT_SHIFT_MAX)에서 멈춰 접촉점이 옆으로 벗어난 채 남았다
+                    # (실측 '괜찮다' C: 옆 밀기 11~13cm ↔ 되먹임 6cm 한도, 새끼손가락 끝이 턱 옆 5~6cm). 몸 앞쪽 절반에서 난
+                    # 관통이면 닿음 가중치만큼 같은 양을 앞(+Z)으로 민다(앞뒤는 관통 해소가 정하고 옆·위아래는 접촉이 정함)
+                    tc = float(anchor[s]['t'][k]) if anchor is not None else 0.0
+                    if tc > 0.05 and o[2] > 0.2:
+                        push = (1 - tc) * push + tc * np.array([0.0, 0.0, float(np.linalg.norm(push))])
+                    out[s][k] += push
+            pen, info = AS.arm_arm(ch['left'], ch['right'])
+            if pen > AS.CONTACT_TOL * 0.5 and info:
+                # 앞(+Z)에 있는 쪽 팔을 상대 팔에서 멀어지는 방향으로. 그 쪽 겹친 부위가 위팔이면 반대 팔을 민다
+                # 반복 보정 중 미는 팔이 번갈아 바뀌면 수렴하지 않으므로 프레임별로 처음 고른 팔을 기억한다
+                mover = mover_memo.setdefault(k, 'left' if info['cl'][2] >= info['cr'][2] else 'right')
+                if info[mover] == 'upper':
+                    mover = 'right' if mover == 'left' else 'left'
+                if info[mover] == 'upper':
+                    continue
+                nrm = unit(info['cl' if mover == 'left' else 'cr'] - info['cr' if mover == 'left' else 'cl'])
+                if np.linalg.norm(nrm) < 0.5:
+                    nrm = np.array([0, 0, 1.0])
+                par = info['s'] if mover == 'left' else info['t']  # 겹친 점의 선분 위치(0=시작)
+                lever = 1.0 if info[mover] == 'hand' else max(par, 0.4)
+                w_m = 1 - rest_w[k, 0 if mover == 'left' else 1]
+                out[mover][k] += nrm * (pen - AS.CONTACT_TOL * 0.5 + 0.006) / lever * w_m
+        return out
+
     frames = run()
     if ik and body_front is not None:
         before = {s: np.array([penetration(p, body_front) for p in points(frames, s)]) for s in offsets}
@@ -558,26 +1373,49 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
         for s in offsets:
             # 손·팔을 기본적으로 조금 더 앞으로. 얼굴 근처 손은 얼굴에 닿아야 하므로 빼지 않음(관통은 아래에서 별도 방지)
             offsets[s][:, 2] = forward * (1 - head_w[s])
+            base_fwd[s][:, 2] = offsets[s][:, 2]
         frames = run()
-        for _ in range(4):  # 손을 옮기면 아래팔 각도도 바뀌므로 남은 관통을 반복 보정
-            done = True
+        if anchor is not None:
+            frames = close_contact(frames)
+        # 손을 옮기면 아래팔 각도·돌림각 선택도 바뀌므로 남은 관통을 반복 보정.
+        # 돌림각 선택이 바뀌며 두 팔 겹침 보정이 진동할 수 있어(합성 X자 교차에서 확인), 남은 보정량이 가장 작았던 결과를 쓴다
+        best = None
+        n_iter = 12 if safety else 4
+        for it in range(n_iter + 1):
+            extra = extra_push(frames) if safety else {s: np.zeros((n, 3)) for s in offsets}
+            need = {s: offsets[s] + np.array([escape(p, s, k) for k, p in enumerate(points(frames, s))]) + extra[s]
+                    for s in offsets}
+            resid = max(float(np.abs(need[s] - offsets[s]).max()) for s in offsets)
+            if best is None or resid < best[0]:
+                best = (resid, frames, {s: v.copy() for s, v in offsets.items()}, dict(clamp_stats),
+                        {s: anchor[s]['W'].copy() for s in offsets} if anchor is not None else None)
+            if resid <= 1e-6 or it == n_iter:
+                break
             for s in offsets:
-                need = offsets[s] + np.array([escape(p, s, k) for k, p in enumerate(points(frames, s))])
-                if np.abs(need - offsets[s]).max() > 1e-6:
-                    done = False
                 # 급격한 튐 방지: 성분별 최대 크기 필터(±3프레임) 후 가우시안 평활(필요량보다 작아지지 않게)
-                m = np.array([need[max(0, k - 3):k + 4][np.abs(need[max(0, k - 3):k + 4]).argmax(axis=0), [0, 1, 2]]
+                m = np.array([need[s][max(0, k - 3):k + 4][np.abs(need[s][max(0, k - 3):k + 4]).argmax(axis=0), [0, 1, 2]]
                               for k in range(n)])
                 sm = smooth(m, 2.0)
-                offsets[s] = np.where(np.abs(sm) >= np.abs(need), sm, need)
-            if done:
-                break
+                offsets[s] = np.where(np.abs(sm) >= np.abs(need[s]), sm, need[s])
+            if anchor is not None:  # 관통 해소 이동이 접촉점을 옆·위아래로 옮긴 만큼 다시 되먹임(앞뒤는 escape가 정함)
+                contact_step(frames, (1.0, 1.0, 0.0))
             frames = run()
+        _, frames, best_off, best_clamp, best_W = best
+        offsets.update(best_off)
+        clamp_stats.clear()
+        clamp_stats.update(best_clamp)
+        if best_W is not None:
+            for s in offsets:
+                anchor[s]['W'] = best_W[s]
+            frames = polish_contact(frames)
         after = {s: np.array([penetration(p, body_front) for p in points(frames, s)]) for s in offsets}
         stats['penetration_after_cm'] = {s: round(float(v.max()) * 100, 2) for s, v in after.items()}
         stats['forward_offset_cm'] = {s: [round(float(v[:, 2].min()) * 100, 1), round(float(v[:, 2].max()) * 100, 1)]
                                       for s, v in offsets.items()}
         stats['outward_offset_cm'] = {s: round(float(np.abs(v[:, 0]).max()) * 100, 1) for s, v in offsets.items()}
+    if safety:
+        stats['safety_clamped'] = dict(clamp_stats)
+        stats['rest_frames'] = {s: int((rest_w[:, j] > 0.5).sum()) for j, s in enumerate(('left', 'right'))}
     stats.update({'trim_frames': [kp['frames'][a]['i'], kp['frames'][b]['i']], 'total_frames': len(body), 'fps': fps})
     return frames, (body[a:b + 1], left[a:b + 1], right[a:b + 1]), stats
 
@@ -671,31 +1509,6 @@ def evaluate(frames, src, rest, stats=None) -> dict:
     return res
 
 
-def evaluate_legacy(kp: dict, rest: dict, frame_ids: list[int]) -> dict:
-    """기존 import-extsrc-sample.py의 make_pose 결과를 같은 기준(카메라→아바타 축)으로 평가"""
-    spec = importlib.util.spec_from_file_location('legacy_import', ROOT / 'scripts/import-extsrc-sample.py')
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    by_i = {f['i']: f for f in kp['frames']}
-    ids = kp.get('body_joint_ids', list(range(15)))
-    per = []
-    for i in frame_ids:
-        f = by_i[i]
-        pose = [0.0] * 100
-        for slot, j in enumerate(ids):
-            pose[j * 4:j * 4 + 4] = [*f['body'][slot], 1.0]
-        flat = lambda pts: [v for q in pts for v in (*q, 1.0)]
-        raw = {'people': {'pose_keypoints_3d': pose, 'hand_left_keypoints_3d': flat(f['left']),
-                          'hand_right_keypoints_3d': flat(f['right'])}}
-        bones = mod.make_pose(raw)
-        local = {k: matrix_from_quat(v) for k, v in bones.items()}
-        fk = fk_world_dirs(local, rest)
-        body = to_avatar_axes(f['body'])
-        sd = source_dirs(body, to_avatar_axes(f['left']), to_avatar_axes(f['right']))
-        per.append({n: angle_deg(fk[n], sd[n]) for n in sd})
-    return error_summary(per)
-
-
 # ---------------------------------------------------------------- 출력
 def build_clip(kp: dict, frames, stats, label: str | None, step: int = 1, skeleton_url: str | None = None) -> dict:
     fps = stats['fps']
@@ -707,13 +1520,13 @@ def build_clip(kp: dict, frames, stats, label: str | None, step: int = 1, skelet
     item = kp['item']
     return {
         'format': 'sueon-keyframes/v1',
-        'motion_id': f"EXTSRC-{kp['actor']}-{item}",
+        'motion_id': f"RETARGET-{kp['actor']}-{item}",
         'kind': 'test',
-        'label': f"{label or item} · 외부 데이터 {kp['take']} 3D 키포인트 리타기팅 (정확도 미검증)",
+        'label': f"{label or item} · {kp['take']} 3D 키포인트 리타기팅 (정확도 미검증)",
         'space': 'vrm-normalized-humanoid',
         'duration': keyframes[-1]['t'],
-        'source': (f"외부 데이터 수어 영상(데이터셋 103) {kp['take']} 3D 키포인트 → scripts/retarget_vrm.py 수학적 리타기팅. "
-                   '한국수어 의미·손형 정확성 미검증, 재배포 권한 미확인'),
+        'source': (f"{kp['take']} 3D 키포인트 → scripts/retarget_vrm.py 수학적 리타기팅. "
+                   '한국수어 의미·손형 정확성 미검증'),
         'keyframes': keyframes,
         'retarget': {
             'method': 'sueon-retarget/v2 (방향+보조축 정렬, 손가락 3D, 몸통 정규화)',
@@ -746,20 +1559,6 @@ def skeleton_overlay(src, stats, rest, frame_ids, fps, offsets=None) -> dict:
     }
 
 
-def load_morphemes(src: str, takes: set[str]) -> dict[str, dict]:
-    """필요한 촬영본의 형태소만 읽는다(폴더 또는 ZIP, 압축 해제 없음)."""
-    from extsrc_keypoints import Source, parse_name
-    out = {}
-    if not src or not Path(src).exists():
-        return out
-    source = Source(src)
-    for name in source.names:
-        k = parse_name(name)
-        if k and k.suffix == 'morpheme' and k.take in takes:
-            out[k.take] = source.read_json(name)
-    return out
-
-
 def _skel_frame(r, body, left, right, t, fwd):
     shift = lambda pts, side: [[round(x + fwd[side][0], 4), y, round(z + fwd[side][2], 4)] for x, y, z in pts]
     b = r(body[:9])
@@ -772,25 +1571,21 @@ def _skel_frame(r, body, left, right, t, fwd):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('inputs', nargs='+', help='sueon-keypoints3d/v1 JSON 파일')
-    ap.add_argument('--out-dir', default=str(ROOT / 'public/motions/extsrc_real02'))
-    ap.add_argument('--labels', default=str(ROOT / 'data/extsrc_morphemes.json'), help='단어 ID 표제어 색인')
+    ap.add_argument('--out-dir', required=True, help='결과 폴더')
+    ap.add_argument('--labels', default='', help='단어 ID 표제어 색인(선택)')
     ap.add_argument('--sigma', type=float, default=1.0, help='시간 평활 가우시안 sigma(프레임)')
     ap.add_argument('--no-trim', action='store_true')
     ap.add_argument('--no-ik', action='store_true', help='손목 위치 IK 끄기(관절 방향만 복사)')
     ap.add_argument('--forward', type=float, default=0.05, help='손을 항상 앞으로 미는 기본량(m)')
     ap.add_argument('--clearance', type=float, default=0.025, help='몸 앞면과 아래팔·손가락의 최소 간격(m)')
-    ap.add_argument('--morphemes', default=str(ROOT / 'data/morphemes'),
-                    help='형태소 폴더 또는 외부 데이터 morpheme ZIP. 같은 촬영본 형태소가 있으면 그 구간으로 자름')
     ap.add_argument('--step', type=int, default=1, help='키프레임 간격(1=30fps 전 프레임)')
-    ap.add_argument('--compare-legacy', action='store_true', help='기존 변환식과 정량 비교')
     ap.add_argument('--report', default=str(ROOT / 'reports/retarget_report.json'))
     a = ap.parse_args(argv)
 
     rest = load_rest()
     body_front = BodyFront()
-    morphemes = load_morphemes(a.morphemes, {json.loads(Path(p).read_text(encoding='utf-8'))['take'] for p in a.inputs})
     labels = {}
-    if Path(a.labels).exists():
+    if a.labels and Path(a.labels).is_file():
         labels = {i['word_id']: i['korean'] for i in json.loads(Path(a.labels).read_text(encoding='utf-8'))['items']}
     out_dir = Path(a.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -800,9 +1595,8 @@ def main(argv=None):
         if kp.get('format') != 'sueon-keypoints3d/v1':
             print(f'건너뜀(형식 아님): {path}', file=sys.stderr)
             continue
-        morph = morphemes.get(kp['take'])
         frames, src, stats = retarget(kp, rest, sigma=a.sigma, trim=not a.no_trim, ik=not a.no_ik,
-                                      forward=a.forward, clearance=a.clearance, body_front=body_front, morpheme=morph)
+                                      forward=a.forward, clearance=a.clearance, body_front=body_front)
         name = f"{kp['item'].lower()}_{kp['actor'].lower()}"
         url = f"/motions/{out_dir.name}/{name}.skeleton.json" if out_dir.parent.name == 'motions' else None
         # 문장은 한국어 원문이 없어 수어 gloss 순서를 라벨로 사용(한국어 번역 아님)
@@ -819,8 +1613,6 @@ def main(argv=None):
         # 비교: IK 없이 관절 방향만 복사했을 때(손목 위치 오차가 커짐)
         f0, s0, st0 = retarget(kp, rest, sigma=a.sigma, trim=not a.no_trim, ik=False)
         rep['retarget_error_direction_only'] = evaluate(f0, s0, rest, st0)
-        if a.compare_legacy:
-            rep['retarget_error_legacy'] = evaluate_legacy(kp, rest, ids)
         report[kp['take']] = rep
         v2 = rep['retarget_error_v2']
         wr = (v2['wrist_position_cm']['mean'], rep['retarget_error_direction_only']['wrist_position_cm']['mean'])
@@ -828,10 +1620,6 @@ def main(argv=None):
                 f"손목위치오차 {'IK' if stats['ik'] else '방향복사'} {wr[0]}cm / 방향복사 {wr[1]}cm · "
                 f"손바닥법선 v2 {v2['palm_normal']['mean_deg']}° · 몸통관통(cm) 전 {stats.get('penetration_before_cm')} "
                 f"→ 후 {stats.get('penetration_after_cm')} 전방(cm) {stats.get('forward_offset_cm')} 바깥(cm) {stats.get('outward_offset_cm')}")
-        if a.compare_legacy:
-            lg = rep['retarget_error_legacy']
-            line += (f" / 기존 {lg['palm_normal']['mean_deg']}° · 손가락 v2 {v2['fingers']['mean_deg']}° / 기존 "
-                     f"{lg['fingers']['mean_deg']}° · 엄지 v2 {v2['thumb']['mean_deg']}° / 기존 {lg['thumb']['mean_deg']}°")
         print(line)
     if a.report:
         Path(a.report).parent.mkdir(parents=True, exist_ok=True)

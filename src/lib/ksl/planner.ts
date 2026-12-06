@@ -30,7 +30,7 @@ export interface MotionRef {
   /** 국립국어원 사전 영상과 대조한 판정(senses.json). '다름'은 재생하지 않는다. 없으면 아직 대조 안 함 */
   verdict?: "일치" | "애매" | "다름";
 }
-/** public/motions/extsrc_gloss/senses.json: 사람이 사전 영상과 대조해 정한 동작별 뜻 번호와 판정, 같은 단어의 다른 뜻 동작 */
+/** 동작별 뜻 번호·판정 파일(signLanguages의 motionSenses, 지금 데이터 없음): 사람이 사전 영상과 대조해 정한 동작별 뜻 번호와 판정, 같은 단어의 다른 뜻 동작 */
 export interface MotionSenses {
   motions: Record<string, { sense_id: number | null; verdict: string }>;
   variants: { gloss: string; id: string; path: string; sense_id: number; verdict: string; duration?: number }[];
@@ -133,7 +133,8 @@ const NOUN_VERB = /^(하|해|했|합|한|할|함|하세|되|돼|됐|된|될|됩|
 const AUX = new Set(["주세요", "줘요", "줘", "주십시오", "주실래요", "주시겠어요", "주실", "주시면", "줄래요", "주세용", "있어요", "있습니까",
   // 용언 뒤 의존명사("내리는 거 맞아요", "가는 게 좋아요"): 한국어 문법 장치라 수어 단어로 옮기지 않는다
   "거", "것", "게", "건", "걸"]);
-// 외부 데이터 교통 문장에서 같은 뜻을 나타낸 수어 단어(동작이 있는 쪽)로 바꾼다
+// 동작이 없는 말을 같은 뜻의 수어 단어(동작이 있는 쪽)로 바꾼다.
+// ※ 이 표의 일부(오다→오다오다, 요금→돈, 역→곳 등)는 지금 쓰지 않는 예전 촬영 자료의 표기에서 정한 것이라 근거를 다시 확인해야 한다
 // 도움·구매·구입: 국립국어원 사전에서 '돕다', '사다'와 같은 항목(같은 수어)
 // 휴대폰·휴대전화(#4399), 승강기(#10772), 승차권(#2647): 국립국어원 한국수어사전에서 핸드폰·엘리베이터·표와 같은 항목
 export const SYNONYMS: Record<string, string> = { "돕다": "도와주다", "도움": "도와주다", "구매": "사다", "구입": "사다", "구매하다": "사다", "구입하다": "사다", "오다": "오다오다", "요금": "돈", "운임": "돈", "역": "곳", "정류장": "곳", "정거장": "곳", "이후": "후", "뒤": "후", "어떻게": "방법",
@@ -223,7 +224,7 @@ export function normalizeTokens(text: string, corrections: Correction[]): { toke
 interface Parsed { lemma: string; kind: PlanToken["kind"]; rest: string }
 
 /**
- * 숫자+단위를 동작 목록의 표기로 맞춘다. 외부 데이터 문장은 "1호선"을 수어 '1호'로 표기했다(1·2·3·5·8·9호 동작 있음).
+ * 숫자+단위를 동작 목록의 표기로 맞춘다("1호선" → 동작 목록에 '1호'가 있으면 '1호'). 이 표기는 지금 쓰지 않는 예전 촬영 자료에서 정한 것이다.
  * 맞는 동작이 없으면 그대로 두고, 화면에는 "지숫자 동작 필요"로 표시된다.
  */
 export function numberGloss(lemma: string, lex: Pick<Lexicon, "motions">): string {
@@ -323,13 +324,12 @@ const CATEGORY_CUES: [RegExp, string[]][] = [
 /**
  * 단어별 뜻 단서(국립국어원 사전 번호 → 함께 쓰이면 그 뜻으로 보는 말).
  * 사전 분류만으로 갈리지 않는 경우에 쓴다. 예: '있다' — 장소에 있음(존재·머무르다 #6281, 두 주먹을 내림)과
- * 사전의 '있다'(#8966, 엄지·새끼를 코끝에)가 다른 수어다. 외부 데이터 농인도 "여기 있다"에서 #6281을 썼다(SEN0175).
+ * 사전의 '있다'(#8966, 엄지·새끼를 코끝에)가 다른 수어다.
  */
 const LEMMA_CUES: Record<string, { id: number; cues: string[]; label?: string }[]> = {
   "있다": [{ id: 6281, label: "장소", cues: ["여기", "저기", "거기", "곳", "안", "밖", "집", "화장실", "역", "학교", "앞", "뒤", "옆", "위", "아래", "엘리베이터", "계단", "어디"] }],
   // '시간'은 두 수어가 같은 분류(개념 > 시간)라 분류로는 못 가른다.
   // 걸리는 길이·늦어짐(#24028, 왼 주먹 손목등에서 검지를 한 바퀴 돌림)과 정해진 시각(#11301, 왼 손바닥에 대고 검지를 돌림).
-  // 근거: 외부 데이터 농인은 "열차 시간이 지연되다"(SEN0127)에서 #24028, "시간이 급하다"(SEN0013)·"도착 시간 알려 주다"에서 #11301을 썼다.
   "시간": [
     { id: 24028, label: "걸리는 길이", cues: ["지연되다", "지연", "늦다", "늦어지다", "걸리다", "동안", "기다리다", "오래", "길다", "짧다", "한", "두", "세", "몇", "반", "더", "넘다"] },
     { id: 11301, label: "정해진 시각", cues: ["도착", "도착하다", "출발", "출발하다", "막차", "첫차", "언제", "알려주다", "알려받다", "알다", "모르다", "확인", "약속", "급하다", "맞다", "시계", "정하다", "바뀌다"] },
@@ -367,7 +367,7 @@ export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon,
       if (hits.length) { score += 3 + (hits.length - 1) * 0.5; reasons.push(`'${hits.join("·")}'와 함께 쓰임${rule.label ? `(${rule.label})` : ""}`); }
     }
     if (strip(e.w[0][0]) === lemma) score += 0.3;
-    // 외부 데이터 문장은 교통·길 안내 영역: 단서가 없을 때만 영역 뜻을 약하게 우선
+    // 대화 상황은 주로 교통·길 안내 영역: 단서가 없을 때만 영역 뜻을 약하게 우선
     if (domain?.test(e.c)) score += 1;
     return { e, score, reasons };
   }).sort((a, b) => b.score - a.score);
@@ -516,7 +516,7 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
     if (x.p?.lemma === "않다" || /^않/.test(x.surface)) { negation = true; continue; }
     content.push(x);
   }
-  // 유의어: 동작이 없는 말을 외부 데이터 문장에서 같은 뜻으로 쓴 수어 단어로 바꿈
+  // 유의어: 동작이 없는 말을 유의어 표(SYNONYMS)의 수어 단어로 바꿈
   for (const x of content) {
     const syn = x.p && SYNONYMS[x.p.lemma];
     if (syn && !findMotion(x.p!.lemma, lex) && findMotion(syn, lex)) {

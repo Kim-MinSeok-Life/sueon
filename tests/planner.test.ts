@@ -124,7 +124,7 @@ const lex2 = buildLexicon({
 });
 const g2 = (text: string) => planSentence(text, lex2).order.map((t) => t.lemma);
 
-test("복합명사 나누기 + 유의어(요금→돈)로 외부 데이터 문장 표현에 맞춘다", () => {
+test("복합명사 나누기 + 유의어(요금→돈)로 동작 목록의 표기에 맞춘다", () => {
   assert.deepEqual(g2("택시 기본요금 얼마예요?"), ["택시", "기본", "돈", "얼마"]);
 });
 
@@ -146,20 +146,6 @@ test("다른 뜻으로 촬영된 동작은 재생하지 않는다 (배를 탔다
   assert.match(ride.note ?? "", /다른 뜻/);
   const belly = planSentence("배가 아파요", lex2).tokens.find((t) => t.lemma === "배")!;
   assert.equal(belly.status, "playable");
-});
-
-// 실제 생성된 동작 사전(있을 때만) 검사
-const GLOSS = new URL("../public/motions/extsrc_gloss/index.json", import.meta.url);
-test("수어 단어 동작 사전: 파일 존재·관통 0·문맥 기록", { skip: !existsSync(GLOSS) }, () => {
-  const idx = JSON.parse(readFileSync(GLOSS, "utf8"));
-  assert.equal(idx.format, "sueon-gloss-library/v1");
-  const items = Object.values(idx.items) as { path: string; penetration_after_cm: Record<string, number>; context?: string[] }[];
-  assert.ok(items.length >= 300);
-  for (const it of items) {
-    assert.ok(existsSync(new URL(`../public${it.path}`, import.meta.url)), it.path);
-    assert.ok(Math.max(...Object.values(it.penetration_after_cm)) <= 0.2);
-    assert.ok(Array.isArray(it.context));
-  }
 });
 
 // 하다 용언, 오타 교정 대상, 겹조사
@@ -190,7 +176,7 @@ test("'ㄹ 수 있다/없다'는 수어 가능/불가능으로 바꾼다('수'�
   assert.deepEqual(planSentence("지하철 갈 수 없어요", lx).order.map((t) => t.lemma), ["지하철", "가다", "불가능"]);
 });
 
-test("N호선은 외부 데이터 표기 'N호' 동작으로(있는 노선만), 없으면 지숫자 필요로 남긴다", () => {
+test("N호선은 동작 목록의 'N호' 동작으로(있는 노선만), 없으면 지숫자 필요로 남긴다", () => {
   const lx = buildLexicon({ glossItems: { ...glossItems, "1호": { path: "/m/line1.json" } }, dictionary });
   const one = planSentence("1호선 타요", lx);
   assert.equal(one.order[0].lemma, "1호");

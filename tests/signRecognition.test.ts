@@ -2,13 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assignHands, frameFeature, FEATURE_SIZE, handsRaised, type Vec3 } from "../src/lib/signRecognition/features.ts";
-import { classify, classifyContinuous, dtwDistance, type TemplateSet } from "../src/lib/signRecognition/classifier.ts";
+import { classify, dtwDistance, type TemplateSet } from "../src/lib/signRecognition/classifier.ts";
 import { SignSegmenter } from "../src/lib/signRecognition/segmenter.ts";
 import { browHeight, questionByBrow, BROW_LEFT, BROW_RIGHT, EYE_LEFT, EYE_RIGHT } from "../src/lib/signRecognition/face.ts";
-import { localDataTest } from "./localData.ts";
 
 // 견본(Python)과 앱(TS)의 특징 계산이 같아야 카메라 입력과 견본의 '영점'이 맞는다.
-// 자료는 손으로 정한 가짜 몸·손 좌표(scripts/build_feature_fixture.py)라 외부 데이터 값이 들어 있지 않다
+// 자료는 손으로 정한 가짜 몸·손 좌표(scripts/build_feature_fixture.py)라 실제 촬영 좌표가 들어 있지 않다
 const cases = JSON.parse(readFileSync(new URL("./fixtures/sign_feature_synthetic.json", import.meta.url), "utf8")) as
   { pose: Vec3[]; hands: Vec3[][]; expected: number[] | null }[];
 
@@ -93,35 +92,6 @@ test("구간 나누기: 손을 올렸다 내리면 한 구간이 나온다", () 
   const tail = seg.flush();
   assert.ok(tail && tail.length >= 6, `flush 구간 길이 ${tail?.length}`);
   assert.equal(seg.flush(), null, "두 번째 flush는 빈 결과");
-});
-
-// 카메라 견본과 시험 촬영본 특징은 외부 데이터 수어 영상에서 잰 값이라 데이터 신청자 PC에만 있다
-const local = localDataTest(["public/signs/ksl/templates.json", "tests/fixtures/continuous_signs.json"]);
-
-local.test("여러 단어 나누기: 손을 내리지 않고 이어 한 실제 문장(견본에 안 쓴 촬영본)을 단어로 나눈다", () => {
-  const set = JSON.parse(readFileSync(new URL("../public/signs/ksl/templates.json", import.meta.url), "utf8")) as TemplateSet;
-  const fx = JSON.parse(readFileSync(new URL("./fixtures/continuous_signs.json", import.meta.url), "utf8")) as { items: { take: string; gloss: string[]; frames: number[][] }[] };
-  const vocab = ["맞다", "여기", "있다", "여기 있다", "괜찮다", "무엇", "곳", "내리다"];
-  for (const it of fx.items) {
-    // 시험 촬영본으로 만든 견본(문장 견본 포함)은 빼고 비교한다(정답을 미리 본 시험이 되지 않게)
-    const held: TemplateSet = { ...set, words: Object.fromEntries(Object.entries(set.words).map(([w, ts]) => [w, ts.filter((t) => t.take !== it.take)])) };
-    const r = classifyContinuous(it.frames, held, { vocabulary: vocab, maxDistance: 0.6 }).words.map((w) => w.word);
-    assert.deepEqual(r, it.gloss, it.take);
-  }
-});
-
-local.test("여러 단어 나누기: 한 단어만 한 견본(다른 촬영자)은 쪼개지 않는다 (알려진 예외: 곳 2건)", () => {
-  const set = JSON.parse(readFileSync(new URL("../public/signs/ksl/templates.json", import.meta.url), "utf8")) as TemplateSet;
-  const words = ["맞다", "여기", "괜찮다", "무엇", "곳", "내리다"];
-  const train: TemplateSet = { ...set, words: {} };
-  for (const w of words) train.words[w] = set.words[w].filter((t) => t.signer === "REAL02");
-  const split: string[] = [];
-  for (const w of words) for (const t of set.words[w].filter((x) => x.signer === "REAL01")) {
-    const r = classifyContinuous(t.frames, train, { vocabulary: words, maxDistance: 0.6 }).words;
-    if (r.length > 1) split.push(`${w}→${r.map((x) => x.word).join("·")}`);
-  }
-  // 알려진 한계: '곳'(검지로 가리킴 계열)이 '곳 내리다'로 쪼개지는 경우 2건(36건 중). 그 밖의 단어는 쪼개면 안 된다
-  assert.ok(split.every((x) => x.startsWith("곳→")) && split.length <= 2, split.join(", "));
 });
 
 // 얼굴 478점 중 눈썹·눈 점만 정해 둔 가짜 얼굴(나머지는 0). lift = 눈썹이 눈보다 위에 있는 높이(화면 좌표, 아래로 갈수록 y가 크다)

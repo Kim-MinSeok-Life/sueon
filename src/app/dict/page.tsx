@@ -6,17 +6,16 @@ import type { MotionPlayer } from "@/lib/MotionPlayer";
 import { validateClip } from "@/lib/motion";
 import type { MotionClip } from "@/lib/types";
 
-// 수어온사전 대조 화면(검수용): 단어마다 아바타 동작, 국립국어원 한국수어사전 영상, 외부 데이터 수어 영상을 나란히 본다.
-// - 아바타 동작과 대조 결과: public/motions/sueon_dict/index.json
+// 수어온사전 대조 화면(검수용): 단어마다 아바타 동작과 국립국어원 한국수어사전 영상을 나란히 본다.
+// - 아바타 동작과 대조 결과: public/motions/sueon_dict/index.json (지금 저장소에는 데이터 없음)
 // - 국립국어원 한국수어사전 영상: 복사하지 않고 그 서버의 영상을 바로 재생한다(안 되면 사전 화면 링크)
-// - 외부 데이터 수어 영상: 배포 권한이 없어 이 PC의 개발 서버에서만 보인다
 // 본 결과(같음·다름·애매, 메모)는 이 브라우저에만 저장되므로 "결과 내려받기"로 파일을 남긴다.
 
 interface Check { result: string; note?: string }
 interface DictItem {
   file: string; path: string; label: string; inputs: string[]; nikl: number[]; duration: number;
   source: { dataset: string; take: string; gloss: string; segment_sec: [number, number] };
-  checks: { date?: string; status?: string; extsrc?: Check; nikl?: Check };
+  checks: { date?: string; status?: string; nikl?: Check };
   /** 이 단어를 어떤 뜻으로 쓰는지, 다른 후보를 쓰지 않은 이유 */
   usage?: string;
 }
@@ -50,16 +49,14 @@ export default function DictPage() {
   const [clip, setClip] = useState<MotionClip | null>(null);
   const [niklNo, setNiklNo] = useState<number | null>(null);
   const [nikl, setNikl] = useState<{ video: string | null; error?: string } | null>(null);
-  const [hasSource, setHasSource] = useState<boolean | null>(null);
   const playerRef = useRef<MotionPlayer | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
   const niklRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     setReviews(loadReviews());
     fetch("/motions/sueon_dict/index.json").then(async (r) => {
       if (!r.ok) throw new Error(r.status === 403 ? "이 서버에서는 수어온사전 동작을 볼 수 없습니다."
-        : r.status === 404 ? "수어온사전 동작은 외부 데이터 수어 영상으로 만들어 이용 조건에 따라 데이터 신청자의 PC에만 있습니다." : `HTTP ${r.status}`);
+        : r.status === 404 ? "수어온사전 동작 데이터 없음" : `HTTP ${r.status}`);
       setItems(Object.entries((await r.json()).items as Record<string, DictItem>));
     }).catch((e: Error) => setError(e.message));
   }, []);
@@ -97,30 +94,12 @@ export default function DictPage() {
     return () => { alive = false; };
   }, [niklNo]);
 
-  // 외부 데이터 수어 영상이 이 서버에 있는가(개발 서버에서만 있음)
-  const take = item?.source.take ?? "";
-  useEffect(() => {
-    setHasSource(null);
-    if (!take) return;
-    let alive = true;
-    fetch(`/api/extsrc-video/${take}`, { headers: { Range: "bytes=0-1" } }).then((r) => { if (alive) setHasSource(r.ok); }).catch(() => alive && setHasSource(false));
-    return () => { alive = false; };
-  }, [take]);
-
-  // 동작을 만든 구간(영상 시각). 동작 파일에 적힌 원본 프레임 번호로 정한다
-  const fps = clip?.retarget?.fps ?? 30;
-  const frames = clip?.retarget?.source_frames;
-  const range = useMemo((): [number, number] => (frames ? [frames[0] / fps, frames[1] / fps] : [0, 0]), [frames, fps]);
-
-  // restartNikl=false: 외부 데이터 수어 영상 구간이 끝나 되풀이할 때는 국립국어원 한국수어사전 영상을 건드리지 않는다
-  // (그 영상은 스스로 되풀이하고, 사용자가 멈추거나 옮겨 둔 위치를 지킨다)
-  const playAll = useCallback((restartNikl = true) => {
+  // 국립국어원 한국수어사전 영상을 처음부터 다시 틀고 아바타도 다시 재생한다
+  const playAll = useCallback(() => {
     const n = niklRef.current;
-    if (n && restartNikl) { n.playbackRate = speed; n.currentTime = 0; void n.play().catch(() => {}); }
-    const v = videoRef.current;
-    if (hasSource && v) { v.playbackRate = speed; v.currentTime = range[0]; void v.play().catch(() => {}); }
-    else playerRef.current?.replay();
-  }, [speed, hasSource, range]);
+    if (n) { n.playbackRate = speed; n.currentTime = 0; void n.play().catch(() => {}); }
+    playerRef.current?.replay();
+  }, [speed]);
 
   // 재생 속도는 고르는 즉시, 그리고 단어를 바꿔 새 영상이 뜰 때도 국립국어원 한국수어사전 영상에 적용한다
   const niklVideo = nikl?.video ?? null;
@@ -129,35 +108,15 @@ export default function DictPage() {
     if (n) { n.defaultPlaybackRate = speed; n.playbackRate = speed; }
   }, [speed, niklVideo]);
 
-  // 영상이 있으면 영상 시각에 아바타를 맞추고, 없으면 아바타만 되풀이 재생한다
+  // 아바타 동작을 되풀이 재생한다
   useEffect(() => {
     const player = playerRef.current;
-    if (!clip || !player || stage.kind !== "ready" || hasSource == null) return;
+    if (!clip || !player || stage.kind !== "ready") return;
     player.load([clip]);
-    if (!hasSource) {
-      player.replay();
-      const timer = window.setInterval(() => player.replay(), (clip.duration + 0.8) * 1000);
-      return () => window.clearInterval(timer);
-    }
-    let raf = 0;
-    let last = -1;
-    const tick = () => {
-      const v = videoRef.current;
-      if (v) {
-        const t = Math.max(0, Math.min(clip.duration, v.currentTime - range[0]));
-        if (Math.abs(t - last) > 1e-4) { player.seek(t); last = t; }
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    playAll();
-    return () => cancelAnimationFrame(raf);
-  }, [clip, stage.kind, hasSource, range, playAll]);
-
-  const onTime = () => {
-    const v = videoRef.current;
-    if (v && v.currentTime >= range[1]) playAll(false);
-  };
+    player.replay();
+    const timer = window.setInterval(() => player.replay(), (clip.duration + 0.8) * 1000);
+    return () => window.clearInterval(timer);
+  }, [clip, stage.kind]);
 
   const save = (patch: Partial<Review>) => {
     if (!id || !item) return;
@@ -224,14 +183,6 @@ export default function DictPage() {
         {item && <section className="compare-main">
           <div className="compare-pair">
             <figure>
-              <figcaption>외부 데이터 수어 영상 · {take.replace("NIA_SL_", "")} · &apos;{item.source.gloss}&apos; 구간</figcaption>
-              {hasSource
-                ? <video ref={videoRef} key={take} src={`/api/extsrc-video/${take}`} muted playsInline preload="auto" onTimeUpdate={onTime} />
-                : <p className="muted">{hasSource == null ? "영상 확인 중…" : process.env.NODE_ENV === "production"
-                  ? "외부 데이터 수어 영상은 배포 권한이 없어 이 서버에 올리지 않았습니다. 영상이 있는 PC의 개발 서버에서 이 화면을 열면 여기에 함께 재생됩니다."
-                  : "이 촬영의 외부 데이터 수어 영상 파일이 이 PC에 없습니다(좌표만 있는 촬영). 아바타와 국립국어원 한국수어사전 영상만 비교할 수 있습니다."}</p>}
-            </figure>
-            <figure>
               <figcaption>아바타 · 수어온사전 {id}</figcaption>
               <AvatarStage onPlayer={handlePlayer} onStatus={handleStatus} viewMode="upper">
                 {stage.kind === "loading" && <p className="stage-loading">아바타 불러오는 중 {Math.round(stage.progress * 100)}%</p>}
@@ -265,7 +216,6 @@ export default function DictPage() {
             <h2>{id} <span className="muted">({item.label} · 받아들이는 말: {item.inputs.join(", ") || "없음"})</span></h2>
             <ul className="plan-notes">
               <li>자체 대조 결과: <b>{item.checks.status ?? "대조 전"}</b>{item.checks.date ? ` (${item.checks.date})` : ""}</li>
-              <li>아바타 ↔ 외부 데이터 수어 영상: {item.checks.extsrc?.result ?? "대조 전"}{item.checks.extsrc?.note ? ` · ${item.checks.extsrc.note}` : ""}</li>
               <li>아바타 ↔ 국립국어원 한국수어사전: {item.checks.nikl?.result ?? "대조 전"}{item.checks.nikl?.note ? ` · ${item.checks.nikl.note}` : ""}</li>
               {item.usage && <li>쓰임: {item.usage}</li>}
               <li>동작 구간: {item.source.segment_sec[0].toFixed(2)}~{item.source.segment_sec[1].toFixed(2)}초 · 길이 {item.duration}초</li>

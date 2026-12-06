@@ -27,7 +27,7 @@ interface Props {
 /**
  * 비수지 표정 근사(규칙): 아바타에 눈썹 전용 표정이 없어 VRM 기본 표정(surprised = 눈썹 올림·눈 크게)을 약하게 섞는다.
  * 국립국어원 「한국수어 문법」(2021): 설명의문문(의문사)은 눈썹을 올리고 눈을 크게 뜨고, 판정의문문(예/아니요)도
- * 같은 표지에 턱을 몸 쪽으로 당기는 경우가 많다. 외부 데이터 원본 얼굴 좌표도 같다(판정의문 38/38쌍 눈썹 올림, 의문사 문장 +24~41%).
+ * 같은 표지에 턱을 몸 쪽으로 당기는 경우가 많다.
  * ※ 예전에는 의문사 질문에 angry(눈썹 모음)를 썼는데, 이는 한국수어 기준과 달라 고쳤다. 얼굴 좌표를 그대로 옮긴 값은 아니다.
  */
 export interface StageExpression { name: "surprised" | "angry"; weight: number }
@@ -248,7 +248,7 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
       if (!em || !player) return;
       const state = player.getState();
       const active = state.status === "playing" || state.status === "paused";
-      // 원본 얼굴 트랙이 있는 동작(문장 통째 재생): 외부 데이터 얼굴 좌표에서 뽑은 눈썹·눈·입·고개 값을 그대로 쓴다
+      // 원본 얼굴 트랙이 있는 동작: 원본 영상의 얼굴 좌표에서 뽑은 눈썹·눈·입·고개 값을 그대로 쓴다(지금 이런 동작 데이터는 없음)
       const clip = active ? player.getCurrentClip() : null;
       const face = clip?.face;
       const head = vrm?.humanoid.getNormalizedBoneNode("head");

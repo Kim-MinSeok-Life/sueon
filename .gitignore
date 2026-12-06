@@ -10,13 +10,11 @@ test-results/
 # 개발 중 생성한 테스트 결과
 /tests/__pycache__/
 /scripts/__pycache__/
-# 외부 데이터 파생 동작(public/motions/*)은 Git에 포함한다(외부 데이터 이용약관에 동의하고 받은 데이터의 가공물).
-# 웹 서비스 배포는 src/proxy.ts가 계속 막는다.
-# 외부 데이터 원본 ZIP·원본 좌표 발췌 키포인트는 제외
+# 예전에 받은 원본·가공 파일이 PC에 남아 있어도 Git에 들어가지 않게 아래 경로를 막아 둔다
 /New_sample.zip
 /*.zip
 /data/keypoints/
-/extsrc_download/
+/*hub_download/
 /수어 영상/
 /004.수어영상/
 # 원본 자료(PDF·도구·모델 코드) — 배포 ZIP과 Git에서 제외
@@ -25,9 +23,8 @@ test-results/
 /*.docx
 /*.pptx
 /*.csv
-# 외부 데이터 원본 자료(영상·키포인트·형태소 ZIP) 보관 폴더
-extsrc_data/
-extsrc_data/
+# 예전 원본 자료 보관 폴더
+*hub_data/
 data/video_compare.json
 reports/video_review_*.json
 # IntelliJ·개발 도구 개인 설정
@@ -46,12 +43,12 @@ AGENTS.md
 
 # 팀 내부용(로컬에만 보관): 협업 가이드, 데이터 처리 중간 리포트
 /GITHUB_GUIDE.md
-/reports/extsrc_*.json
+/reports/*hub_*.json
 /reports/retarget_report*.json
 
-# 외부 데이터 수어 영상(데이터셋 103)으로 만든 파일: 이용 조건에 따라 저장소·배포·공유 금지, 데이터 신청자 PC에서만 사용
-/public/motions/extsrc_gloss/
-/public/motions/extsrc_real02/
+# 예전 촬영 자료로 만든 파일: 저장소·배포·공유 금지(지금 쓰지 않음)
+/public/motions/*_gloss/
+/public/motions/*_real02/
 /public/motions/sample/
 /public/motions/scenario/
 /public/motions/stabilized/
@@ -60,7 +57,8 @@ AGENTS.md
 /tests/fixtures/continuous_signs.json
 /tests/fixtures/sign_feature_parity.json
 /data/morphemes/
-/data/extsrc_morphemes.json
+/data/*_morphemes.json
 /data/keypoints/
 /scripts/lift_ref.json
 /public/_check/
+

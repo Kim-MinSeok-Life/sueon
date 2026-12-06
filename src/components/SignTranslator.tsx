@@ -17,17 +17,13 @@ import { matchScenarioLine, type ScenarioLine, type ScenarioSet } from "@/lib/sc
 const AvatarStage = dynamic(() => import("./AvatarStage"), { ssr: false });
 // 카메라 수어 인식은 버튼을 눌렀을 때만 불러온다(MediaPipe 용량이 커서 첫 화면을 느리게 하지 않도록)
 const CameraSign = dynamic(() => import("./CameraSign"), { ssr: false });
-// 사용권한 확인 전에는 배포 빌드에서 외부 데이터 파생 모션을 보이지 않게 한다.
+// 운영 모드에서는 검수 전 동작 데이터(proxy.ts가 막는 경로)를 불러오지 않는다.
 const SHOW_SAMPLES = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_SUEON_ALLOW_SAMPLE_PUBLIC === "true";
-const ENTRIES = (registry.entries as ExpressionEntry[]).filter((e) => SHOW_SAMPLES || !e.expression_id.startsWith("EXTSRC-SAMPLE-"));
-// 운영 모드는 미검증 샘플을 제외하고, 개발 모드에서만 표제어 기반 시연을 허용한다.
-const PUBLIC_ENTRIES = ENTRIES.filter((e) => e.kind === "ksl" || (SHOW_SAMPLES && e.expression_id.startsWith("EXTSRC-SAMPLE-")));
+const ENTRIES = registry.entries as ExpressionEntry[];
+// 운영 모드의 표현 사전 매칭은 한국수어(ksl) 항목만 쓴다
+const PUBLIC_ENTRIES = ENTRIES.filter((e) => e.kind === "ksl");
 const DEMO_ENTRIES = ENTRIES.filter((e) => e.kind === "test");
-// ?debug=1&legacy=1: 이전 변환식(REAL01 근사) 모션과 새 REAL02 리타기팅 모션 비교
-const legacyMotion = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("legacy") === "1";
-// 예시 문장: 국립국어원 사전·문법과 대조해 검증한 시나리오 문장(public/scenarios/ksl/scenarios.json).
-// 앞 3개는 실제 농인 문장 촬영을 통째로 재생, 뒤 3개는 같은 말의 다른 뜻을 맥락으로 고르는 문장
-// (예전 예시의 '왼쪽'은 표준과 달라, '3호선'은 사전에 없어 뺐다)
+// 예시 문장: 시나리오 문장(public/scenarios/ksl/scenarios.json)
 const EXAMPLES = SHOW_SAMPLES ? ["도움이 필요하세요?", "아니요", "반대편으로 건너가셔야 해요", "길 안내해 드릴까요?", "우산이 필요하세요?", "약이 필요하세요?"] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
 
 type Recognition = {
@@ -53,8 +49,8 @@ function segmentTone(s: MatchSegment) {
 /** 분석 결과의 수어 단어를 기존 재생 경로(ExpressionEntry)로 넘기기 위한 임시 항목 */
 function planEntry(t: PlanToken): ExpressionEntry {
   return {
-    expression_id: `EXTSRC-SAMPLE-PLAN-${t.motion!.gloss}`, kind: "test", korean: t.motion!.gloss, match: [],
-    motion_path: t.motion!.path, source: "외부 데이터 REAL 문장/단어 3D 키포인트 파생(정확도 미검증)",
+    expression_id: `PLAN-${t.motion!.gloss}`, kind: "test", korean: t.motion!.gloss, match: [],
+    motion_path: t.motion!.path, source: "동작 목록의 단어 동작(정확도 미검증)",
     verification_status: "not_sign_language", supported: true,
   };
 }
@@ -72,7 +68,7 @@ function signLabel(lex: Lexicon | null, lemma: string, senseId?: number | null) 
 }
 const tokenLabel = (lex: Lexicon | null, t: PlanToken) => signLabel(lex, t.lemma, t.motion?.senseId ?? t.sense?.id);
 // 시나리오 검증 항목 이름(scenarios.json의 verification 키)을 화면용으로
-const CHECK_LABEL: Record<string, string> = { words: "단어(국립국어원 사전 대조)", grammar: "문법(「한국수어 문법」·원본 얼굴 좌표)", agreement: "다른 촬영자도 같은 순서" };
+const CHECK_LABEL: Record<string, string> = { words: "단어(국립국어원 사전 대조)", grammar: "문법(「한국수어 문법」)" };
 // 비교할 국립국어원 사전 번호: 동작에 확인된 뜻 번호가 있으면 그것, 없으면 분석기가 고른 뜻
 const dictId = (t: PlanToken) => t.motion?.senseId ?? t.sense?.id ?? null;
 const tokenNote = (t: PlanToken) => [
@@ -97,9 +93,9 @@ const voiceErrorText = (code: string) =>
 function scenarioSummary(line: ScenarioLine): string {
   const parts = line.parts ?? [];
   const words = parts.filter((p) => p.word).length;
-  if (words === parts.length) return "국립국어원 한국수어사전과 대조한 단어 동작을 순서대로 이어 보여 드려요.";
+  if (words === parts.length) return "국립국어원 한국수어사전 번호와 맞춘 단어를 수어 순서대로 보여 드려요.";
   const gesture = "고개 몸짓(끄덕임 = 네, 좌우로 젓기 = 아니요)은 국립국어원 「한국수어 문법」(2021)이 설명하는 몸짓이에요.";
-  return words ? `${gesture} 나머지는 국립국어원 한국수어사전과 대조한 단어 동작을 순서대로 이어 보여 드려요.` : gesture;
+  return words ? `${gesture} 나머지는 국립국어원 한국수어사전 번호와 맞춘 단어를 수어 순서대로 보여 드려요.` : gesture;
 }
 const correctionText = (c: SignPlan["corrections"][number]) =>
   c.to ? `${c.from}→${c.to}${c.reason === "typo" ? "(오타 교정)" : ""}` : `'${c.from}' 뺌`;
@@ -119,7 +115,7 @@ export default function SignTranslator() {
   const detail = debugMode;
   const [viewMode, setViewMode] = useState<"upper" | "hands">("upper");
   const [reply, setReply] = useState("");
-  // 규칙 기반 문장 분석(직접 구현): 국립국어원 사전 + 실제 촬영 문장에서 잘라 낸 수어 단어 동작
+  // 규칙 기반 문장 분석(직접 구현): 국립국어원 사전 + 동작 목록(지금 데이터 없음)
   const [lexicon, setLexicon] = useState<Lexicon | null>(null);
   const [plan, setPlan] = useState<SignPlan | null>(null);
   const [awaitingConfirm, setAwaitingConfirm] = useState(false);
@@ -129,7 +125,7 @@ export default function SignTranslator() {
   const [signLangCode, setSignLangCode] = useState<SignLanguageCode | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
-  // 시연 시나리오 문장표와, 지금 문장이 맞은 시나리오 줄(원본 문장 통째 재생)
+  // 시연 시나리오 문장표와, 지금 문장이 맞은 시나리오 줄
   const [scenarios, setScenarios] = useState<ScenarioSet | null>(null);
   const [scenarioHit, setScenarioHit] = useState<ScenarioLine | null>(null);
   // 그 입력의 문장 종류(끝 문장부호): 마침표 = 평서문이면 질문 줄에 이어져도 질문 표정을 넣지 않는다
@@ -139,7 +135,6 @@ export default function SignTranslator() {
   const latestClipsRef = useRef<MotionClip[]>([]);
   const unsubRef = useRef<(() => void) | null>(null);
   const recognitionRef = useRef<Recognition | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
   const seqRef = useRef(0);
   /** 같은 문장의 LLM 검증 결과(새로고침하면 비워짐) */
   const llmCacheRef = useRef(new Map<string, SignPlan>());
@@ -168,21 +163,21 @@ export default function SignTranslator() {
     if (!dataPaths) return;
     let alive = true;
     const get = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    // 운영 모드에서는 외부 데이터 파생 동작 경로가 차단되어 사전 분석만 동작한다.
-    // 사전·동작 경로는 고른 수어 종류(국가 키)에서 가져온다
+    // 운영 모드에서는 동작·시나리오 경로가 차단되어 사전 분석만 동작한다.
+    // 사전·동작 경로는 고른 수어 종류(국가 키)에서 가져온다. 동작 목록 경로가 없으면 부르지 않는다
     void Promise.all([
-      SHOW_SAMPLES ? get(dataPaths.glossIndex) : null,
+      SHOW_SAMPLES && dataPaths.glossIndex ? get(dataPaths.glossIndex) : null,
       get(dataPaths.dictionary),
-      SHOW_SAMPLES ? get(dataPaths.motionSenses) : null,
+      SHOW_SAMPLES && dataPaths.motionSenses ? get(dataPaths.motionSenses) : null,
       SHOW_SAMPLES ? get(dataPaths.scenarios) : null,
     ]).then(([gloss, dict, senses, scen]) => {
       if (!alive) return;
-      // 외부 데이터 데이터로 만든 동작은 저장소에 넣지 않는다(신청자 PC에만 있음). 없으면 화면에 알린다
+      // 아바타 동작 목록이 없으면 화면에 알린다
       setMotionsMissing(SHOW_SAMPLES && !gloss);
       setScenarios((scen as ScenarioSet | null) ?? null);
       setLexicon(buildLexicon({
         glossItems: gloss?.items ?? {},
-        words: ENTRIES.filter((e) => e.expression_id.startsWith("EXTSRC-SAMPLE-WORD")),
+        words: [],
         dictionary: (dict?.entries ?? []) as DictEntry[],
         // 사전 영상과 대조한 뜻 번호·판정: 동음이의어를 문맥에 맞는 동작으로 고르고, '다름' 동작은 재생하지 않는다
         motionSenses: (senses as MotionSenses | null) ?? undefined,
@@ -239,7 +234,6 @@ export default function SignTranslator() {
   useEffect(() => () => {
     unsubRef.current?.();
     recognitionRef.current?.stop();
-    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }, []);
 
   async function convert(input: string, confirmed = false) {
@@ -251,7 +245,7 @@ export default function SignTranslator() {
     setAwaitingConfirm(false);
     let toLoad: ExpressionEntry[];
     setScenarioHit(null);
-    // 시나리오 문장이면 외부 데이터 실제 농인의 문장 촬영을 통째로 재생한다(단어 이어 붙이기·LLM 호출 없음)
+    // 시나리오 문장이면 그 줄에 정해 둔 단어 동작을 순서대로 잇는다(LLM 호출 없음)
     const rulePlan = lexicon && !trimmed.startsWith("#") ? planSentence(trimmed, lexicon) : null;
     const hit = rulePlan ? matchScenarioLine(trimmed, rulePlan.order.map((t) => t.lemma), scenarios) : null;
     if (hit?.line.parts?.length) {
@@ -261,20 +255,10 @@ export default function SignTranslator() {
       setScenarioHit(hit.line);
       setScenarioMood(hit.mood);
       toLoad = hit.line.parts.map((part) => ({
-        expression_id: `EXTSRC-SAMPLE-PART-${part.gloss}`, kind: "test" as const, korean: part.gloss, match: [],
+        expression_id: `PART-${part.gloss}`, kind: "test" as const, korean: part.gloss, match: [],
         motion_path: part.motion, source: part.word ? `수어온사전 ${part.word}(국립국어원 한국수어사전 #${part.dict}과 대조)` : `국립국어원 사전 #${part.dict}과 대조한 단어 동작`,
         verification_status: "not_sign_language" as const, supported: true,
       }));
-    } else if (hit?.line.motion) {
-      setPlan(rulePlan);
-      setSegments([]);
-      setScenarioHit(hit.line);
-      setScenarioMood(hit.mood);
-      toLoad = [{
-        expression_id: `EXTSRC-SAMPLE-SENTENCE-${hit.line.sentence}`, kind: "test", korean: hit.line.korean, match: [],
-        motion_path: hit.line.motion, source: `외부 데이터 실제 농인 문장 촬영(${hit.line.sentence}) 통째 재생`,
-        verification_status: "not_sign_language", supported: true,
-      }];
     } else if (lexicon && !trimmed.startsWith("#")) {
       const p = await analyze(trimmed, lexicon);
       if (requestSeq !== seqRef.current) return;
@@ -294,7 +278,7 @@ export default function SignTranslator() {
     const clips: MotionClip[] = [];
     const errs: string[] = [];
     for (const entry of toLoad) {
-      try { clips.push(await loadClipForEntry(entry, debugMode && legacyMotion())); }
+      try { clips.push(await loadClipForEntry(entry)); }
       catch (e) { errs.push(e instanceof MotionDataError ? e.message : `${entry.korean} 동작 로드 실패`); }
     }
     if (requestSeq !== seqRef.current) return;
@@ -309,7 +293,6 @@ export default function SignTranslator() {
 
   function stopVoice() {
     recognitionRef.current?.stop();
-    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }
 
   /**
@@ -370,38 +353,8 @@ export default function SignTranslator() {
         return;
       } catch { recognitionRef.current = null; setVoiceState("idle"); }
     }
-    // Web Speech API가 없는 브라우저에서만 녹음 파일을 선택적 서버 ASR로 전송한다.
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setVoiceMessage("이 브라우저에서는 음성 입력을 사용할 수 없습니다. 텍스트를 입력해 주세요.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((m) => MediaRecorder.isTypeSupported(m));
-      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-      const pieces: BlobPart[] = [];
-      rec.ondataavailable = (event) => { if (event.data.size) pieces.push(event.data); };
-      rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        setVoiceState("processing");
-        try {
-          const audio = new Blob(pieces, { type: rec.mimeType || "audio/webm" });
-          const file = new File([audio], `speech.${rec.mimeType.includes("mp4") ? "mp4" : "webm"}`, { type: audio.type });
-          const form = new FormData(); form.append("file", file);
-          const res = await fetch("/api/transcribe", { method: "POST", body: form });
-          const payload = await res.json() as { text?: string; error?: string };
-          if (!res.ok || !payload.text) throw new Error(payload.error || "음성 인식 실패");
-          void polishSpeech(payload.text.slice(0, 200));
-        } catch { setVoiceMessage("음성 인식에 실패했습니다. 텍스트로 입력해 주세요."); }
-        finally { recorderRef.current = null; setVoiceState("idle"); }
-      };
-      recorderRef.current = rec;
-      rec.start(); setVoiceState("listening");
-      setVoiceMessage("녹음 중입니다. 다시 누르면 음성 입력을 마칩니다.");
-    } catch {
-      setVoiceState("idle");
-      setVoiceMessage("마이크 권한을 확인해 주세요. 모바일은 HTTPS 접속이 필요합니다.");
-    }
+    // 음성 입력은 브라우저 음성 인식(Web Speech API)만 쓴다. 없는 브라우저에서는 글로 입력하게 안내한다
+    setVoiceMessage("이 브라우저에서는 음성 입력을 사용할 수 없습니다. 텍스트를 입력해 주세요.");
   }
 
   function speakReply() {
@@ -426,36 +379,31 @@ export default function SignTranslator() {
   const summary = useMemo(() => {
     if (plan) {
       const playable = plan.order.filter((t) => t.status === "playable").length;
-      if (!playable) return "아직 수어로 보여 드릴 수 있는 단어가 없어요. 다른 말로 입력해 주세요.";
+      if (!playable) return "이 문장의 단어들은 아직 아바타 동작 데이터가 없어요. 수어 순서만 보여 드려요.";
       if (awaitingConfirm) return `동작이 있는 ${playable}개 단어를 먼저 보여 드려요. 확실하지 않은 부분이 있으니 아래 내용을 확인해 주세요.`;
       if (debugMode) {
-        // 개발 모드: 동작 출처·분석 방식 설명. f…는 지문자 영상(2D 좌표만 있음)을 3D로 복원한 숫자·역 이름 동작
-        const fsCount = plan.order.filter((t) => t.status === "playable" && t.motion?.path.includes("/extsrc_gloss/f")).length;
-        return `수어 단어 ${plan.order.length}개 중 ${playable}개를 실제 촬영 영상에서 옮긴 동작으로 이어서 재생합니다.${fsCount ? ` 이 중 ${fsCount}개는 지문자·지숫자 영상의 2D 좌표를 3D로 복원한 동작입니다.` : ""} ${plan.source === "llm" ? "LLM 후보를 규칙·사전으로 검사한 분석이며" : "규칙 기반 분석이며"} 한국수어 문법·정확성은 검증되지 않았습니다.`;
+        // 개발 모드: 동작 수·분석 방식 설명
+        return `수어 단어 ${plan.order.length}개 중 ${playable}개를 동작 목록의 단어 동작으로 이어서 재생합니다. ${plan.source === "llm" ? "LLM 후보를 규칙·사전으로 검사한 분석이며" : "규칙 기반 분석이며"} 한국수어 문법·정확성은 검증되지 않았습니다.`;
       }
       return playable === plan.order.length ? `수어 단어 ${playable}개를 이어서 보여 드려요.`
-        : `수어 단어 ${plan.order.length}개 중 ${playable}개를 보여 드려요. 나머지 단어는 준비 중이에요.`;
+        : `수어 단어 ${plan.order.length}개 중 ${playable}개를 보여 드려요. 나머지 단어는 아직 동작 데이터가 없어요.`;
     }
     if (!segments.length) return "";
     const playable = segments.filter((s) => s.status === "playable").length;
     const missing = segments.filter((s) => s.status === "no_motion").length;
     const unsupported = segments.filter((s) => s.status === "unsupported").length;
     if (!playable) return missing ? "아직 재생할 수 있는 수어 동작이 없습니다." : "해당 표현은 아직 지원하지 않습니다.";
-    if (segments.some((s) => s.entry?.expression_id.startsWith("EXTSRC-SAMPLE-"))) return "외부 데이터 촬영본(REAL02)의 3D 관절과 같은 촬영본의 표제어·수어 구간으로 만든 실험용 재생입니다. 한국수어 의미·손형 정확성은 아직 검증되지 않았습니다.";
     if (segments.some((s) => s.entry?.kind === "test")) return "개발용 관절 제어 테스트이며 한국수어가 아닙니다.";
     return unsupported || missing ? "지원되는 표현만 재생합니다. 일부 표현은 아직 제공되지 않습니다." : "동작을 재생합니다.";
   }, [segments, plan, awaitingConfirm, debugMode]);
 
   const friendlyName = (s: MatchSegment) => {
-    if (s.entry?.kind === "test") {
-      const code = s.entry.expression_id.match(/WORD(\d+)/)?.[1];
-      return code ? `${s.entry.korean} (실험용)` : s.entry.expression_id === "TEST-0001" ? "손가락 움직임" : "팔·손목 움직임";
-    }
+    if (s.entry?.kind === "test") return s.entry.expression_id === "TEST-0001" ? "손가락 움직임" : "팔·손목 움직임";
     return s.entry?.korean || s.text;
   };
   const statusText = (s: MatchSegment) => s.status === "playable"
-    ? s.entry?.kind === "test" ? (s.entry.expression_id.startsWith("EXTSRC-SAMPLE-") ? "정확도 미검증" : "관절 테스트") : "재생 가능"
-    : s.status === "no_motion" ? "준비 중" : "지원 전";
+    ? s.entry?.kind === "test" ? "관절 테스트" : "재생 가능"
+    : s.status === "no_motion" ? "동작 없음" : "지원 안 함";
   function useDemo(entry: ExpressionEntry) {
     setText(entry.match[0]);
     // 샘플 재생은 사용자 입력 매칭의 별도 가공 없이 검증된 경로를 사용한다.
@@ -491,7 +439,7 @@ export default function SignTranslator() {
           </div>
           {voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}
         </form>
-        {motionsMissing && <p className="data-local-note" role="status">외부 데이터 수어 영상으로 만든 수어 동작은 이용 조건에 따라 저장소에 넣지 않고 데이터 신청자의 PC에서만 씁니다. 이 사본에는 동작이 없어 수어 순서만 보여 줍니다.</p>}
+        {motionsMissing && <p className="data-local-note" role="status">아직 아바타 수어 동작 데이터가 없어 동작은 재생되지 않습니다. 수어 순서만 보여 드려요.</p>}
         {debugMode && <details className="examples-toggle">
           <summary>예시 문장</summary>
           <div className="examples" aria-label="예시 문장">
@@ -509,15 +457,15 @@ export default function SignTranslator() {
         </div>
         <AvatarStage onPlayer={handlePlayer} onStatus={handleStatus} viewMode={viewMode}
           expression={questionKind ? QUESTION_EXPRESSION[questionKind] : null}>
-          {sentence && <div className="bubble" aria-label="입력한 문장">{plan ? (debugMode ? describePlan(plan) || sentence : sentence) : segments.some((s) => s.entry?.expression_id.startsWith("EXTSRC-SAMPLE-")) ? "외부 데이터 3D 키포인트 동작 · 정확도 미검증" : segments.some((s) => s.entry?.kind === "test") ? "관절 테스트 · 한국수어 아님" : sentence}</div>}
+          {sentence && <div className="bubble" aria-label="입력한 문장">{plan ? (debugMode ? describePlan(plan) || sentence : sentence) : segments.some((s) => s.entry?.kind === "test") ? "관절 테스트 · 한국수어 아님" : sentence}</div>}
           {stage.kind === "loading" && <p className="stage-loading">아바타 불러오는 중 {Math.round(stage.progress * 100)}%</p>}
-          {debugMode && samplePlaying && <p className="test-flag">{current?.motion_id.startsWith("EXTSRC-") ? "외부 데이터 3D 리타기팅 · 한국수어 정확도 미검증" : "관절 제어용 테스트 · 한국수어 아님"}</p>}
+          {debugMode && samplePlaying && <p className="test-flag">{current?.motion_id.startsWith("TEST-") ? "관절 제어용 테스트 · 한국수어 아님" : "한국수어 정확도 미검증"}</p>}
         </AvatarStage>
         <div className="controls">
           <div className="now" role="status">
             {stage.kind === "error" ? <span className="now-error">{stage.message}</span> : current && status !== "idle" ?
               <><span>{currentGloss ? `수어: ${currentGloss}` : samplePlaying && debugMode ? "정확도 미검증 모션" : "재생 중"}</span><progress max={current.duration} value={Math.min(playerState?.time ?? 0, current.duration)} aria-label="재생 진행률" /></> :
-              <span className="muted">{hasPlayable ? "재생 완료" : stage.kind === "ready" ? "문장을 입력해 주세요" : "아바타 준비 중"}</span>}
+              <span className="muted">{hasPlayable ? "재생 완료" : stage.kind === "ready" ? "문장을 입력해 주세요" : "아바타 불러오는 중"}</span>}
           </div>
           <div className="buttons">
             <button type="button" disabled={!hasPlayable || stage.kind !== "ready" || !["playing","paused"].includes(status)} onClick={() => status === "paused" ? playerRef.current?.resume() : playerRef.current?.pause()}>{status === "paused" ? "▶ 계속" : "Ⅱ 일시정지"}</button>
@@ -531,11 +479,10 @@ export default function SignTranslator() {
         {plan && <section className="result" aria-live="polite">
           <div className="result-head"><h2>이렇게 이해했어요</h2></div>
           {scenarioHit ? <div className="scenario-hit">
-            <p className="summary">{scenarioHit.parts?.length ? scenarioSummary(scenarioHit) : "실제 사람이 이 문장을 한 번에 수어한 촬영(외부 데이터)을 그대로 옮겨 보여 드려요."}</p>
+            <p className="summary">{scenarioHit.parts?.length ? scenarioSummary(scenarioHit) : "이 문장을 수어 순서로 보여 드려요."}</p>
             <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{questionKind ? " · ?" : ""}{questionKind === "yesno" ? " (예/아니요 질문)" : questionKind === "wh" ? " (어디·무엇 질문)" : scenarioHit.question ? " (마침표로 끝나 평서문으로 봄: 질문 표정 없음)" : ""}</p>
             {detail && <ul className="plan-notes">
               {scenarioHit.parts?.some((part) => part.word) && <li>수어온사전 단어: {scenarioHit.parts.filter((part) => part.word).map((part) => part.word).join(" · ")} (<a href="/dict">대조 화면</a>)</li>}
-              {scenarioHit.sentence && <li>원본 문장: 외부 데이터 {scenarioHit.sentence} (촬영자 REAL02)</li>}
               {Object.entries(scenarioHit.verification).map(([k, v]) => <li key={k}>{CHECK_LABEL[k] ?? k}: {v}</li>)}
             </ul>}
           </div> : <p className="summary">{summary}</p>}
@@ -543,7 +490,7 @@ export default function SignTranslator() {
             {plan.source === "llm" ? `분석: LLM 후보(${llm.provider}) + 규칙·사전 검증` : "분석: 규칙 기반"}
           </p>}
           {!scenarioHit && <ul className="segments">{plan.order.map((t, i) => <li className={`seg seg-${t.status === "playable" ? "test" : t.status === "unknown" ? "bad" : "pending"}`} key={`${t.lemma}-${i}`}>
-            <span className="seg-word">{tokenLabel(lexicon, t)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "준비 중"}</span>
+            <span className="seg-word">{tokenLabel(lexicon, t)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "동작 없음"}</span>
             {detail && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
             {detail && dictId(t) ? <a className="seg-dict" href={`https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${dictId(t)}&top_category=CTE`} target="_blank" rel="noreferrer">국립국어원 사전 #{dictId(t)} 영상 보기 ↗</a> : null}
           </li>)}
@@ -586,11 +533,12 @@ export default function SignTranslator() {
         </section>
         {debugMode && <details className="dev-tools">
           <summary>관절 동작 확인 (개발용)</summary>
-          <p>표제어는 외부 데이터 REAL16_F 형태소 원본에서 확인했지만, 연결한 근사 모션의 촬영자·수어 정확성은 확인되지 않았습니다.</p>
+          <p>직접 만든 관절 확인용 동작입니다. 한국수어가 아닙니다.</p>
           <div className="examples">{DEMO_ENTRIES.map((entry) => <button type="button" className="chip chip-test" key={entry.expression_id} onClick={() => useDemo(entry)}>
-            {entry.expression_id === "TEST-0001" ? "손가락 테스트" : entry.expression_id === "TEST-0002" ? "팔 테스트" : `${entry.korean} (샘플 ${Number(entry.expression_id.match(/WORD(\d+)/)?.[1] || "1500") - 1500})`}
+            {entry.expression_id === "TEST-0001" ? "손가락 테스트" : entry.expression_id === "TEST-0002" ? "팔 테스트" : entry.korean}
           </button>)}</div>
         </details>}
+        <footer className="app-footer"><a href="/licenses">오픈소스 고지</a></footer>
       </div>
     </div>
   </main>;

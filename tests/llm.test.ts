@@ -102,7 +102,7 @@ test("실측 보완(11/5): 떨어진 반복 단어는 각자 뜻 유지, 겹쳐 
   const doubled = verify("버스 언제 와요?", { glosses: [{ word: "택시" }, { word: "오다오다" }] });
   assert.ok(doubled.plan.tokens.some((t) => t.lemma === "오다"));
   assert.ok(doubled.notes.some((n) => n.includes("겹쳐 쓴 말 정리")));
-  // 동작 목록에 겹친 모양 그대로 있으면(외부 데이터 표기 '오다오다') 바꾸지 않는다
+  // 동작 목록에 겹친 모양 그대로 있으면(동작 목록의 표기가 '오다오다') 바꾸지 않는다
   const lexDup = buildLexicon({ glossItems: { ...glossItems, "오다오다": { path: "/m/come.json" } }, dictionary });
   const kept = verifyCandidate("택시 언제 와요?", parseCandidate({ glosses: [{ word: "택시" }, { word: "오다오다" }] }), lexDup, planSentence("택시 언제 와요?", lexDup));
   assert.equal(kept.accepted, true); // '와요'가 '오다오다'의 근거로 인정됨(활용형 와)

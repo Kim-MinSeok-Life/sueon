@@ -1,6 +1,6 @@
 {
  "format": "sueon-sign-vocabulary/v1",
- "note": "카메라가 알아볼 말. 견본(templates.json)이 있는 말은 모두 알아보고, verified=true(국립국어원 사전 대조 '일치')가 아닌 말은 화면에 '(표준 대조 전)'을 붙인다. korean은 입력칸에 넣을 한국어(없으면 수어 단어 이름 그대로).",
+ "note": "카메라가 알아볼 말. 지금 견본(templates.json) 데이터는 없다. 견본이 있는 말은 모두 알아보고, verified=true(국립국어원 사전 대조 '일치')가 아닌 말은 화면에 '(표준 대조 전)'을 붙인다. korean은 입력칸에 넣을 한국어(없으면 수어 단어 이름 그대로).",
  "entries": [
   {
    "gloss": "맞다",
@@ -24,7 +24,7 @@
    "gloss": "여기 있다",
    "korean": "여기 있어요",
    "verified": true,
-   "evidence": "문장 견본(외부 데이터 SEN0175·0176). 여기 #8472, 있다(존재) #6281 일치"
+   "evidence": "문장 견본. 여기 #8472, 있다(존재) #6281 일치"
   },
   {
    "gloss": "괜찮다",
@@ -96,91 +96,91 @@
    "gloss": "시청 내리다",
    "korean": "시청에서 내려요?",
    "verified": true,
-   "evidence": "문장 견본(외부 데이터 SEN0833·0834). 시청 #7254, 내리다(하차) #6177 일치(2인 판정)"
+   "evidence": "문장 견본. 시청 #7254, 내리다(하차) #6177 일치(2인 판정)"
   },
   {
    "gloss": "지하철 반대 건너다 방법",
    "korean": "반대편으로 어떻게 건너가요?",
    "verified": false,
-   "evidence": "문장 견본(외부 데이터 SEN0284). 건너다는 애매(움직임 경로 차이) — 시나리오 시험용"
+   "evidence": "문장 견본. 건너다는 애매(움직임 경로 차이) — 시나리오 시험용"
   },
   {
    "gloss": "길 안내하다 도와주다",
    "korean": "길 안내해 드릴까요?",
    "verified": true,
-   "evidence": "문장 견본(SEN0387). 길·안내하다·도와주다 일치"
+   "evidence": "문장 견본. 길·안내하다·도와주다 일치"
   },
   {
    "gloss": "아니다",
    "korean": "아니요",
    "verified": false,
-   "evidence": "문장 견본(SEN1045·1046). 아니다 애매(좌표만 있음)"
+   "evidence": "문장 견본. 아니다 애매(좌표만 있음)"
   },
   {
    "gloss": "지하철 반대 건너다 가다",
    "korean": "반대편으로 건너가세요",
    "verified": false,
-   "evidence": "문장 견본(SEN0283). 건너다·가다 애매"
+   "evidence": "문장 견본. 건너다·가다 애매"
   },
   {
    "gloss": "유리 내리다",
    "korean": "창문 내려 드릴게요",
    "verified": false,
-   "evidence": "문장 견본(SEN0501·0502). 창문 내리다는 사전 표제어 없음"
+   "evidence": "문장 견본. 창문 내리다는 사전 표제어 없음"
   },
   {
    "gloss": "유리 올리다",
    "korean": "창문 올려 드릴게요",
    "verified": false,
-   "evidence": "문장 견본(SEN0506·0507). 올리다는 사전 표제어 없음"
+   "evidence": "문장 견본. 올리다는 사전 표제어 없음"
   },
   {
    "gloss": "여기 내리다 맞다",
    "korean": "여기서 내리는 거 맞아요",
    "verified": true,
-   "evidence": "문장 견본(SEN0359·0362·0788). 여기·내리다·맞다 일치"
+   "evidence": "문장 견본. 여기·내리다·맞다 일치"
   },
   {
    "gloss": "지하철 곳 명동 맞다",
    "korean": "명동 가는 지하철 타는 곳 맞아요?",
    "verified": false,
-   "evidence": "문장 견본(SEN0107·0108). 명동 애매(줄임형)"
+   "evidence": "문장 견본. 명동 애매(줄임형)"
   },
   {
    "gloss": "도착 아직",
    "korean": "아직 안 왔어요?",
    "verified": true,
-   "evidence": "문장 견본(SEN0131·0132). 도착 #10336·아직 #3573 일치(작업자·검토자 2인 판정)"
+   "evidence": "문장 견본. 도착 #10336·아직 #3573 일치(작업자·검토자 2인 판정)"
   },
   {
    "gloss": "왜",
    "korean": "왜요?",
    "verified": false,
-   "evidence": "문장 견본(SEN0341). 왜 #7713 1인 판정만, 견본 1개"
+   "evidence": "문장 견본. 왜 #7713 1인 판정만, 견본 1개"
   },
   {
    "gloss": "시간 지연되다",
    "korean": "열차 시간이 지연되고 있어요",
    "verified": false,
-   "evidence": "문장 견본(SEN0127·0128). 시간 #24028 일치, 지연되다는 사전과 다름"
+   "evidence": "문장 견본. 시간 #24028 일치, 지연되다는 사전과 다름"
   },
   {
    "gloss": "도착 시간 알려받다",
    "korean": "도착 시간 알려 주실 수 있어요?",
    "verified": false,
-   "evidence": "문장 견본(SEN0395). 단어 사전 대조 전, 견본 1개"
+   "evidence": "문장 견본. 단어 사전 대조 전, 견본 1개"
   },
   {
    "gloss": "도착 시간 알려주다",
    "korean": "도착 시간 알려 드릴게요",
    "verified": false,
-   "evidence": "문장 견본(SEN0396). 단어 사전 대조 전, 견본 1개"
+   "evidence": "문장 견본. 단어 사전 대조 전, 견본 1개"
   },
   {
    "gloss": "도움받다 가능",
    "korean": "도움이 필요하세요?",
    "verified": false,
-   "evidence": "문장 견본(SEN0182). 도움받다·가능 애매(2인 판정)"
+   "evidence": "문장 견본. 도움받다·가능 애매(2인 판정)"
   },
   {
    "gloss": "서울",

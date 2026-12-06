@@ -2,7 +2,7 @@
  * LLM 판단 계층 — 공급자와 무관한 부분(프롬프트·응답 정리·규칙 검증). 직접 구현.
  *
  * 역할 나눔
- *  - LLM(선택 기능, 유료 API): 한국어 문장을 "수어 단어(기본형) 순서 후보"로 바꾼다. 동작·영상을 만들지 않는다.
+ *  - LLM(선택 기능, Gemini 무료 등급): 한국어 문장을 "수어 단어(기본형) 순서 후보"로 바꾼다. 동작·영상을 만들지 않는다.
  *  - 이 파일(규칙): 후보를 기존 사전·동작 목록으로 검사한다.
  *      1 없는 단어 금지: 국립국어원 사전에도 동작 목록에도 없는 말은 버린다(지문자 표시한 고유명사만 허용)
  *      2 근거 검사: 입력 문장이나 규칙 분석 결과에서 찾을 수 없는 말을 덧붙이면 기록하고 확인을 요청한다
@@ -55,7 +55,7 @@ export function ruleIsConfident(rule: SignPlan, input = ""): boolean {
 }
 
 /**
- * 시스템 프롬프트. allowed는 동작이 있는 수어 단어 목록(public/motions/extsrc_gloss/index.json의 키).
+ * 시스템 프롬프트. allowed는 동작이 있는 수어 단어 목록(지금 한국수어는 동작 목록 데이터가 없어 빈 목록).
  * 목록 밖의 말도 쓸 수 있게 하되(사전에 있으면 '동작 없음'으로 표시) 검사기가 다시 거른다.
  */
 export function buildSystemPrompt(allowed: string[]): string {
@@ -118,7 +118,7 @@ const PRONOUN_SOURCES: Record<string, RegExp> = { "나": /(저|제|내|나)/, "�
 /** 입력 문장이나 규칙 분석에서 그 단어의 근거를 찾을 수 있는가 */
 function grounded(word: string, input: string, rule: SignPlan): boolean {
   const flat = input.replace(/\s+/g, "");
-  // 외부 데이터 표기처럼 겹친 말(오다오다)은 앞 절반으로 근거를 찾는다
+  // 겹친 말(오다오다)은 앞 절반으로 근거를 찾는다
   const half = word.length % 2 === 0 ? word.slice(0, word.length / 2) : "";
   if (half && half + half === word && half !== word && grounded(half, input, rule)) return true;
   const stem = word.endsWith("다") && word.length >= 2 ? word.slice(0, -1) : word;
@@ -180,7 +180,7 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
   const words: LlmCandidate["glosses"] = [];
   for (const g of cand.glosses) {
     const half = g.word.length % 2 === 0 ? g.word.slice(0, g.word.length / 2) : "";
-    // 단, 동작 목록에 겹친 모양 그대로 있는 말은 진짜 수어 단어다(외부 데이터 표기 '오다오다' 등)
+    // 단, 동작 목록에 겹친 모양 그대로 있는 말은 그대로 둔다(동작 목록의 표기가 '오다오다'인 경우)
     const word = half && half + half === g.word && !lex.motions.has(g.word) && (lex.senses.has(half) || lex.motions.has(half)) ? half : g.word;
     if (word !== g.word) notes.push(`겹쳐 쓴 말 정리: ${g.word} → ${word}`);
     if (words.at(-1)?.word === word && words.at(-1)?.sense === g.sense) continue;
@@ -219,7 +219,7 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
       if (n) notes.push(n);
       else if (r.ambiguous) ambiguous++;
     } else if (r.ambiguous) ambiguous++;
-    // 동작이 없는 말은 외부 데이터 문장에서 같은 뜻으로 쓰인 동작 단어로 바꾼다(규칙 분석의 유의어 표와 같음: 역→곳 등)
+    // 동작이 없는 말은 유의어 표(planner.ts SYNONYMS, 근거 다시 확인 필요)의 동작 단어로 바꾼다(역→곳 등)
     const syn = r.token.status !== "playable" ? SYNONYMS[r.token.lemma] : undefined;
     if (syn && findMotion(syn, lex)) {
       notes.push(`유의어로 바꿈: ${r.token.lemma} → ${syn}(동작 있는 말)`);
