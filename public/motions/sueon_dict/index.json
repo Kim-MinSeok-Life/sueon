@@ -2,10 +2,10 @@
  "format": "sueon-dict-index/v1",
  "source": "국립국어원 한국수어사전 영상 좌표(2026-12 확인)를 scripts/build_nikl_signs.py로 옮긴 동작",
  "items": {
-  "5447": {
+  "돕다": {
    "file": "5447.json",
    "path": "/motions/sueon_dict/5447.json",
-   "label": "돕다",
+   "label": "국립국어원 한국수어사전 #5447",
    "inputs": [
     "돕다",
     "도와주다"
@@ -25,10 +25,10 @@
    },
    "checks": {}
   },
-  "1420": {
+  "필요": {
    "file": "1420.json",
    "path": "/motions/sueon_dict/1420.json",
-   "label": "필요",
+   "label": "국립국어원 한국수어사전 #1420",
    "inputs": [
     "필요",
     "필요하다"
@@ -48,10 +48,10 @@
    },
    "checks": {}
   },
-  "5407": {
+  "서울": {
    "file": "5407.json",
    "path": "/motions/sueon_dict/5407.json",
-   "label": "서울",
+   "label": "국립국어원 한국수어사전 #5407",
    "inputs": [
     "서울"
    ],
@@ -70,10 +70,10 @@
    },
    "checks": {}
   },
-  "2760": {
+  "기차역": {
    "file": "2760.json",
    "path": "/motions/sueon_dict/2760.json",
-   "label": "기차역",
+   "label": "국립국어원 한국수어사전 #2760",
    "inputs": [
     "기차역",
     "역"
@@ -93,10 +93,10 @@
    },
    "checks": {}
   },
-  "4623": {
+  "곳": {
    "file": "4623.json",
    "path": "/motions/sueon_dict/4623.json",
-   "label": "곳",
+   "label": "국립국어원 한국수어사전 #4623",
    "inputs": [
     "곳"
    ],
@@ -115,10 +115,10 @@
    },
    "checks": {}
   },
-  "8472": {
+  "여기": {
    "file": "8472.json",
    "path": "/motions/sueon_dict/8472.json",
-   "label": "여기",
+   "label": "국립국어원 한국수어사전 #8472",
    "inputs": [
     "여기"
    ],
@@ -137,10 +137,10 @@
    },
    "checks": {}
   },
-  "11077": {
+  "맞다": {
    "file": "11077.json",
    "path": "/motions/sueon_dict/11077.json",
-   "label": "맞다",
+   "label": "국립국어원 한국수어사전 #11077",
    "inputs": [
     "맞다"
    ],
@@ -159,10 +159,10 @@
    },
    "checks": {}
   },
-  "7790": {
+  "반대": {
    "file": "7790.json",
    "path": "/motions/sueon_dict/7790.json",
-   "label": "반대",
+   "label": "국립국어원 한국수어사전 #7790",
    "inputs": [
     "반대"
    ],
@@ -181,10 +181,10 @@
    },
    "checks": {}
   },
-  "12710": {
+  "꼭": {
    "file": "12710.json",
    "path": "/motions/sueon_dict/12710.json",
-   "label": "꼭",
+   "label": "국립국어원 한국수어사전 #12710",
    "inputs": [
     "꼭"
    ],
@@ -203,10 +203,10 @@
    },
    "checks": {}
   },
-  "11219": {
+  "건너다": {
    "file": "11219.json",
    "path": "/motions/sueon_dict/11219.json",
-   "label": "건너다",
+   "label": "국립국어원 한국수어사전 #11219",
    "inputs": [
     "건너다",
     "건너가다"
@@ -226,10 +226,10 @@
    },
    "checks": {}
   },
-  "7256": {
+  "어떻게": {
    "file": "7256.json",
    "path": "/motions/sueon_dict/7256.json",
-   "label": "어떻게",
+   "label": "국립국어원 한국수어사전 #7256",
    "inputs": [
     "어떻게"
    ],
@@ -248,10 +248,10 @@
    },
    "checks": {}
   },
-  "6724": {
+  "길": {
    "file": "6724.json",
    "path": "/motions/sueon_dict/6724.json",
-   "label": "길",
+   "label": "국립국어원 한국수어사전 #6724",
    "inputs": [
     "길"
    ],
@@ -270,10 +270,10 @@
    },
    "checks": {}
   },
-  "11012": {
+  "안내": {
    "file": "11012.json",
    "path": "/motions/sueon_dict/11012.json",
-   "label": "안내",
+   "label": "국립국어원 한국수어사전 #11012",
    "inputs": [
     "안내",
     "안내하다"
@@ -293,10 +293,10 @@
    },
    "checks": {}
   },
-  "9855": {
+  "지하철": {
    "file": "9855.json",
    "path": "/motions/sueon_dict/9855.json",
-   "label": "지하철",
+   "label": "국립국어원 한국수어사전 #9855",
    "inputs": [
     "지하철"
    ],
@@ -315,10 +315,10 @@
    },
    "checks": {}
   },
-  "2372": {
+  "감사(고맙다)": {
    "file": "2372.json",
    "path": "/motions/sueon_dict/2372.json",
-   "label": "감사(고맙다)",
+   "label": "국립국어원 한국수어사전 #2372",
    "inputs": [
     "감사",
     "감사하다",
@@ -340,10 +340,10 @@
    },
    "checks": {}
   },
-  "8799": {
+  "어디": {
    "file": "8799.json",
    "path": "/motions/sueon_dict/8799.json",
-   "label": "어디",
+   "label": "국립국어원 한국수어사전 #8799",
    "inputs": [
     "어디"
    ],
@@ -362,10 +362,10 @@
    },
    "checks": {}
   },
-  "11796": {
+  "가다": {
    "file": "11796.json",
    "path": "/motions/sueon_dict/11796.json",
-   "label": "가다",
+   "label": "국립국어원 한국수어사전 #11796",
    "inputs": [
     "가다"
    ],
@@ -384,10 +384,10 @@
    },
    "checks": {}
   },
-  "971": {
+  "화장실": {
    "file": "971.json",
    "path": "/motions/sueon_dict/971.json",
-   "label": "화장실",
+   "label": "국립국어원 한국수어사전 #971",
    "inputs": [
     "화장실"
    ],
@@ -406,10 +406,10 @@
    },
    "checks": {}
   },
-  "9466": {
+  "괜찮다": {
    "file": "9466.json",
    "path": "/motions/sueon_dict/9466.json",
-   "label": "괜찮다",
+   "label": "국립국어원 한국수어사전 #9466",
    "inputs": [
     "괜찮다"
    ],
@@ -428,10 +428,10 @@
    },
    "checks": {}
   },
-  "5397": {
+  "눈(신체)": {
    "file": "5397.json",
    "path": "/motions/sueon_dict/5397.json",
-   "label": "눈(신체)",
+   "label": "국립국어원 한국수어사전 #5397",
    "inputs": [
     "눈(신체)"
    ],
@@ -450,10 +450,10 @@
    },
    "checks": {}
   },
-  "5621": {
+  "아프다": {
    "file": "5621.json",
    "path": "/motions/sueon_dict/5621.json",
-   "label": "아프다",
+   "label": "국립국어원 한국수어사전 #5621",
    "inputs": [
     "아프다"
    ],
@@ -472,10 +472,10 @@
    },
    "checks": {}
   },
-  "11990": {
+  "약": {
    "file": "11990.json",
    "path": "/motions/sueon_dict/11990.json",
-   "label": "약",
+   "label": "국립국어원 한국수어사전 #11990",
    "inputs": [
     "약"
    ],
@@ -494,10 +494,10 @@
    },
    "checks": {}
   },
-  "7016": {
+  "약국": {
    "file": "7016.json",
    "path": "/motions/sueon_dict/7016.json",
-   "label": "약국",
+   "label": "국립국어원 한국수어사전 #7016",
    "inputs": [
     "약국"
    ],
@@ -516,10 +516,10 @@
    },
    "checks": {}
   },
-  "5398": {
+  "눈(날씨)": {
    "file": "5398.json",
    "path": "/motions/sueon_dict/5398.json",
-   "label": "눈(날씨)",
+   "label": "국립국어원 한국수어사전 #5398",
    "inputs": [
     "눈"
    ],
@@ -538,10 +538,10 @@
    },
    "checks": {}
   },
-  "12059": {
+  "우산": {
    "file": "12059.json",
    "path": "/motions/sueon_dict/12059.json",
-   "label": "우산",
+   "label": "국립국어원 한국수어사전 #12059",
    "inputs": [
     "우산"
    ],
@@ -560,10 +560,10 @@
    },
    "checks": {}
   },
-  "7000": {
+  "안경": {
    "file": "7000.json",
    "path": "/motions/sueon_dict/7000.json",
-   "label": "안경",
+   "label": "국립국어원 한국수어사전 #7000",
    "inputs": [
     "안경"
    ],
@@ -582,10 +582,10 @@
    },
    "checks": {}
   },
-  "10964": {
+  "병원": {
    "file": "10964.json",
    "path": "/motions/sueon_dict/10964.json",
-   "label": "병원",
+   "label": "국립국어원 한국수어사전 #10964",
    "inputs": [
     "병원"
    ],
@@ -604,10 +604,10 @@
    },
    "checks": {}
   },
-  "6177": {
+  "차에서 내리다": {
    "file": "6177.json",
    "path": "/motions/sueon_dict/6177.json",
-   "label": "차에서 내리다",
+   "label": "국립국어원 한국수어사전 #6177",
    "inputs": [
     "차에서 내리다"
    ],

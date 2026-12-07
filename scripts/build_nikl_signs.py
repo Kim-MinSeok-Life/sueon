@@ -83,7 +83,8 @@ def build_one(vid: str, lm_dir: Path, ref, rest, bf, torso, rest_pose):
 
 def write_indexes(out: Path):
     """폴더에 있는 동작 파일로 목록 세 개를 만든다: 글 입력용 gloss_index.json, 뜻 번호용 senses.json, 대조 화면용 index.json.
-    판정(verdict)은 비워 둔다: 사람이 사전 영상과 눈으로 견준 뒤에만 적는다"""
+    판정(verdict)은 비워 둔다: 사람이 사전 영상과 눈으로 견준 뒤에만 적는다.
+    index.json의 키는 대조 화면 목록에 보이는 이름이라 단어 이름(예: 눈(신체))을 쓴다"""
     clips = {}
     for vid in WORDS:
         f = out / f'{vid}.json'
@@ -97,7 +98,7 @@ def write_indexes(out: Path):
                             'duration': clips[vid]['duration']} for vid, g in SENSE_VARIANTS.items() if vid in clips]}
     index = {'format': 'sueon-dict-index/v1',
              'source': f'국립국어원 한국수어사전 영상 좌표({DICT_DATE} 확인)를 scripts/build_nikl_signs.py로 옮긴 동작',
-             'items': {vid: {'file': f'{vid}.json', 'path': path(vid), 'label': WORDS[vid], 'inputs': LEMMAS.get(vid, [WORDS[vid]]),
+             'items': {WORDS[vid]: {'file': f'{vid}.json', 'path': path(vid), 'label': f'국립국어원 한국수어사전 #{vid}', 'inputs': LEMMAS.get(vid, [WORDS[vid]]),
                         'nikl': [int(vid)], 'duration': c['duration'],
                         'source': {'dataset': '국립국어원 한국수어사전', 'take': f'NIKL{vid}', 'gloss': WORDS[vid],
                                    'segment_sec': [0, c['duration']]},
