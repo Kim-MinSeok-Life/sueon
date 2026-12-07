@@ -23,14 +23,19 @@ import { lineTextByGlosses, scenarioGlosses, type ScenarioSet } from "@/lib/scen
 const WH_WORDS = new Set(["어디", "어떻게", "무엇", "뭐", "누구", "언제", "왜", "몇", "방법"]);
 interface VocabEntry { gloss: string; korean: string; verified: boolean }
 /** 수어온사전(public/motions/sueon_dict/index.json) 한 단어: 수어 이름(gloss)과 자체 대조 결과 */
-interface DictItem { label: string; source: { gloss: string }; checks: { status: string } }
+interface DictItem { label: string; source: { gloss: string }; inputs?: string[]; checks: { status?: string } }
 type DictStatus = Map<string, string>;
-/** 수어 이름 → 수어온사전 상태. 같은 이름이 여러 단어면(눈-1·눈-2) 하나라도 통과면 통과 */
+/** 수어 이름 → 수어온사전 상태. 같은 이름이 여러 단어면(눈-1·눈-2) 하나라도 통과면 통과.
+ *  수어온사전에 있지만 사람이 사전 영상과 아직 견주지 않은 단어(checks 비어 있음)는 '대조 전'.
+ *  카메라 단어 이름은 수어 이름(source.gloss)이나 글 입력 이름(inputs, 예: 감사)과 같을 수 있어 둘 다 넣는다 */
 function dictStatusByGloss(items: Record<string, DictItem>): DictStatus {
   const m: DictStatus = new Map();
   for (const it of Object.values(items)) {
-    const g = it.source?.gloss, s = it.checks?.status;
-    if (g && s && m.get(g) !== "통과") m.set(g, s);
+    const s = it.checks?.status || "대조 전";
+    for (const g of [it.source?.gloss, ...(it.inputs ?? [])]) {
+      if (!g || m.get(g) === "통과") continue;
+      if (s === "통과" || !m.has(g) || m.get(g) === "대조 전") m.set(g, s);
+    }
   }
   return m;
 }
@@ -41,7 +46,8 @@ function dictMark(word: string, st: DictStatus): string {
   if (ss.every((s) => s === "통과")) return "";
   if (ss.some((s) => s === "다름")) return " (국립국어원 한국수어사전과 다름)";
   if (ss.some((s) => s === "보류")) return " (수어온사전 보류)";
-  return " (수어온사전에 없음)";
+  if (ss.some((s) => s === undefined)) return " (수어온사전에 없음)";
+  return " (국립국어원 한국수어사전과 대조 전)";
 }
 type Phase = "intro" | "loading" | "running" | "denied" | "unsupported" | "error";
 const FRAME_MS = 1000 / 15; // 견본과 같은 초당 15장

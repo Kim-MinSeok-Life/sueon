@@ -12,7 +12,9 @@ export const runtime = "nodejs";
 const NIKL_DIR = process.env.SUEON_NIKL_DIR ?? path.join(process.cwd(), "..", "nikl_data");
 const TEST_DIR = path.join(NIKL_DIR, "component_test");
 const VIDEO_DIR = path.join(NIKL_DIR, "videos");
-const BACKUP_DIR = path.join(TEST_DIR, "backup_before_fix6"); // 가장 최근 수정(손목 범위를 가장 가까운 점으로 자름·얼굴 접촉점 옆 어긋남) 전 결과(비교용, 읽기만 함). 그 앞 수정 전은 backup_before_fix5
+// '수정 후 C'는 앱이 쓰는 동작(public/motions/sueon_dict, scripts/build_nikl_signs.py로 만든 것)과 같은 파일이다.
+// 가장 최근 수정(손목 자쪽 범위 30° → 45°) 전 결과(비교용, 읽기만 함). 그 앞 수정 전은 backup_before_fix7
+const BACKUP_DIR = path.join(TEST_DIR, "backup_before_ulnar45");
 const ID_RE = /^\d{1,6}$/;
 const METHOD_RE = /^[ABC]$/;
 
@@ -22,11 +24,17 @@ async function summary() {
   // Python json.dumps는 값이 없을 때 NaN을 그대로 쓴다(JSON 표준 아님) → null로 바꿔 읽는다
   const text = (await readFile(path.join(TEST_DIR, "diagnostics.json"), "utf8")).replace(/\b(-?Infinity|NaN)\b/g, "null");
   const diag = JSON.parse(text) as Diag;
+  // 단어 이름: 진단 파일에 이름이 없는 단어가 있어 수어온사전 목록(사전 번호 → 단어 이름)에서 먼저 찾는다
+  const names = new Map<string, string>();
+  try {
+    const index = JSON.parse(await readFile(path.join(process.cwd(), "public", "motions", "sueon_dict", "index.json"), "utf8")) as { items: Record<string, { nikl: number[] }> };
+    for (const [name, it] of Object.entries(index.items)) names.set(String(it.nikl?.[0]), name);
+  } catch { /* 목록이 없으면 진단 파일의 이름이나 번호를 쓴다 */ }
   const words = new Map<string, { id: string; word: string; methods: Record<string, unknown> }>();
   for (const [key, rep] of Object.entries(diag)) {
     const [id, method] = key.split("_");
     if (!ID_RE.test(id) || !METHOD_RE.test(method)) continue;
-    const w = words.get(id) ?? { id, word: String(rep.word ?? id), methods: {} };
+    const w = words.get(id) ?? { id, word: names.get(id) ?? String(rep.word ?? id), methods: {} };
     const info = (rep.info ?? {}) as Record<string, unknown>;
     w.methods[method] = {
       frames: rep.frames,
@@ -75,7 +83,7 @@ async function sendVideo(request: NextRequest, file: string) {
 
 // GET /api/lift-compare               → 단어 목록 + 방식별 진단 요약
 // GET /api/lift-compare?id=2372&m=C    → 그 방식의 아바타 동작(sueon-keyframes/v1, 보정 후)
-// GET /api/lift-compare?id=2372&m=C&old=1 → 같은 방식의 이번 수정 전 동작(backup_before_fix6)
+// GET /api/lift-compare?id=2372&m=C&old=1 → 같은 방식의 이번 수정 전 동작(backup_before_ulnar45)
 // GET /api/lift-compare?video=2372     → 국립국어원 사전 영상(구간 요청 지원)
 export async function GET(request: NextRequest) {
   if (process.env.NODE_ENV === "production") return new Response("개발 모드 전용입니다.", { status: 404 });
