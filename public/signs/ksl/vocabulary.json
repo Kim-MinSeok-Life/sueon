@@ -199,6 +199,108 @@
    "korean": "필요",
    "verified": true,
    "evidence": "사전 #1420 일치(2인, 촬영자 2명)"
+  },
+  {
+   "gloss": "가다",
+   "korean": "가요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #11796. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "감사",
+   "korean": "감사합니다",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #2372. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "건너다",
+   "korean": "건너요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #11219. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "길",
+   "korean": "길",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #6724. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "꼭",
+   "korean": "꼭",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #12710. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "눈(날씨)",
+   "korean": "눈",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #5398. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "눈(신체)",
+   "korean": "눈",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #5397. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "돕다",
+   "korean": "도와요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #5447. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "반대",
+   "korean": "반대",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #7790. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "병원",
+   "korean": "병원",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #10964. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "아프다",
+   "korean": "아파요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #5621. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "안경",
+   "korean": "안경",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #7000. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "안내",
+   "korean": "안내해요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #11012. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "약",
+   "korean": "약",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #11990. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "약국",
+   "korean": "약국",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #7016. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "어떻게",
+   "korean": "어떻게",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #7256. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "우산",
+   "korean": "우산",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #12059. 인식 견본 없음, 표준 대조 전"
   }
  ]
 }
