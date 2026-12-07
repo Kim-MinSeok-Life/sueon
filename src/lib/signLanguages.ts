@@ -16,8 +16,8 @@ export interface SignLanguage {
   speechLang: string;     // 음성 인식·읽어주기 언어 (BCP 47)
   available: boolean;     // 데이터·검증이 준비됐는지
   data?: {
-    glossIndex?: string;   // 수어 단어 → 동작 목록(지금 한국수어는 데이터 없음)
-    motionSenses?: string; // 동작별 표준 사전 뜻 번호·대조 판정, 같은 단어의 다른 뜻 동작(지금 데이터 없음)
+    glossIndex?: string;   // 수어 단어 → 동작 목록
+    motionSenses?: string; // 동작별 표준 사전 뜻 번호·대조 판정, 같은 단어의 다른 뜻 동작
     dictionary: string;   // 표준 사전(뜻 구분용)
     signs: string;        // 카메라 인식 견본·인식 단어 목록 폴더
     scenarios: string;    // 시연 시나리오 문장표
@@ -28,7 +28,11 @@ export interface SignLanguage {
 export const SIGN_LANGUAGES: SignLanguage[] = [
   {
     code: "ksl", country: "대한민국", countryCode: "KR", name: "한국수어", nameKo: "한국수어", speechLang: "ko-KR", available: true,
-    data: { dictionary: "/ksl/dictionary.json", signs: "/signs/ksl", scenarios: "/scenarios/ksl/scenarios.json" },
+    data: {
+      // 수어온사전: 국립국어원 한국수어사전 영상 좌표를 옮긴 단어 동작(scripts/build_nikl_signs.py)
+      glossIndex: "/motions/sueon_dict/gloss_index.json", motionSenses: "/motions/sueon_dict/senses.json",
+      dictionary: "/ksl/dictionary.json", signs: "/signs/ksl", scenarios: "/scenarios/ksl/scenarios.json",
+    },
     standard: "국립국어원 한국수어사전 · 「한국수어 문법」(2021)",
   },
   { code: "asl", country: "미국", countryCode: "US", name: "American Sign Language", nameKo: "미국수어", speechLang: "en-US", available: false },

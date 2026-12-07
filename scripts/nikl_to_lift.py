@@ -359,6 +359,31 @@ def depth_denoise(body: np.ndarray, hands: dict[str, np.ndarray], fps: float) ->
         h[:, :, 2] += (z - h[:, 0, 2])[:, None]
 
 
+# 두 손목이 화면에서 이 거리(어깨폭 단위) 안이면 두 손을 같은 깊이로 본다: NEAR 이하 전부, FAR 이상 안 함, 사이는 부드럽게.
+# 기준값은 손 길이(어깨폭의 절반쯤)를 보고 정한 값이다(가정). 두 손이 앞뒤로 엇갈리는 동작에서는 틀릴 수 있다
+HANDS_NEAR, HANDS_FAR = 0.6, 1.0
+
+
+def join_hand_depth(body: np.ndarray, left: np.ndarray, right: np.ndarray) -> int:
+    """두 손목이 화면에서 가까운 프레임은 두 손의 깊이(z)를 같게 맞춘다(제자리에서 고침). 고친 프레임 수를 돌려준다.
+    2D→3D 복원은 손마다 깊이를 따로 정해서, 영상에서 맞닿은 두 손이 앞뒤로 떨어질 수 있다(실측 '돕다': 왼 손바닥에 붙은 오른 주먹의
+    손목이 왼 손목보다 약 12cm 몸 쪽 → 오른손 목표가 가슴에 붙어 팔꿈치가 들리고 손이 왼손 쪽으로 돌아감).
+    두 손목 깊이의 가운데로 양쪽을 똑같이 옮기고, 손 21점은 손목이 옮겨진 만큼 함께 옮긴다(손 모양은 그대로).
+    body: (n, 점, 3) — 2 오른 어깨, 4 오른 손목, 5 왼 어깨, 7 왼 손목"""
+    if body.shape[1] <= 7:
+        return 0
+    sw = np.linalg.norm(body[:, 2] - body[:, 5], axis=1)
+    d = np.linalg.norm((right[:, 0] - left[:, 0])[:, :2], axis=1) / np.maximum(sw, 1e-6)
+    x = np.clip((HANDS_FAR - d) / (HANDS_FAR - HANDS_NEAR), 0.0, 1.0)
+    w = x * x * (3 - 2 * x)
+    dz = (right[:, 0, 2] - left[:, 0, 2]) * w
+    right[:, :, 2] -= dz[:, None] / 2
+    left[:, :, 2] += dz[:, None] / 2
+    body[:, 4, 2] -= dz / 2
+    body[:, 7, 2] += dz / 2
+    return int((w > 0).sum())
+
+
 def finish_take(kp: dict, lm: dict, depth_sec: float = DEPTH_SMOOTH_SEC, denoise: bool = False) -> dict:
     """공통 후처리: 깊이(z) 시간 평활, 프레임별 쉼 가중치 'rest': [왼, 오른], 얼굴 기준 손 위치 'anchor' 기록(retarget_vrm이 읽음).
     denoise: 깊이 평활 뒤 깊이의 느린 일렁임 줄이기(depth_denoise)까지"""
@@ -372,6 +397,7 @@ def finish_take(kp: dict, lm: dict, depth_sec: float = DEPTH_SMOOTH_SEC, denoise
         arr[key] = a
     if denoise:
         depth_denoise(arr['body'], {'left': arr['left'], 'right': arr['right']}, fps)
+    join_hand_depth(arr['body'], arr['left'], arr['right'])
     for key, a in arr.items():
         for f, v in zip(kp['frames'], a):
             f[key] = [[round(float(c), 5) for c in q] for q in v]

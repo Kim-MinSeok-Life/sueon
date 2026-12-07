@@ -38,11 +38,10 @@ const MIT: Item[] = [
 
 const APACHE: Item[] = [
   { name: "Google MediaPipe (@mediapipe/tasks-vision)", version: version("@mediapipe", "tasks-vision"), use: "카메라 영상에서 손·몸·얼굴 관절 위치 찾기. 실행 파일(wasm)과 모델 3개(손 hand_landmarker, 몸 pose_landmarker_lite, 얼굴 face_landmarker)를 바꾸지 않고 그대로 씀", license: "Apache License 2.0", url: "https://github.com/google-ai-edge/mediapipe" },
-  { name: "@anthropic-ai/sdk", version: version("@anthropic-ai", "sdk"), use: "LLM 선택 기능(기본값은 쓰지 않음)", license: "Apache License 2.0 · Copyright 2023 Anthropic, PBC.", url: "https://github.com/anthropics/anthropic-sdk-typescript" },
 ];
 
 const OTHERS: Item[] = [
-  { name: "Pretendard 글꼴", version: "1.3.9", use: "화면 글꼴", license: "SIL Open Font License 1.1", url: "https://github.com/orioncactus/pretendard" },
+  { name: "Pretendard 글꼴", version: version("pretendard"), use: "화면 글꼴", license: "SIL Open Font License 1.1", url: "https://github.com/orioncactus/pretendard", text: readText("node_modules", "pretendard", "dist", "LICENSE.txt") },
   { name: "3D 아바타 (VRM1_Constraint_Twist_Sample)", version: "2022", use: "수어를 보여 주는 아바타. 파일 이름만 avatar.vrm으로 바꿈", license: "VRM Public License 1.0 · (c) 2022 pixiv Inc.", url: "https://vrm.dev/licenses/1.0/" },
 ];
 
@@ -93,12 +92,20 @@ export default function LicensesPage() {
 
       <h2 style={{ fontSize: 18, marginTop: 24 }}>3. 글꼴·아바타</h2>
       <Table items={OTHERS} />
+      {OTHERS.filter((it) => it.text).map((it) => (
+        <details key={it.name} style={{ margin: "6px 0" }}>
+          <summary>{it.name} 라이선스 전문</summary>
+          <pre style={pre}>{it.text}</pre>
+        </details>
+      ))}
+      <p style={{ fontSize: 14 }}>VRM Public License 1.0 전문: <a href="https://vrm.dev/licenses/1.0/" target="_blank" rel="noreferrer">vrm.dev/licenses/1.0</a></p>
 
       <h2 style={{ fontSize: 18, marginTop: 24 }}>4. 수어 자료</h2>
       <ul>
         <li>수어사전 낱말 목록: 국립국어원 한국수어사전 한국어대응표현정보(공공데이터포털 15135637). 형식만 JSON으로 바꿈.</li>
         <li>문법 기준: 국립국어원 「한국수어 문법」(2021). 책의 문장·표·그림은 싣지 않고, 설명된 규칙을 바탕으로 코드를 새로 작성함.</li>
-        <li>국립국어원 한국수어사전 영상은 앱에 넣지 않습니다.</li>
+        <li>아바타 단어 동작: 국립국어원 한국수어사전 영상에서 뽑은 관절 좌표를 아바타 뼈대로 수학적으로 옮긴 것. 동작 파일마다 사전 번호를 적음.</li>
+        <li>국립국어원 한국수어사전 영상과 영상 속 수어자 얼굴은 앱에 넣지 않습니다.</li>
       </ul>
     </main>
   );

@@ -1,0 +1,175 @@
+{
+ "format": "sueon-gloss-index/v1",
+ "items": {
+  "돕다": {
+   "id": "5447",
+   "path": "/motions/sueon_dict/5447.json",
+   "duration": 3.9706
+  },
+  "도와주다": {
+   "id": "5447",
+   "path": "/motions/sueon_dict/5447.json",
+   "duration": 3.9706
+  },
+  "필요": {
+   "id": "1420",
+   "path": "/motions/sueon_dict/1420.json",
+   "duration": 3.9706
+  },
+  "필요하다": {
+   "id": "1420",
+   "path": "/motions/sueon_dict/1420.json",
+   "duration": 3.9706
+  },
+  "서울": {
+   "id": "5407",
+   "path": "/motions/sueon_dict/5407.json",
+   "duration": 3.2699
+  },
+  "기차역": {
+   "id": "2760",
+   "path": "/motions/sueon_dict/2760.json",
+   "duration": 3.7538
+  },
+  "역": {
+   "id": "2760",
+   "path": "/motions/sueon_dict/2760.json",
+   "duration": 3.7538
+  },
+  "곳": {
+   "id": "4623",
+   "path": "/motions/sueon_dict/4623.json",
+   "duration": 3.9873
+  },
+  "여기": {
+   "id": "8472",
+   "path": "/motions/sueon_dict/8472.json",
+   "duration": 3.3867
+  },
+  "맞다": {
+   "id": "11077",
+   "path": "/motions/sueon_dict/11077.json",
+   "duration": 3.9706
+  },
+  "반대": {
+   "id": "7790",
+   "path": "/motions/sueon_dict/7790.json",
+   "duration": 3.637
+  },
+  "꼭": {
+   "id": "12710",
+   "path": "/motions/sueon_dict/12710.json",
+   "duration": 3.5702
+  },
+  "건너다": {
+   "id": "11219",
+   "path": "/motions/sueon_dict/11219.json",
+   "duration": 4.1375
+  },
+  "건너가다": {
+   "id": "11219",
+   "path": "/motions/sueon_dict/11219.json",
+   "duration": 4.1375
+  },
+  "어떻게": {
+   "id": "7256",
+   "path": "/motions/sueon_dict/7256.json",
+   "duration": 4.4545
+  },
+  "길": {
+   "id": "6724",
+   "path": "/motions/sueon_dict/6724.json",
+   "duration": 4.0207
+  },
+  "안내": {
+   "id": "11012",
+   "path": "/motions/sueon_dict/11012.json",
+   "duration": 4.6547
+  },
+  "안내하다": {
+   "id": "11012",
+   "path": "/motions/sueon_dict/11012.json",
+   "duration": 4.6547
+  },
+  "지하철": {
+   "id": "9855",
+   "path": "/motions/sueon_dict/9855.json",
+   "duration": 3.6703
+  },
+  "감사": {
+   "id": "2372",
+   "path": "/motions/sueon_dict/2372.json",
+   "duration": 3.9539
+  },
+  "감사하다": {
+   "id": "2372",
+   "path": "/motions/sueon_dict/2372.json",
+   "duration": 3.9539
+  },
+  "고맙다": {
+   "id": "2372",
+   "path": "/motions/sueon_dict/2372.json",
+   "duration": 3.9539
+  },
+  "감사합니다": {
+   "id": "2372",
+   "path": "/motions/sueon_dict/2372.json",
+   "duration": 3.9539
+  },
+  "어디": {
+   "id": "8799",
+   "path": "/motions/sueon_dict/8799.json",
+   "duration": 3.0197
+  },
+  "가다": {
+   "id": "11796",
+   "path": "/motions/sueon_dict/11796.json",
+   "duration": 2.9696
+  },
+  "화장실": {
+   "id": "971",
+   "path": "/motions/sueon_dict/971.json",
+   "duration": 3.9873
+  },
+  "괜찮다": {
+   "id": "9466",
+   "path": "/motions/sueon_dict/9466.json",
+   "duration": 3.6703
+  },
+  "아프다": {
+   "id": "5621",
+   "path": "/motions/sueon_dict/5621.json",
+   "duration": 2.9363
+  },
+  "약": {
+   "id": "11990",
+   "path": "/motions/sueon_dict/11990.json",
+   "duration": 3.9039
+  },
+  "약국": {
+   "id": "7016",
+   "path": "/motions/sueon_dict/7016.json",
+   "duration": 3.0697
+  },
+  "우산": {
+   "id": "12059",
+   "path": "/motions/sueon_dict/12059.json",
+   "duration": 3.9706
+  },
+  "안경": {
+   "id": "7000",
+   "path": "/motions/sueon_dict/7000.json",
+   "duration": 3.7371
+  },
+  "병원": {
+   "id": "10964",
+   "path": "/motions/sueon_dict/10964.json",
+   "duration": 3.5035
+  },
+  "눈": {
+   "id": "5398",
+   "path": "/motions/sueon_dict/5398.json",
+   "duration": 4.4711
+  }
+ }
+}

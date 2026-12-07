@@ -19,8 +19,10 @@ import { SignSegmenter } from "@/lib/signRecognition/segmenter";
 import { classify, classifyContinuous, type TemplateSet } from "@/lib/signRecognition/classifier";
 import { lineTextByGlosses, scenarioGlosses, type ScenarioSet } from "@/lib/scenarios";
 
+// 의문사 수어 이름: 이 단어가 있으면 문장 끝에 '?'를 붙인다
+const WH_WORDS = new Set(["어디", "어떻게", "무엇", "뭐", "누구", "언제", "왜", "몇", "방법"]);
 interface VocabEntry { gloss: string; korean: string; verified: boolean }
-/** 수어온사전(public/motions/sueon_dict/index.json, 지금 데이터 없음) 한 단어: 수어 이름(gloss)과 자체 대조 결과 */
+/** 수어온사전(public/motions/sueon_dict/index.json) 한 단어: 수어 이름(gloss)과 자체 대조 결과 */
 interface DictItem { label: string; source: { gloss: string }; checks: { status: string } }
 type DictStatus = Map<string, string>;
 /** 수어 이름 → 수어온사전 상태. 같은 이름이 여러 단어면(눈-1·눈-2) 하나라도 통과면 통과 */
@@ -274,7 +276,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         const line = lineByGlosses.get(flat.join(" ")) ?? lineByGlosses.get(ws.join(" "));
         if (line) return line;
         const joined = ws.map((g) => korean.get(g) ?? g).join(" ");
-        return joined && question && !/[?？]$/.test(joined) ? `${joined}?` : joined;
+        // 의문사(어디·어떻게 등)가 있으면 눈썹을 못 읽어도 질문으로 본다(「한국수어 문법」 2021, 174쪽: 의문사는 문장 끝)
+        const wh = flat.some((g) => WH_WORDS.has(g));
+        return joined && (question || wh) && !/[?？]$/.test(joined) ? `${joined}?` : joined;
       };
       const seg = new SignSegmenter();
       // 고개 몸짓(아니요=좌우로 젓기, 네=끄덕임): 손을 내린 동안 코 위치를 어깨너비 단위로 1.5초 모아 왕복 횟수를 센다

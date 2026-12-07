@@ -24,7 +24,7 @@ const ENTRIES = registry.entries as ExpressionEntry[];
 const PUBLIC_ENTRIES = ENTRIES.filter((e) => e.kind === "ksl");
 const DEMO_ENTRIES = ENTRIES.filter((e) => e.kind === "test");
 // 예시 문장: 시나리오 문장(public/scenarios/ksl/scenarios.json)
-const EXAMPLES = SHOW_SAMPLES ? ["도움이 필요하세요?", "아니요", "반대편으로 건너가셔야 해요", "길 안내해 드릴까요?", "우산이 필요하세요?", "약이 필요하세요?"] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
+const EXAMPLES = SHOW_SAMPLES ? ["도움이 필요하세요?", "아니요, 반대편으로 꼭 건너가셔야 해요", "길 안내해 드릴까요?", "괜찮으세요?", "약이 필요하세요?", "눈이 내려요. 우산이 필요하세요?"] : ["안녕하세요", "감사합니다", "화장실은 어디예요?"];
 
 type Recognition = {
   lang: string;
@@ -94,7 +94,7 @@ function scenarioSummary(line: ScenarioLine): string {
   const parts = line.parts ?? [];
   const words = parts.filter((p) => p.word).length;
   if (words === parts.length) return "국립국어원 한국수어사전 번호와 맞춘 단어를 수어 순서대로 보여 드려요.";
-  const gesture = "고개 몸짓(끄덕임 = 네, 좌우로 젓기 = 아니요)은 국립국어원 「한국수어 문법」(2021)이 설명하는 몸짓이에요.";
+  const gesture = "몸짓(고개 끄덕임 = 네, 좌우로 젓기 = 아니요, 고개·상체 숙임 = 정중함)은 국립국어원 「한국수어 문법」(2021)이 설명하는 몸짓이고, 쉼은 두 문장 사이에 손을 내려 둔 것이에요.";
   return words ? `${gesture} 나머지는 국립국어원 한국수어사전 번호와 맞춘 단어를 수어 순서대로 보여 드려요.` : gesture;
 }
 const correctionText = (c: SignPlan["corrections"][number]) =>
@@ -481,6 +481,12 @@ export default function SignTranslator() {
           {scenarioHit ? <div className="scenario-hit">
             <p className="summary">{scenarioHit.parts?.length ? scenarioSummary(scenarioHit) : "이 문장을 수어 순서로 보여 드려요."}</p>
             <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{questionKind ? " · ?" : ""}{questionKind === "yesno" ? " (예/아니요 질문)" : questionKind === "wh" ? " (어디·무엇 질문)" : scenarioHit.question ? " (마침표로 끝나 평서문으로 봄: 질문 표정 없음)" : ""}</p>
+            {/* 단어 카드: 시나리오 줄의 수어 순서 + 질문이면 '?' 카드(질문 표정을 문장 전체에 얹음) */}
+            <ul className="segments">
+              {(scenarioHit.parts ?? []).map((part, i) => <li className="seg seg-test" key={`${part.gloss}-${i}`}>
+                <span className="seg-word">{part.gloss}</span><span className="badge">{part.dict ? "수어" : "몸짓"}</span></li>)}
+              {questionKind && <li className="seg seg-test" key="question-mark"><span className="seg-word">?</span><span className="badge">의문 표정</span></li>}
+            </ul>
             {detail && <ul className="plan-notes">
               {scenarioHit.parts?.some((part) => part.word) && <li>수어온사전 단어: {scenarioHit.parts.filter((part) => part.word).map((part) => part.word).join(" · ")} (<a href="/dict">대조 화면</a>)</li>}
               {Object.entries(scenarioHit.verification).map(([k, v]) => <li key={k}>{CHECK_LABEL[k] ?? k}: {v}</li>)}

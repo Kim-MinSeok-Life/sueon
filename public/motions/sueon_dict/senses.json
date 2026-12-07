@@ -1,0 +1,126 @@
+{
+ "motions": {
+  "5447": {
+   "sense_id": 5447,
+   "verdict": ""
+  },
+  "1420": {
+   "sense_id": 1420,
+   "verdict": ""
+  },
+  "5407": {
+   "sense_id": 5407,
+   "verdict": ""
+  },
+  "2760": {
+   "sense_id": 2760,
+   "verdict": ""
+  },
+  "4623": {
+   "sense_id": 4623,
+   "verdict": ""
+  },
+  "8472": {
+   "sense_id": 8472,
+   "verdict": ""
+  },
+  "11077": {
+   "sense_id": 11077,
+   "verdict": ""
+  },
+  "7790": {
+   "sense_id": 7790,
+   "verdict": ""
+  },
+  "12710": {
+   "sense_id": 12710,
+   "verdict": ""
+  },
+  "11219": {
+   "sense_id": 11219,
+   "verdict": ""
+  },
+  "7256": {
+   "sense_id": 7256,
+   "verdict": ""
+  },
+  "6724": {
+   "sense_id": 6724,
+   "verdict": ""
+  },
+  "11012": {
+   "sense_id": 11012,
+   "verdict": ""
+  },
+  "9855": {
+   "sense_id": 9855,
+   "verdict": ""
+  },
+  "2372": {
+   "sense_id": 2372,
+   "verdict": ""
+  },
+  "8799": {
+   "sense_id": 8799,
+   "verdict": ""
+  },
+  "11796": {
+   "sense_id": 11796,
+   "verdict": ""
+  },
+  "971": {
+   "sense_id": 971,
+   "verdict": ""
+  },
+  "9466": {
+   "sense_id": 9466,
+   "verdict": ""
+  },
+  "5397": {
+   "sense_id": 5397,
+   "verdict": ""
+  },
+  "5621": {
+   "sense_id": 5621,
+   "verdict": ""
+  },
+  "11990": {
+   "sense_id": 11990,
+   "verdict": ""
+  },
+  "7016": {
+   "sense_id": 7016,
+   "verdict": ""
+  },
+  "5398": {
+   "sense_id": 5398,
+   "verdict": ""
+  },
+  "12059": {
+   "sense_id": 12059,
+   "verdict": ""
+  },
+  "7000": {
+   "sense_id": 7000,
+   "verdict": ""
+  },
+  "10964": {
+   "sense_id": 10964,
+   "verdict": ""
+  },
+  "6177": {
+   "sense_id": 6177,
+   "verdict": ""
+  }
+ },
+ "variants": [
+  {
+   "gloss": "눈",
+   "id": "5397",
+   "path": "/motions/sueon_dict/5397.json",
+   "sense_id": 5397,
+   "verdict": "",
+   "duration": 3.9706
+  }
+ ]
+}

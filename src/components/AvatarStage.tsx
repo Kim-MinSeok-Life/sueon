@@ -30,12 +30,15 @@ interface Props {
  * 같은 표지에 턱을 몸 쪽으로 당기는 경우가 많다.
  * ※ 예전에는 의문사 질문에 angry(눈썹 모음)를 썼는데, 이는 한국수어 기준과 달라 고쳤다. 얼굴 좌표를 그대로 옮긴 값은 아니다.
  */
-export interface StageExpression { name: "surprised" | "angry"; weight: number }
+// chin: 턱을 몸 쪽으로 당기는 고개 숙임 각도(도). 판정의문문 예문 (5가)·(5나)의 눈썹 올림·턱 당김(같은 책 176쪽).
+// 각도 8°는 출처 없는 근사값이다(눈으로 확인할 것)
+export interface StageExpression { name: "surprised" | "angry"; weight: number; chin?: number }
 export const QUESTION_EXPRESSION: Record<"yesno" | "wh", StageExpression> = {
-  yesno: { name: "surprised", weight: 0.45 },
+  yesno: { name: "surprised", weight: 0.45, chin: 8 },
   wh: { name: "surprised", weight: 0.4 },
 };
 const EXPRESSION_RATE = 3; // 초당 표정 변화량(약 0.15초 만에 들어오고 빠짐)
+const X_AXIS = new THREE.Vector3(1, 0, 0); // VRM 정규화 뼈에서 +x 회전 = 고개를 앞(아래)으로
 
 declare global {
   interface Window {
@@ -265,7 +268,13 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
           : { surprised: rule?.name === "surprised" ? rule.weight : 0, angry: rule?.name === "angry" ? rule.weight : 0, blink: fr[1], aa: fr[2] };
         if (head && wholeSentence) { headQ.set(fr[3], fr[4], fr[5], fr[6]); head.quaternion.slerp(headQ, Math.min(1, dt * 12)); headTouched = true; }
       }
-      if (!(face?.frames.length && wholeSentence) && head && headTouched) {
+      // 규칙 표정의 턱 당김: 고개 몸짓 동작(원본 고개 트랙)이 없을 때만, 재생 중에 고개를 살짝 숙인다
+      const chin = active && !(face?.frames.length && wholeSentence) ? expressionRef.current?.chin ?? 0 : 0;
+      if (head && chin) {
+        headQ.setFromAxisAngle(X_AXIS, THREE.MathUtils.degToRad(chin));
+        head.quaternion.slerp(headQ, Math.min(1, dt * EXPRESSION_RATE * 2));
+        headTouched = true;
+      } else if (!(face?.frames.length && wholeSentence) && head && headTouched) {
         head.quaternion.slerp(headQ.identity(), Math.min(1, dt * 6));
         if (head.quaternion.angleTo(headQ) < 1e-3) { head.quaternion.identity(); headTouched = false; }
       }

@@ -99,8 +99,10 @@ export default function LiftComparePage() {
     for (const c of COLUMNS) {
       const m = c === "old" ? oldMethod : c;
       if (!word.methods[m]) continue;
-      fetch(`/api/lift-compare?id=${word.id}&m=${m}${c === "old" ? "&old=1" : ""}`).then((r) => r.json())
-        .then((raw) => { if (alive) setClips((cl) => ({ ...cl, [c]: validateClip(raw) })); })
+      fetch(`/api/lift-compare?id=${word.id}&m=${m}${c === "old" ? "&old=1" : ""}`)
+        // 수정 전 결과가 없는 단어(나중에 더한 단어)는 그 칸만 비워 둔다
+        .then((r) => (r.ok ? r.json() : null))
+        .then((raw) => { if (alive && raw) setClips((cl) => ({ ...cl, [c]: validateClip(raw) })); })
         .catch((e: Error) => alive && setError(`${c === "old" ? `${m} 보정 전` : m} 동작을 불러오지 못했습니다: ${e.message}`));
     }
     return () => { alive = false; };

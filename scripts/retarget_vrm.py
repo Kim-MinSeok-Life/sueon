@@ -43,6 +43,8 @@ HEAD_CLEARANCE = 0.008  # 얼굴에 닿는 동작은 몸통(2.5cm)보다 얼굴 
 
 # sueon-keypoints3d/v1 의 body 배열 순서(nikl_to_lift.UPPER_BODY = BODY_25 0..9,12,15..18)
 B_NOSE, B_NECK, B_RSHO, B_RELB, B_RWRI, B_LSHO, B_LELB, B_LWRI, B_MIDHIP = range(9)
+ARM_LEN_HANDS_FAR = 1.0  # 팔 길이를 재는 프레임의 조건: 두 손목의 화면 거리 ÷ 어깨폭. nikl_to_lift.HANDS_FAR와 같은 값으로 둔다
+ARM_PUSH_CAP_GAIN = 1.0  # 두 팔 겹침 해소 누적 이동의 한도 = 한 번에 필요했던 이동량 최댓값 × 이 값
 B_REYE, B_LEYE, B_REAR, B_LEAR = 11, 12, 13, 14
 
 FINGERS = {  # VRM 손가락 이름 → OpenPose hand21 관절 번호(뿌리→끝)
@@ -307,6 +309,8 @@ class Retargeter:
         self.push_log = {'left': {}, 'right': {}}
         self.swivel_strict = False  # True면 swivel_fixed를 그대로 씀(다시 고르지 않음)
         self.push_fixed: dict | None = None  # side → (n,3) 위팔 밀어내기 회전 벡터(시간 평활)
+        # 손 방향 우선을 쓰는 정도(0~1, 프레임마다 retarget()이 넣는다). 두 손이 가까이 모인 프레임은 0에 가깝다
+        self.hp_gate = {'left': 1.0, 'right': 1.0}
         self.hp_fixed: dict | None = None  # side → (n,) 손 방향 우선 아래팔 회전각(시간 평활)
         self.override_log = {'frames': 0}
         self.cur_h: dict[str, np.ndarray] = {}  # 현재 프레임 수어자 손 21점(contact_wrist_cost용, frame()이 설정)
@@ -422,7 +426,7 @@ class Retargeter:
         """첫 패스: 관통·어깨 범위 비용(swivel_cost)이 0인 후보 가운데 싼 비용(정면 2D 팔꿈치 방향 차이(수어자 영상 기준)
         + 원본 3D 굽힘면에서 벗어난 정도 + 직전 프레임과 차이)이 가장 작은 것을 고른다.
         즉 수어자 팔꿈치 방향을 따르고, 관통·범위 위반을 피할 때만 벗어난다(위반 회피가 항상 우선).
-        싼 비용 순으로 보다가 위반 없는 첫 후보에서 멈춘다. 위반 없는 후보가 없으면 위반 비용이 가장 작은 것
+        싼 비용 순으로 보다가 위반 없는 첫 후보에서 멈춘다. 위반 없는 후보가 없으면 위반 비용 + 싼 비용이 가장 작은 것
         (그래도 남는 위팔 관통은 frame()의 push_out_of_torso가 처리).
         두 번째 패스(swivel_fixed): 시간 평활한 값을 쓰되, 그 값에서 위반이 생기면 ±30° 안에서 같은 규칙으로 다시 고른다."""
         c = self.SWIVEL_CANDIDATES
@@ -450,8 +454,13 @@ class Retargeter:
             if sc <= 0:
                 best = (0.0, float(c[idx]))
                 break
-            if best is None or sc < best[0]:
-                best = (sc, float(c[idx]))
+            # 위반 없는 후보가 하나도 없을 때는 위반 비용만 보지 않고 싼 비용(수어자 팔꿈치 방향과의 차이)을 더해 고른다.
+            # 위반 비용만 보면 몸 앞을 가로지르는 팔(아래팔이 가슴 앞)에서 관통이 조금 덜하다는 이유로 팔꿈치를 어깨 높이까지
+            # 올린 자세가 뽑혔다(실측 '건너다' 왼팔: 수어자 팔꿈치는 어깨 아래 0.9 어깨폭, 고른 자세는 어깨 높이).
+            # 남는 관통은 뒤 단계(위팔 밀어내기, 손목 목표 앞 이동)가 맡는다
+            tot = sc + float(cheap[idx])
+            if best is None or tot < best[0]:
+                best = (tot, float(c[idx]))
         phi = prev + float(AS.wrap(best[1] - prev))  # 이어지게 펼친 값(평활용)
         self.prev_phi[side] = phi
         self.swivel_log[side].append(phi)
@@ -683,6 +692,11 @@ class Retargeter:
                 return None
             self.clamped['hand_priority'] = self.clamped.get('hand_priority', 0) + 1
             return d
+        # 두 손이 모인 프레임은 손목 위치(두 손의 위치 관계)를 지키는 쪽을 택해 손 방향 우선을 줄인다. 한 손만 손목이 옮겨지면
+        # 두 손이 벌어진다(실측 '돕다': 왼 손목만 옮겨져 두 손 중지 뿌리 사이가 옆으로 8cm → 11~14cm)
+        gate = float(self.hp_gate.get(side, 1.0))
+        if gate <= 1e-3:
+            return None
         ext_lim = np.radians(AS.ROM['wrist_ext'])
         _, _, flex = self.wrist_swing(side, local)
         if -flex <= ext_lim + np.radians(0.5):
@@ -691,7 +705,7 @@ class Retargeter:
         d0 = unit(d_low)
         tmp_l, tmp_w = dict(local), {}
         max_flex = np.radians(AS.ROM['elbow_flex_max'])
-        lim = np.radians(self.HAND_PRIORITY_MAX_DEG)
+        lim = np.radians(self.HAND_PRIORITY_MAX_DEG) * gate
 
         def ext_after(beta):
             d = AS.axis_angle(axis, beta) @ d0
@@ -1069,9 +1083,17 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
         # (팔꿈치가 들리고 위팔이 소매 밖으로 나오는 원인). 방향·두 손 위치 관계는 어깨폭 축척 그대로 둔다.
         av_arm = float(np.linalg.norm(rest['leftLowerArm'] - rest['leftUpperArm'])
                        + np.linalg.norm(rest['leftHand'] - rest['leftLowerArm']))
+        # 두 손 깊이 맞춤(nikl_to_lift.join_hand_depth)은 손목의 깊이만 옮기므로 그 프레임에서는 팔꿈치→손목 길이가
+        # 실제와 달라진다(한쪽은 짧게, 다른 쪽은 길게). 팔 길이는 두 손목이 화면에서 어깨폭(ARM_LEN_HANDS_FAR배) 넘게
+        # 떨어져 그 맞춤이 걸리지 않은 프레임에서만 잰다. 그런 프레임이 10개가 안 되면 예전처럼 잰다.
+        raw = [(np.asarray(f['body'], float), np.asarray(f['left'], float), np.asarray(f['right'], float)) for f in kp['frames']]
+        far = np.array([np.linalg.norm((r[0] - l[0])[:2]) >= ARM_LEN_HANDS_FAR * np.linalg.norm(bb[B_RSHO] - bb[B_LSHO])
+                        for bb, l, r in raw], dtype=bool)
         lens = []
         for k_s, (sho, elb), h in ((0, (B_LSHO, B_LELB), left), (1, (B_RSHO, B_RELB), right)):
-            act = rest_w_all[:, k_s] < 0.5
+            act = (rest_w_all[:, k_s] < 0.5) & far
+            if act.sum() < 10:
+                act = far if far.sum() >= 10 else rest_w_all[:, k_s] < 0.5
             if act.sum() < 10:
                 act = np.ones(len(body), bool)
             L = np.linalg.norm(body[act, elb] - body[act, sho], axis=1) + np.linalg.norm(h[act, 0] - body[act, elb], axis=1)
@@ -1170,10 +1192,18 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
                                                     for s, v in hp3.items()}
         return out
 
+    # 두 손목 사이 거리(수어자 어깨폭 단위)로 정하는 손 방향 우선 정도: HP_NEAR 이하 0, HP_FAR 이상 1, 사이는 부드럽게.
+    # 기준값은 손 길이(어깨폭의 절반쯤)를 보고 정한 값이다(nikl_to_lift의 HANDS_NEAR·HANDS_FAR와 같은 값)
+    HP_NEAR, HP_FAR = 0.6, 1.0
+    wd = np.linalg.norm(left[a:b + 1, 0] - right[a:b + 1, 0], axis=1) / stats['shoulder_width_m']
+    hp_x = np.clip((wd - HP_NEAR) / (HP_FAR - HP_NEAR), 0.0, 1.0)
+    hp_gate = hp_x * hp_x * (3 - 2 * hp_x)
+
     def one(rt):
         out, prev_q = [], {}
         for k, i in enumerate(range(a, b + 1)):
             rt.k = k
+            rt.hp_gate = {'left': float(hp_gate[k]), 'right': float(hp_gate[k])}
             rt.rest_w = {'left': float(rest_w[k, 0]), 'right': float(rest_w[k, 1])}
             rt.forward = {s: offsets[s][k].copy() for s in offsets}
             rt.head = {s: head_off[s][k] for s in head_off}
@@ -1267,7 +1297,7 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
 
     def push_needed(frames) -> float:
         """이 결과에 관통 해소 이동이 더 필요한 양(m, 0이면 관통 없음). 관통 반복의 resid와 같은 식"""
-        extra = extra_push(frames) if safety else {s: np.zeros((n, 3)) for s in offsets}
+        extra = extra_push(frames, commit=False) if safety else {s: np.zeros((n, 3)) for s in offsets}
         return max(float(np.abs(np.array([escape(p, s, k) for k, p in enumerate(points(frames, s))]) + extra[s]).max())
                    for s in offsets)
 
@@ -1305,6 +1335,7 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
             keep_W = {s: anchor[s]['W'].copy() for s in offsets}
             keep_off = {s: offsets[s].copy() for s in offsets}
             keep_clamp = dict(clamp_stats)
+            keep_arm = ({s: v.copy() for s, v in arm_acc.items()}, {s: v.copy() for s, v in arm_cap.items()})
             contact_step(frames, (1.0, 1.0, 0.0))
             cand = run()
             for _ in range(CONTACT_POLISH_PUSH_ITERS):
@@ -1315,6 +1346,7 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
                 for s in offsets:
                     anchor[s]['W'] = keep_W[s]
                     offsets[s] = keep_off[s]
+                    arm_acc[s], arm_cap[s] = keep_arm[0][s], keep_arm[1][s]
                 clamp_stats.clear()
                 clamp_stats.update(keep_clamp)
                 break
@@ -1322,11 +1354,19 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
         return frames
 
     mover_memo: dict[int, str] = {}
+    # 두 팔 겹침 해소로 지금까지 더한 손목 이동(m)과 그 한도(프레임별). 한도 = 그 프레임에서 한 번에 필요했던 이동량의 최댓값.
+    # 한도가 없으면 두 팔이 맞닿는 동작에서 반복마다 이동이 쌓여 손이 엉뚱한 높이로 갔다
+    # (실측 '건너다': 겹침 최대 4.4cm인데 손목 이동이 위로 32cm·15cm까지 커짐)
+    arm_acc = {s: np.zeros((n, 3)) for s in ('left', 'right')}
+    arm_cap = {s: np.zeros(n) for s in ('left', 'right')}
 
-    def extra_push(frames):
+    def extra_push(frames, commit=True):
         """safety 전용 추가 손목 이동(m): (1) 몸 앞면 격자가 못 보는 옆·뒤 몸통 관통(아래팔·손),
-        (2) 두 팔 캡슐 겹침(앞쪽에 있는 팔을 겹친 방향으로 밀어냄). 쉼 가중치만큼 줄인다."""
+        (2) 두 팔 캡슐 겹침(앞쪽에 있는 팔을 겹친 방향으로 밀어냄). 쉼 가중치만큼 줄인다.
+        commit=False면 필요한 양만 재고 두 팔 겹침 누적 기록(arm_acc)은 바꾸지 않는다."""
         out = {s: np.zeros((n, 3)) for s in ('left', 'right')}
+        acc = arm_acc if commit else {s: v.copy() for s, v in arm_acc.items()}
+        cap = arm_cap if commit else {s: v.copy() for s, v in arm_cap.items()}
         for k, fr in enumerate(frames):
             ch = {s: AS.chain(fr['local'], rest, s) for s in ('left', 'right')}
             for s in ('left', 'right'):
@@ -1363,7 +1403,15 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
                 par = info['s'] if mover == 'left' else info['t']  # 겹친 점의 선분 위치(0=시작)
                 lever = 1.0 if info[mover] == 'hand' else max(par, 0.4)
                 w_m = 1 - rest_w[k, 0 if mover == 'left' else 1]
-                out[mover][k] += nrm * (pen - AS.CONTACT_TOL * 0.5 + 0.006) / lever * w_m
+                step = nrm * (pen - AS.CONTACT_TOL * 0.5 + 0.006) / lever * w_m
+                cap[mover][k] = max(cap[mover][k], float(np.linalg.norm(step)))
+                tot = acc[mover][k] + step
+                size = float(np.linalg.norm(tot))
+                lim = cap[mover][k] * ARM_PUSH_CAP_GAIN
+                if size > lim > 0:
+                    tot = tot * (lim / size)
+                out[mover][k] += tot - acc[mover][k]
+                acc[mover][k] = tot
         return out
 
     frames = run()
@@ -1382,13 +1430,16 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
         best = None
         n_iter = 12 if safety else 4
         for it in range(n_iter + 1):
+            # 이 결과(frames)를 만든 시점의 두 팔 겹침 누적 기록(아래 extra_push가 바꾸기 전 값)
+            pre_arm = ({s: v.copy() for s, v in arm_acc.items()}, {s: v.copy() for s, v in arm_cap.items()})
             extra = extra_push(frames) if safety else {s: np.zeros((n, 3)) for s in offsets}
             need = {s: offsets[s] + np.array([escape(p, s, k) for k, p in enumerate(points(frames, s))]) + extra[s]
                     for s in offsets}
             resid = max(float(np.abs(need[s] - offsets[s]).max()) for s in offsets)
             if best is None or resid < best[0]:
                 best = (resid, frames, {s: v.copy() for s, v in offsets.items()}, dict(clamp_stats),
-                        {s: anchor[s]['W'].copy() for s in offsets} if anchor is not None else None)
+                        {s: anchor[s]['W'].copy() for s in offsets} if anchor is not None else None,
+                        pre_arm[0], pre_arm[1])
             if resid <= 1e-6 or it == n_iter:
                 break
             for s in offsets:
@@ -1400,8 +1451,10 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
             if anchor is not None:  # 관통 해소 이동이 접촉점을 옆·위아래로 옮긴 만큼 다시 되먹임(앞뒤는 escape가 정함)
                 contact_step(frames, (1.0, 1.0, 0.0))
             frames = run()
-        _, frames, best_off, best_clamp, best_W = best
+        _, frames, best_off, best_clamp, best_W, best_acc, best_cap = best
         offsets.update(best_off)
+        arm_acc.update(best_acc)
+        arm_cap.update(best_cap)
         clamp_stats.clear()
         clamp_stats.update(best_clamp)
         if best_W is not None:

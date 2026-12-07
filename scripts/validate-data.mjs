@@ -74,12 +74,33 @@ for (const e of registry.entries) {
   checkClip(id, clip);
 }
 
+// 시나리오 줄의 동작 파일(parts[].motion): 파일이 있고 형식이 맞는지. 사전 단어(dict > 0)는 파일 이름이 사전 번호와 같은지
+const scenarioFile = new URL("public/scenarios/ksl/scenarios.json", root);
+let scenarioParts = 0, scenarioMissing = 0;
+if (existsSync(scenarioFile)) {
+  const scen = JSON.parse(readFileSync(scenarioFile, "utf8"));
+  const seen = new Set();
+  for (const s of scen.scenarios) for (const [i, line] of s.lines.entries()) for (const p of line.parts ?? []) {
+    scenarioParts++;
+    const id = `시나리오 ${s.id} ${i}번 줄 ${p.gloss}`;
+    if (p.dict > 0 && !p.motion.endsWith(`/${p.dict}.json`)) err(id, `동작 파일 이름이 사전 번호(${p.dict})와 다릅니다: ${p.motion}`);
+    if (seen.has(p.motion)) continue;
+    seen.add(p.motion);
+    const file = new URL(`public${p.motion}`, root);
+    if (!existsSync(file)) { scenarioMissing++; err(id, `동작 파일이 없습니다: ${p.motion}`); continue; }
+    let clip;
+    try { clip = JSON.parse(readFileSync(file, "utf8")); } catch { err(id, "동작 파일 JSON 파싱 실패"); continue; }
+    checkClip(id, clip);
+  }
+}
+
 const ksl = registry.entries.filter((e) => e.kind === "ksl");
 const kslPlayable = ksl.filter((e) => e.supported && e.motion_path);
 const tests = registry.entries.filter((e) => e.kind === "test");
 console.log(`표현 ${registry.entries.length}건 검사`);
 console.log(`  한국수어(ksl) ${ksl.length}건 중 동작 데이터 연결: ${kslPlayable.length}건`);
 console.log(`  테스트 동작(test, 한국수어 아님): ${tests.length}건`);
+console.log(`시나리오 동작 연결 ${scenarioParts}건 검사(없는 파일 ${scenarioMissing}건)`);
 
 if (errors.length) {
   console.error(`\n오류 ${errors.length}건:`);

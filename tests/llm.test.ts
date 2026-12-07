@@ -125,11 +125,10 @@ test("실측 보완(11/5): 떨어진 반복 단어는 각자 뜻 유지, 겹쳐 
 
 test("공급자 선택: 키가 없으면 null(규칙 분석), mock은 개발에서만", () => {
   assert.equal(getLlmProvider({ NODE_ENV: "development" } as NodeJS.ProcessEnv), null);
-  assert.equal(getLlmProvider({ NODE_ENV: "development", SUEON_LLM_PROVIDER: "anthropic" } as NodeJS.ProcessEnv), null);
   assert.equal(getLlmProvider({ NODE_ENV: "development", SUEON_LLM_PROVIDER: "mock" } as NodeJS.ProcessEnv)?.id, "mock");
   assert.equal(getLlmProvider({ NODE_ENV: "production", SUEON_LLM_PROVIDER: "mock" } as NodeJS.ProcessEnv), null);
-  assert.equal(getLlmProvider({ NODE_ENV: "development", OPENAI_API_KEY: "x" } as NodeJS.ProcessEnv)?.id, "openai");
-  assert.equal(getLlmProvider({ NODE_ENV: "development", ANTHROPIC_API_KEY: "x" } as NodeJS.ProcessEnv)?.model, "claude-opus-5-5");
+  // 유료 API 키 이름이 환경에 있어도 쓰지 않는다(Gemini 무료 등급만)
+  assert.equal(getLlmProvider({ NODE_ENV: "development", OPENAI_API_KEY: "x", ANTHROPIC_API_KEY: "x" } as NodeJS.ProcessEnv), null);
   // 무료 등급용 Gemini: 키만 있으면 자동 선택, 모델은 SUEON_LLM_MODEL로 바꿀 수 있음
   assert.equal(getLlmProvider({ NODE_ENV: "development", GEMINI_API_KEY: "x" } as NodeJS.ProcessEnv)?.id, "gemini");
   assert.equal(getLlmProvider({ NODE_ENV: "development", SUEON_LLM_PROVIDER: "gemini" } as NodeJS.ProcessEnv), null);

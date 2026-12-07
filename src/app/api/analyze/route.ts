@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { buildSystemPrompt, parseCandidate } from "@/lib/ksl/llm";
 import { SYNONYMS } from "@/lib/ksl/planner";
@@ -9,9 +11,17 @@ export const runtime = "nodejs";
 // 키가 없으면 enabled:false → 화면은 규칙 분석만 쓴다.
 const paidBlocked = () => process.env.NODE_ENV === "production" && process.env.SUEON_ENABLE_PAID_API_PUBLIC !== "true";
 
-// 동작 있는 단어 목록: 지금 한국수어 동작 목록 데이터가 없어 빈 목록이다(사전 기본형만 요청)
+// 동작 있는 단어 목록: 수어온사전 글 입력 목록(public/motions/sueon_dict/gloss_index.json)의 단어 이름. 없으면 빈 목록(사전 기본형만 요청)
+let glossCache: string[] | null = null;
 async function allowedGlosses(): Promise<string[]> {
-  return [];
+  if (glossCache) return glossCache;
+  try {
+    const raw = await readFile(path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "motions", "sueon_dict", "gloss_index.json"), "utf-8");
+    glossCache = Object.keys((JSON.parse(raw) as { items?: Record<string, unknown> }).items ?? {});
+  } catch {
+    glossCache = [];
+  }
+  return glossCache;
 }
 
 // 속도: 동작 단어 목록이 길면 매번 다 보내지 않는다.
