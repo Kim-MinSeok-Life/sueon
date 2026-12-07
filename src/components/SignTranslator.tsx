@@ -94,7 +94,13 @@ function scenarioSummary(line: ScenarioLine): string {
   const parts = line.parts ?? [];
   const words = parts.filter((p) => p.word).length;
   if (words === parts.length) return "국립국어원 한국수어사전 번호와 맞춘 단어를 수어 순서대로 보여 드려요.";
-  const gesture = "몸짓(고개 끄덕임 = 네, 좌우로 젓기 = 아니요, 고개·상체 숙임 = 정중함)은 국립국어원 「한국수어 문법」(2021)이 설명하는 몸짓이고, 쉼은 두 문장 사이에 손을 내려 둔 것이에요.";
+  // 이 줄에 들어 있는 몸짓만 설명한다(동작 파일 이름으로 가름)
+  const has = (name: string) => parts.some((p) => !p.word && p.motion?.endsWith(`/${name}.json`));
+  const kinds = [has("nod") && "고개 끄덕임 = 네", has("headshake") && "좌우로 젓기 = 아니요", has("bow") && "고개·상체 숙임 = 정중함"].filter(Boolean);
+  const gesture = [
+    kinds.length ? `몸짓(${kinds.join(", ")})은 국립국어원 「한국수어 문법」(2021)이 설명하는 몸짓이에요.` : "",
+    has("pause") ? "쉼은 두 문장 사이에 손을 내려 둔 것이에요." : "",
+  ].filter(Boolean).join(" ");
   return words ? `${gesture} 나머지는 국립국어원 한국수어사전 번호와 맞춘 단어를 수어 순서대로 보여 드려요.` : gesture;
 }
 const correctionText = (c: SignPlan["corrections"][number]) =>
