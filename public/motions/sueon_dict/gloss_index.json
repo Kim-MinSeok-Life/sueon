@@ -365,6 +365,76 @@
    "id": "4631",
    "path": "/motions/sueon_dict/4631.json",
    "duration": 3.7704
+  },
+  "가깝다": {
+   "id": "11575",
+   "path": "/motions/sueon_dict/11575.json",
+   "duration": 3.5702
+  },
+  "짐": {
+   "id": "11085",
+   "path": "/motions/sueon_dict/11085.json",
+   "duration": 3.4368
+  },
+  "설명": {
+   "id": "10720",
+   "path": "/motions/sueon_dict/10720.json",
+   "duration": 3.9873
+  },
+  "설명하다": {
+   "id": "10720",
+   "path": "/motions/sueon_dict/10720.json",
+   "duration": 3.9873
+  },
+  "주차": {
+   "id": "6979",
+   "path": "/motions/sueon_dict/6979.json",
+   "duration": 3.9873
+  },
+  "주차하다": {
+   "id": "6979",
+   "path": "/motions/sueon_dict/6979.json",
+   "duration": 3.9873
+  },
+  "학교": {
+   "id": "1352",
+   "path": "/motions/sueon_dict/1352.json",
+   "duration": 3.7871
+  },
+  "혼자": {
+   "id": "11785",
+   "path": "/motions/sueon_dict/11785.json",
+   "duration": 4.004
+  },
+  "조심": {
+   "id": "10793",
+   "path": "/motions/sueon_dict/10793.json",
+   "duration": 3.5035
+  },
+  "조심하다": {
+   "id": "10793",
+   "path": "/motions/sueon_dict/10793.json",
+   "duration": 3.5035
+  },
+  "영수증": {
+   "id": "8169",
+   "path": "/motions/sueon_dict/8169.json",
+   "duration": 3.637
+  },
+  "지금": {
+   "id": "6990",
+   "path": "/motions/sueon_dict/6990.json",
+   "duration": 3.2699
+  },
+  "의자": {
+   "id": "10887",
+   "path": "/motions/sueon_dict/10887.json",
+   "duration": 3.637
+  },
+  "식당": {
+   "id": "6970",
+   "path": "/motions/sueon_dict/6970.json",
+   "duration": 3.1698
   }
  }
 }

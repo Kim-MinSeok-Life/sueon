@@ -1126,6 +1126,251 @@
     ]
    },
    "checks": {}
+  },
+  "가깝다": {
+   "file": "11575.json",
+   "path": "/motions/sueon_dict/11575.json",
+   "label": "국립국어원 한국수어사전 #11575",
+   "inputs": [
+    "가깝다"
+   ],
+   "nikl": [
+    11575
+   ],
+   "duration": 3.5702,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11575",
+    "gloss": "가깝다",
+    "segment_sec": [
+     1.335,
+     2.803
+    ]
+   },
+   "checks": {}
+  },
+  "짐": {
+   "file": "11085.json",
+   "path": "/motions/sueon_dict/11085.json",
+   "label": "국립국어원 한국수어사전 #11085",
+   "inputs": [
+    "짐"
+   ],
+   "nikl": [
+    11085
+   ],
+   "duration": 3.4368,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11085",
+    "gloss": "짐",
+    "segment_sec": [
+     1.335,
+     3.036
+    ]
+   },
+   "checks": {}
+  },
+  "설명": {
+   "file": "10720.json",
+   "path": "/motions/sueon_dict/10720.json",
+   "label": "국립국어원 한국수어사전 #10720",
+   "inputs": [
+    "설명",
+    "설명하다"
+   ],
+   "nikl": [
+    10720
+   ],
+   "duration": 3.9873,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10720",
+    "gloss": "설명",
+    "segment_sec": [
+     1.335,
+     2.803
+    ]
+   },
+   "checks": {}
+  },
+  "주차": {
+   "file": "6979.json",
+   "path": "/motions/sueon_dict/6979.json",
+   "label": "국립국어원 한국수어사전 #6979",
+   "inputs": [
+    "주차",
+    "주차하다"
+   ],
+   "nikl": [
+    6979
+   ],
+   "duration": 3.9873,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6979",
+    "gloss": "주차",
+    "segment_sec": [
+     1.418,
+     2.836
+    ]
+   },
+   "checks": {}
+  },
+  "학교": {
+   "file": "1352.json",
+   "path": "/motions/sueon_dict/1352.json",
+   "label": "국립국어원 한국수어사전 #1352",
+   "inputs": [
+    "학교"
+   ],
+   "nikl": [
+    1352
+   ],
+   "duration": 3.7871,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL1352",
+    "gloss": "학교",
+    "segment_sec": [
+     1.285,
+     2.753
+    ]
+   },
+   "checks": {}
+  },
+  "혼자": {
+   "file": "11785.json",
+   "path": "/motions/sueon_dict/11785.json",
+   "label": "국립국어원 한국수어사전 #11785",
+   "inputs": [
+    "혼자"
+   ],
+   "nikl": [
+    11785
+   ],
+   "duration": 4.004,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11785",
+    "gloss": "혼자",
+    "segment_sec": [
+     1.318,
+     2.92
+    ]
+   },
+   "checks": {}
+  },
+  "조심": {
+   "file": "10793.json",
+   "path": "/motions/sueon_dict/10793.json",
+   "label": "국립국어원 한국수어사전 #10793",
+   "inputs": [
+    "조심",
+    "조심하다"
+   ],
+   "nikl": [
+    10793
+   ],
+   "duration": 3.5035,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10793",
+    "gloss": "조심",
+    "segment_sec": [
+     1.301,
+     2.703
+    ]
+   },
+   "checks": {}
+  },
+  "영수증": {
+   "file": "8169.json",
+   "path": "/motions/sueon_dict/8169.json",
+   "label": "국립국어원 한국수어사전 #8169",
+   "inputs": [
+    "영수증"
+   ],
+   "nikl": [
+    8169
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL8169",
+    "gloss": "영수증",
+    "segment_sec": [
+     1.401,
+     2.603
+    ]
+   },
+   "checks": {}
+  },
+  "지금": {
+   "file": "6990.json",
+   "path": "/motions/sueon_dict/6990.json",
+   "label": "국립국어원 한국수어사전 #6990",
+   "inputs": [
+    "지금"
+   ],
+   "nikl": [
+    6990
+   ],
+   "duration": 3.2699,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6990",
+    "gloss": "지금",
+    "segment_sec": [
+     1.335,
+     2.436
+    ]
+   },
+   "checks": {}
+  },
+  "의자": {
+   "file": "10887.json",
+   "path": "/motions/sueon_dict/10887.json",
+   "label": "국립국어원 한국수어사전 #10887",
+   "inputs": [
+    "의자"
+   ],
+   "nikl": [
+    10887
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10887",
+    "gloss": "의자",
+    "segment_sec": [
+     1.435,
+     2.87
+    ]
+   },
+   "checks": {}
+  },
+  "식당": {
+   "file": "6970.json",
+   "path": "/motions/sueon_dict/6970.json",
+   "label": "국립국어원 한국수어사전 #6970",
+   "inputs": [
+    "식당"
+   ],
+   "nikl": [
+    6970
+   ],
+   "duration": 3.1698,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6970",
+    "gloss": "식당",
+    "segment_sec": [
+     1.235,
+     2.586
+    ]
+   },
+   "checks": {}
   }
  }
 }
