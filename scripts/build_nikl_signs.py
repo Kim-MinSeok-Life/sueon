@@ -222,6 +222,19 @@ WORD_ADJUST: dict[str, list[dict]] = {
         {'op': 'fist', 'hand': 'right', 'angles': [80, 100, 65], 'span': [1.1, 3.2], 'ramp': 0.2},
         {'op': 'fist', 'hand': 'left', 'angles': [80, 100, 65], 'span': [1.1, 3.2], 'ramp': 0.2},
     ],
+    # 버스: 사전 설명은 '오른 주먹의 1·2지를 펴서 구부려 모로 세우고'인데 아바타 오른손이 다섯 손가락을 편 손이었다(화면 견줌).
+    # 3·4·5지(중지·약지·새끼)는 주먹, 2지(검지)는 뿌리 마디는 펴고 가운데·끝 마디만 구부린다. 1지(엄지)는 이 연산이 다루지 않아 그대로
+    '11656': [
+        {'op': 'fist', 'hand': 'right', 'fingers': ['middle', 'ring', 'little'], 'angles': [80, 100, 65], 'span': [1.2, 3.0], 'ramp': 0.2},
+        {'op': 'fist', 'hand': 'right', 'fingers': ['index'], 'angles': [20, 110, 80], 'span': [1.2, 3.0], 'ramp': 0.2},
+    ],
+    # 택시: 사전 설명은 '오른 주먹의 5지를 펴서'(새끼만 폄)인데 아바타 오른손은 검지가 세워져 있었다(화면 견줌).
+    # 손 좌표 추출이 한 손가락만 편 손모양을 잘못 잡는 경우. 2·3·4지(검지·중지·약지)를 주먹으로 쥐고,
+    # 굽어 있던 5지(새끼)는 마디 각도를 0에 가깝게 줘 손목→뿌리 방향으로 곧게 편다
+    '120': [
+        {'op': 'fist', 'hand': 'right', 'fingers': ['index', 'middle', 'ring'], 'angles': [80, 100, 65], 'span': [1.0, 2.5], 'ramp': 0.2},
+        {'op': 'fist', 'hand': 'right', 'fingers': ['little'], 'angles': [0, 5, 5], 'span': [1.0, 2.5], 'ramp': 0.2},
+    ],
     # 병원: 두드리는 1.3~1.65초에 오른손이 왼손 뒤(몸 쪽)에 있어 왼 손바닥 평면을 뚫었다(검지 끝↔왼 손등 평면 -0.8cm).
     # 사전 영상은 오른 검지·중지가 왼 손등 위 앞쪽에서 닿는다. 오른손을 앞으로 3cm 옮겨 시험 빌드에서 손등 평면 앞 +3.8~+6.6cm.
     # 1.32~1.50초 오른 엄지↔왼 중지·약지 끝 겹침(0.2~0.6cm)이 남고, 리타기팅 전체 보정 때문에 2.0~3.0초 왼손도 최대 3.8cm 바뀐다
@@ -425,7 +438,9 @@ def adjust_kp(kp: dict, ops: list[dict]) -> None:
                     p[j] = p[j] + wk * op['amount'] * (g - p[j])
             elif op['op'] == 'fist':  # 네 손가락을 뿌리·중간·끝 마디 각도로 굽혀 주먹. 손목→뿌리 방향 u와 손바닥 쪽 v가 이루는 면에서
                 v = rv.unit(sgn * np.cross(p[5] - p[0], p[17] - p[0]))
-                for mcp, pip, dip, tip in HAND_FINGERS.values():
+                for name, (mcp, pip, dip, tip) in HAND_FINGERS.items():
+                    if 'fingers' in op and name not in op['fingers']:  # fingers를 주면 그 손가락만 굽힌다
+                        continue
                     u = p[mcp] - p[0]
                     u = rv.unit(u - np.dot(u, v) * v)
                     L = [np.linalg.norm(p[pip] - p[mcp]), np.linalg.norm(p[dip] - p[pip]), np.linalg.norm(p[tip] - p[dip])]
