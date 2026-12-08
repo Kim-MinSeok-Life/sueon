@@ -265,6 +265,106 @@
    "id": "10794",
    "path": "/motions/sueon_dict/10794.json",
    "duration": 3.9706
+  },
+  "타다": {
+   "id": "4463",
+   "path": "/motions/sueon_dict/4463.json",
+   "duration": 3.1698
+  },
+  "탑승": {
+   "id": "4463",
+   "path": "/motions/sueon_dict/4463.json",
+   "duration": 3.1698
+  },
+  "올라타다": {
+   "id": "4463",
+   "path": "/motions/sueon_dict/4463.json",
+   "duration": 3.1698
+  },
+  "엘리베이터": {
+   "id": "10772",
+   "path": "/motions/sueon_dict/10772.json",
+   "duration": 3.9039
+  },
+  "승강기": {
+   "id": "10772",
+   "path": "/motions/sueon_dict/10772.json",
+   "duration": 3.9039
+  },
+  "표": {
+   "id": "2647",
+   "path": "/motions/sueon_dict/2647.json",
+   "duration": 3.9706
+  },
+  "승차권": {
+   "id": "2647",
+   "path": "/motions/sueon_dict/2647.json",
+   "duration": 3.9706
+  },
+  "차표": {
+   "id": "2647",
+   "path": "/motions/sueon_dict/2647.json",
+   "duration": 3.9706
+  },
+  "핸드폰": {
+   "id": "4399",
+   "path": "/motions/sueon_dict/4399.json",
+   "duration": 3.7704
+  },
+  "휴대폰": {
+   "id": "4399",
+   "path": "/motions/sueon_dict/4399.json",
+   "duration": 3.7704
+  },
+  "휴대전화": {
+   "id": "4399",
+   "path": "/motions/sueon_dict/4399.json",
+   "duration": 3.7704
+  },
+  "경찰": {
+   "id": "6891",
+   "path": "/motions/sueon_dict/6891.json",
+   "duration": 3.5369
+  },
+  "경찰관": {
+   "id": "6891",
+   "path": "/motions/sueon_dict/6891.json",
+   "duration": 3.5369
+  },
+  "카드": {
+   "id": "9962",
+   "path": "/motions/sueon_dict/9962.json",
+   "duration": 3.9706
+  },
+  "도착": {
+   "id": "10336",
+   "path": "/motions/sueon_dict/10336.json",
+   "duration": 3.4368
+  },
+  "도착하다": {
+   "id": "10336",
+   "path": "/motions/sueon_dict/10336.json",
+   "duration": 3.4368
+  },
+  "열쇠": {
+   "id": "7868",
+   "path": "/motions/sueon_dict/7868.json",
+   "duration": 2.9863
+  },
+  "가방": {
+   "id": "6361",
+   "path": "/motions/sueon_dict/6361.json",
+   "duration": 3.4034
+  },
+  "만나다": {
+   "id": "12165",
+   "path": "/motions/sueon_dict/12165.json",
+   "duration": 3.637
+  },
+  "공항": {
+   "id": "4631",
+   "path": "/motions/sueon_dict/4631.json",
+   "duration": 3.7704
   }
  }
 }

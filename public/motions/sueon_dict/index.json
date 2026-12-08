@@ -875,6 +875,257 @@
     ]
    },
    "checks": {}
+  },
+  "타다(탑승)": {
+   "file": "4463.json",
+   "path": "/motions/sueon_dict/4463.json",
+   "label": "국립국어원 한국수어사전 #4463",
+   "inputs": [
+    "타다",
+    "탑승",
+    "올라타다"
+   ],
+   "nikl": [
+    4463
+   ],
+   "duration": 3.1698,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL4463",
+    "gloss": "타다(탑승)",
+    "segment_sec": [
+     1.285,
+     2.502
+    ]
+   },
+   "checks": {}
+  },
+  "엘리베이터": {
+   "file": "10772.json",
+   "path": "/motions/sueon_dict/10772.json",
+   "label": "국립국어원 한국수어사전 #10772",
+   "inputs": [
+    "엘리베이터",
+    "승강기"
+   ],
+   "nikl": [
+    10772
+   ],
+   "duration": 3.9039,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10772",
+    "gloss": "엘리베이터",
+    "segment_sec": [
+     1.435,
+     2.986
+    ]
+   },
+   "checks": {}
+  },
+  "표": {
+   "file": "2647.json",
+   "path": "/motions/sueon_dict/2647.json",
+   "label": "국립국어원 한국수어사전 #2647",
+   "inputs": [
+    "표",
+    "승차권",
+    "차표"
+   ],
+   "nikl": [
+    2647
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL2647",
+    "gloss": "표",
+    "segment_sec": [
+     1.368,
+     2.97
+    ]
+   },
+   "checks": {}
+  },
+  "핸드폰": {
+   "file": "4399.json",
+   "path": "/motions/sueon_dict/4399.json",
+   "label": "국립국어원 한국수어사전 #4399",
+   "inputs": [
+    "핸드폰",
+    "휴대폰",
+    "휴대전화"
+   ],
+   "nikl": [
+    4399
+   ],
+   "duration": 3.7704,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL4399",
+    "gloss": "핸드폰",
+    "segment_sec": [
+     1.301,
+     3.07
+    ]
+   },
+   "checks": {}
+  },
+  "경찰": {
+   "file": "6891.json",
+   "path": "/motions/sueon_dict/6891.json",
+   "label": "국립국어원 한국수어사전 #6891",
+   "inputs": [
+    "경찰",
+    "경찰관"
+   ],
+   "nikl": [
+    6891
+   ],
+   "duration": 3.5369,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6891",
+    "gloss": "경찰",
+    "segment_sec": [
+     1.435,
+     2.87
+    ]
+   },
+   "checks": {}
+  },
+  "카드": {
+   "file": "9962.json",
+   "path": "/motions/sueon_dict/9962.json",
+   "label": "국립국어원 한국수어사전 #9962",
+   "inputs": [
+    "카드"
+   ],
+   "nikl": [
+    9962
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9962",
+    "gloss": "카드",
+    "segment_sec": [
+     1.335,
+     2.703
+    ]
+   },
+   "checks": {}
+  },
+  "도착": {
+   "file": "10336.json",
+   "path": "/motions/sueon_dict/10336.json",
+   "label": "국립국어원 한국수어사전 #10336",
+   "inputs": [
+    "도착",
+    "도착하다"
+   ],
+   "nikl": [
+    10336
+   ],
+   "duration": 3.4368,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10336",
+    "gloss": "도착",
+    "segment_sec": [
+     1.502,
+     2.769
+    ]
+   },
+   "checks": {}
+  },
+  "열쇠": {
+   "file": "7868.json",
+   "path": "/motions/sueon_dict/7868.json",
+   "label": "국립국어원 한국수어사전 #7868",
+   "inputs": [
+    "열쇠"
+   ],
+   "nikl": [
+    7868
+   ],
+   "duration": 2.9863,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL7868",
+    "gloss": "열쇠",
+    "segment_sec": [
+     1.351,
+     2.352
+    ]
+   },
+   "checks": {}
+  },
+  "가방": {
+   "file": "6361.json",
+   "path": "/motions/sueon_dict/6361.json",
+   "label": "국립국어원 한국수어사전 #6361",
+   "inputs": [
+    "가방"
+   ],
+   "nikl": [
+    6361
+   ],
+   "duration": 3.4034,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6361",
+    "gloss": "가방",
+    "segment_sec": [
+     1.268,
+     2.536
+    ]
+   },
+   "checks": {}
+  },
+  "만나다": {
+   "file": "12165.json",
+   "path": "/motions/sueon_dict/12165.json",
+   "label": "국립국어원 한국수어사전 #12165",
+   "inputs": [
+    "만나다"
+   ],
+   "nikl": [
+    12165
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12165",
+    "gloss": "만나다",
+    "segment_sec": [
+     1.468,
+     3.103
+    ]
+   },
+   "checks": {}
+  },
+  "공항": {
+   "file": "4631.json",
+   "path": "/motions/sueon_dict/4631.json",
+   "label": "국립국어원 한국수어사전 #4631",
+   "inputs": [
+    "공항"
+   ],
+   "nikl": [
+    4631
+   ],
+   "duration": 3.7704,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL4631",
+    "gloss": "공항",
+    "segment_sec": [
+     1.435,
+     3.17
+    ]
+   },
+   "checks": {}
   }
  }
 }
