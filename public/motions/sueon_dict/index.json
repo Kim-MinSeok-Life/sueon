@@ -2602,6 +2602,258 @@
     ]
    },
    "checks": {}
+  },
+  "예쁘다": {
+   "file": "10826.json",
+   "path": "/motions/sueon_dict/10826.json",
+   "label": "국립국어원 한국수어사전 #10826",
+   "inputs": [
+    "예쁘다",
+    "곱다"
+   ],
+   "nikl": [
+    10826
+   ],
+   "duration": 3.2699,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10826",
+    "gloss": "예쁘다",
+    "segment_sec": [
+     1.301,
+     2.669
+    ]
+   },
+   "checks": {}
+  },
+  "행복": {
+   "file": "10223.json",
+   "path": "/motions/sueon_dict/10223.json",
+   "label": "국립국어원 한국수어사전 #10223",
+   "inputs": [
+    "행복",
+    "행복하다"
+   ],
+   "nikl": [
+    10223
+   ],
+   "duration": 3.9373,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10223",
+    "gloss": "행복",
+    "segment_sec": [
+     1.368,
+     3.07
+    ]
+   },
+   "checks": {}
+  },
+  "조용하다": {
+   "file": "9351.json",
+   "path": "/motions/sueon_dict/9351.json",
+   "label": "국립국어원 한국수어사전 #9351",
+   "inputs": [
+    "조용하다",
+    "가만히"
+   ],
+   "nikl": [
+    9351
+   ],
+   "duration": 3.7204,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9351",
+    "gloss": "조용하다",
+    "segment_sec": [
+     1.268,
+     2.753
+    ]
+   },
+   "checks": {}
+  },
+  "기분": {
+   "file": "9360.json",
+   "path": "/motions/sueon_dict/9360.json",
+   "label": "국립국어원 한국수어사전 #9360",
+   "inputs": [
+    "기분",
+    "감정"
+   ],
+   "nikl": [
+    9360
+   ],
+   "duration": 3.4701,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9360",
+    "gloss": "기분",
+    "segment_sec": [
+     1.401,
+     3.036
+    ]
+   },
+   "checks": {}
+  },
+  "시작": {
+   "file": "10420.json",
+   "path": "/motions/sueon_dict/10420.json",
+   "label": "국립국어원 한국수어사전 #10420",
+   "inputs": [
+    "시작",
+    "시작하다",
+    "처음"
+   ],
+   "nikl": [
+    10420
+   ],
+   "duration": 4.1375,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10420",
+    "gloss": "시작",
+    "segment_sec": [
+     1.335,
+     3.053
+    ]
+   },
+   "checks": {}
+  },
+  "웃다": {
+   "file": "12007.json",
+   "path": "/motions/sueon_dict/12007.json",
+   "label": "국립국어원 한국수어사전 #12007",
+   "inputs": [
+    "웃다",
+    "웃음"
+   ],
+   "nikl": [
+    12007
+   ],
+   "duration": 3.5369,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12007",
+    "gloss": "웃다",
+    "segment_sec": [
+     1.235,
+     2.769
+    ]
+   },
+   "checks": {}
+  },
+  "쉽다": {
+   "file": "6574.json",
+   "path": "/motions/sueon_dict/6574.json",
+   "label": "국립국어원 한국수어사전 #6574",
+   "inputs": [
+    "쉽다"
+   ],
+   "nikl": [
+    6574
+   ],
+   "duration": 3.5702,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6574",
+    "gloss": "쉽다",
+    "segment_sec": [
+     1.368,
+     2.636
+    ]
+   },
+   "checks": {}
+  },
+  "남자": {
+   "file": "11031.json",
+   "path": "/motions/sueon_dict/11031.json",
+   "label": "국립국어원 한국수어사전 #11031",
+   "inputs": [
+    "남자",
+    "남성"
+   ],
+   "nikl": [
+    11031
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11031",
+    "gloss": "남자",
+    "segment_sec": [
+     1.435,
+     3.303
+    ]
+   },
+   "checks": {}
+  },
+  "아기": {
+   "file": "4751.json",
+   "path": "/motions/sueon_dict/4751.json",
+   "label": "국립국어원 한국수어사전 #4751",
+   "inputs": [
+    "아기",
+    "갓난아기"
+   ],
+   "nikl": [
+    4751
+   ],
+   "duration": 3.1698,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL4751",
+    "gloss": "아기",
+    "segment_sec": [
+     1.034,
+     2.419
+    ]
+   },
+   "checks": {}
+  },
+  "얼굴": {
+   "file": "8407.json",
+   "path": "/motions/sueon_dict/8407.json",
+   "label": "국립국어원 한국수어사전 #8407",
+   "inputs": [
+    "얼굴"
+   ],
+   "nikl": [
+    8407
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL8407",
+    "gloss": "얼굴",
+    "segment_sec": [
+     1.535,
+     2.97
+    ]
+   },
+   "checks": {}
+  },
+  "덥다": {
+   "file": "6492.json",
+   "path": "/motions/sueon_dict/6492.json",
+   "label": "국립국어원 한국수어사전 #6492",
+   "inputs": [
+    "덥다",
+    "더위"
+   ],
+   "nikl": [
+    6492
+   ],
+   "duration": 3.8038,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6492",
+    "gloss": "덥다",
+    "segment_sec": [
+     1.602,
+     3.27
+    ]
+   },
+   "checks": {}
   }
  }
 }

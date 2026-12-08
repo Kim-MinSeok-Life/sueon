@@ -815,6 +815,111 @@
    "id": "6241",
    "path": "/motions/sueon_dict/6241.json",
    "duration": 3.9706
+  },
+  "예쁘다": {
+   "id": "10826",
+   "path": "/motions/sueon_dict/10826.json",
+   "duration": 3.2699
+  },
+  "곱다": {
+   "id": "10826",
+   "path": "/motions/sueon_dict/10826.json",
+   "duration": 3.2699
+  },
+  "행복": {
+   "id": "10223",
+   "path": "/motions/sueon_dict/10223.json",
+   "duration": 3.9373
+  },
+  "행복하다": {
+   "id": "10223",
+   "path": "/motions/sueon_dict/10223.json",
+   "duration": 3.9373
+  },
+  "조용하다": {
+   "id": "9351",
+   "path": "/motions/sueon_dict/9351.json",
+   "duration": 3.7204
+  },
+  "가만히": {
+   "id": "9351",
+   "path": "/motions/sueon_dict/9351.json",
+   "duration": 3.7204
+  },
+  "기분": {
+   "id": "9360",
+   "path": "/motions/sueon_dict/9360.json",
+   "duration": 3.4701
+  },
+  "감정": {
+   "id": "9360",
+   "path": "/motions/sueon_dict/9360.json",
+   "duration": 3.4701
+  },
+  "시작": {
+   "id": "10420",
+   "path": "/motions/sueon_dict/10420.json",
+   "duration": 4.1375
+  },
+  "시작하다": {
+   "id": "10420",
+   "path": "/motions/sueon_dict/10420.json",
+   "duration": 4.1375
+  },
+  "처음": {
+   "id": "10420",
+   "path": "/motions/sueon_dict/10420.json",
+   "duration": 4.1375
+  },
+  "웃다": {
+   "id": "12007",
+   "path": "/motions/sueon_dict/12007.json",
+   "duration": 3.5369
+  },
+  "웃음": {
+   "id": "12007",
+   "path": "/motions/sueon_dict/12007.json",
+   "duration": 3.5369
+  },
+  "쉽다": {
+   "id": "6574",
+   "path": "/motions/sueon_dict/6574.json",
+   "duration": 3.5702
+  },
+  "남자": {
+   "id": "11031",
+   "path": "/motions/sueon_dict/11031.json",
+   "duration": 3.9706
+  },
+  "남성": {
+   "id": "11031",
+   "path": "/motions/sueon_dict/11031.json",
+   "duration": 3.9706
+  },
+  "아기": {
+   "id": "4751",
+   "path": "/motions/sueon_dict/4751.json",
+   "duration": 3.1698
+  },
+  "갓난아기": {
+   "id": "4751",
+   "path": "/motions/sueon_dict/4751.json",
+   "duration": 3.1698
+  },
+  "얼굴": {
+   "id": "8407",
+   "path": "/motions/sueon_dict/8407.json",
+   "duration": 3.637
+  },
+  "덥다": {
+   "id": "6492",
+   "path": "/motions/sueon_dict/6492.json",
+   "duration": 3.8038
+  },
+  "더위": {
+   "id": "6492",
+   "path": "/motions/sueon_dict/6492.json",
+   "duration": 3.8038
   }
  }
 }
