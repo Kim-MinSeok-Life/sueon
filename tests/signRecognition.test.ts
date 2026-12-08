@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assignHands, frameFeature, FEATURE_SIZE, handsRaised, type Vec3 } from "../src/lib/signRecognition/features.ts";
-import { classify, dtwDistance, type TemplateSet } from "../src/lib/signRecognition/classifier.ts";
+import { classify, classifyContinuous, dtwDistance, type TemplateSet } from "../src/lib/signRecognition/classifier.ts";
 import { SignSegmenter } from "../src/lib/signRecognition/segmenter.ts";
 import { browHeight, questionByBrow, BROW_LEFT, BROW_RIGHT, EYE_LEFT, EYE_RIGHT } from "../src/lib/signRecognition/face.ts";
 
@@ -72,6 +72,26 @@ test("분류: 가까운 견본의 단어를 고르고, 기준보다 멀면 '모�
   assert.equal(classify(g, set).best?.word, "나");
   assert.equal(classify(f, set, { vocabulary: ["나"] }).best?.word, "나", "검증된 단어만 대상");
   assert.equal(classify(f.map((x) => x.map((v, i) => (i % 22 === 0 ? v : v + 5))), set, { maxDistance: 0.5 }).best, null);
+});
+
+test("이어서 한 여러 단어: 수어 6개를 손을 내리지 않고 이어 해도 6개로 나눈다", () => {
+  // 단어마다 손가락 굽힘이 다른 가짜 동작 20프레임(손목·손바닥은 같게 두어 손 모양만으로 구분)
+  const word = (k: number) => Array.from({ length: 20 }, (_, i) => {
+    const f = new Array(44).fill(0); f[0] = 1; f[2] = 0.2;
+    for (let j = 4; j < 19; j++) f[j] = ((k * 7 + j * (k + 1)) % 10) / 10 + i * 0.002;
+    return f;
+  });
+  const names = ["가", "나", "다", "라", "마", "바"];
+  const set: TemplateSet = { format: "t", sign_language: "ksl", fps: 15,
+    words: Object.fromEntries(names.map((w, k) => [w, [{ signer: "A", take: w, frames: word(k) }]])) };
+  const seq = names.flatMap((_, k) => word(k));
+  assert.deepEqual(classifyContinuous(seq, set, { maxDistance: 0.6 }).words.map((x) => x.word), names);
+  // 한 구간이 4초(60프레임)를 넘어도 끊지 않는다(대사 한 줄 = 120프레임)
+  const seg = new SignSegmenter();
+  let cut = 0;
+  for (const f of seq) if (seg.push(f, true)) cut++;
+  assert.equal(cut, 0, "이어 하는 동안 구간을 끊지 않음");
+  assert.equal(seg.flush()?.length, 120);
 });
 
 test("구간 나누기: 손을 올렸다 내리면 한 구간이 나온다", () => {

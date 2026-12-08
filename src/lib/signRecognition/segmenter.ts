@@ -10,7 +10,9 @@ export interface SegmenterOptions {
   minFrames: number;   // 이보다 짧으면 버림(손 흔들림 등)
   maxFrames: number;   // 이보다 길면 강제로 끊음
 }
-const DEFAULTS: SegmenterOptions = { restY: -1.2, startFrames: 2, endFrames: 6, minFrames: 4, maxFrames: 60 };
+// maxFrames 180(15fps로 12초): 대사 한 줄을 손을 내리지 않고 이어 하면 60프레임(4초)에서 단어 중간이 끊겼다.
+// 시나리오 1의 수어 6개 줄은 사전 영상 구간만 이어도 147프레임이다
+const DEFAULTS: SegmenterOptions = { restY: -1.2, startFrames: 2, endFrames: 6, minFrames: 4, maxFrames: 180 };
 
 export class SignSegmenter {
   private opts: SegmenterOptions;

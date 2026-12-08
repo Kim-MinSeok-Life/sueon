@@ -99,9 +99,12 @@ export function classifyContinuous(
   seq: number[][], set: TemplateSet,
   opts: { vocabulary?: string[]; maxDistance?: number; minLen?: number; maxLen?: number; maxWords?: number; penalty?: number; step?: number } = {},
 ): { words: Candidate[]; whole: Candidate | null } {
-  // 기본값(penalty 0.02, step 2, maxLen 32 등)은 견본 데이터가 생기면 다시 측정해야 한다.
-  // step 2: 나눌 위치를 2프레임 간격으로 본다(계산량을 줄임). maxLen: 한 조각은 최대 32프레임(15fps)까지만 본다
-  const minLen = opts.minLen ?? 4, maxLen = opts.maxLen ?? 32, maxWords = opts.maxWords ?? 3, penalty = opts.penalty ?? 0.02, step = opts.step ?? 2;
+  // 기본값(penalty 0.02, step 2 등)은 본인 촬영 견본이 생기면 다시 측정해야 한다.
+  // step 2: 나눌 위치를 2프레임 간격으로 본다(계산량을 줄임). maxLen: 한 조각은 최대 40프레임(15fps)까지만 본다
+  // maxWords 6·maxLen 40: 시나리오 1의 '서울 기차역 가다 곳 여기 맞다'(수어 6개)를 손을 내리지 않고 이어 하면
+  // 3단어까지로는 나누지 못했고, '어떻게'는 사전 영상 구간이 39프레임이라 32프레임 조각에 안 들어갔다.
+  // 사전 영상 구간을 이어 붙인 시험(자기 견본이라 상한값)에서 3·6·3단어 줄 모두 맞게 나뉘었고, 147프레임 계산은 Node에서 1.5초
+  const minLen = opts.minLen ?? 4, maxLen = opts.maxLen ?? 40, maxWords = opts.maxWords ?? 6, penalty = opts.penalty ?? 0.02, step = opts.step ?? 2;
   const n = seq.length;
   const whole = classify(seq, set, opts).best;
   if (n < minLen * 2) return { words: whole ? [whole] : [], whole };
