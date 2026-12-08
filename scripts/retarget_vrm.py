@@ -219,7 +219,7 @@ def matrix_from_rotvec(v) -> np.ndarray:
 
 def fix_hand_depth(hand: np.ndarray, cam: np.ndarray, half_width: float, torso_len: float, z_min=0.03) -> bool:
     """손목이 몸통 기둥 안쪽이면서 몸통 뒤(z<z_min)에 있는 물리적으로 불가능한 3D 깊이를 보정한다.
-    실측: WORD1502_REAL02 왼손 36/105프레임이 목 기준 최대 20cm 뒤. 2D 검출은 맞고 깊이만 틀린 경우로 보고,
+    실측: 한 촬영에서 왼손 36/105프레임이 목 기준 최대 20cm 뒤. 2D 검출은 맞고 깊이만 틀린 경우로 보고,
     손 21점 전체를 F 카메라 중심 기준으로 균일 축척해 카메라 광선을 따라 앞으로 옮긴다.
     → 영상(2D) 투영과 손 내부 뼈 방향은 그대로 유지, 손 크기만 약간 변한다. 휴리스틱 보정이다."""
     w = hand[0]
@@ -810,7 +810,7 @@ def slerp(a, b, t):
 
 def active_range(body, left, right, fps: float, threshold=0.08, pad_sec=0.25):
     """손이 시작 자세에서 threshold(m) 이상 움직인 구간만 남기는 휴리스틱 절단.
-    형태소 시간 구간이 없는 촬영본(REAL02)용 임시 방법이며 수어 의미 구간 판정이 아니다."""
+    형태소 시간 구간이 없는 촬영본용 임시 방법이며 수어 의미 구간 판정이 아니다."""
     n = len(body)
     start_pose = np.concatenate([left[:5, 0], right[:5, 0]]).reshape(2, 5, 3).mean(axis=1)
     end_pose = np.concatenate([left[-5:, 0], right[-5:, 0]]).reshape(2, 5, 3).mean(axis=1)
@@ -1029,7 +1029,7 @@ def contact_pivot(rt: 'Retargeter', anchor: dict, hands: dict, a: int, b: int, b
 def morpheme_range(kp: dict, morpheme: dict | None, fps: float, pad_sec=0.2, max_len_diff=0.1):
     """같은 촬영본(단어ID+촬영자+카메라) 형태소의 수어 구간으로 자를 프레임 범위.
     키포인트 길이와 형태소 영상 길이 차이가 max_len_diff초를 넘으면 시간축이 어긋났다고 보고 None.
-    실측: REAL02 3000개 중 751개 촬영본이 0.1초 넘게 달라 그대로 쓰면 안 됨."""
+    실측: 촬영본 3000개 중 751개가 0.1초 넘게 달라 그대로 쓰면 안 됨."""
     if not morpheme or not morpheme.get('data'):
         return None
     n = len(kp['frames'])

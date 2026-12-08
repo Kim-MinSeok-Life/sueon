@@ -51,7 +51,7 @@ function dictMark(word: string, st: DictStatus): string {
 }
 type Phase = "intro" | "loading" | "running" | "denied" | "unsupported" | "error";
 const FRAME_MS = 1000 / 15; // 견본과 같은 초당 15장
-// 이보다 멀면 '모르겠음'. 촬영자 교차 평가에서 정답 거리 중앙값 0.32~0.39 → 여유를 두어 0.6
+// 이보다 멀면 '모르겠음'. 정답 거리 중앙값 0.32~0.39(자체 평가) → 여유를 두어 0.6. 견본 데이터가 생기면 다시 측정
 const MAX_DISTANCE = 0.6;
 
 // 몸 연결선(MediaPipe Pose 번호): 어깨끼리, 어깨-팔꿈치-손목. 엉덩이는 가까이 찍으면 화면 밖이라 그리지 않는다

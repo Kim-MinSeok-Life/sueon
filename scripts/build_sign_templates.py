@@ -1,8 +1,7 @@
 """
 카메라 수어 인식 특징 계산(Python판). src/lib/signRecognition/features.ts와 같은 식이다.
 
-예전에는 이 파일에서 촬영 영상으로 단어 견본(public/signs/ksl/templates.json)을 만들었지만,
-그 촬영 자료를 쓰지 않게 되어 견본 만들기 부분은 지웠다. 지금 카메라 단어 견본 데이터는 없다.
+카메라 단어 견본(public/signs/ksl/templates.json)은 지금 없다.
 남은 특징 계산은 시험 자료 만들기(scripts/build_feature_fixture.py)가 쓴다.
 """
 import math

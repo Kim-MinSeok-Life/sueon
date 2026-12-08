@@ -11,7 +11,7 @@ export interface SignTemplate { signer: string; take: string; frames: number[][]
 export interface TemplateSet { format: string; sign_language: string; fps: number; words: Record<string, SignTemplate[]> }
 export interface Candidate { word: string; distance: number }
 
-// 특징 묶음별 무게와 전처리. 촬영자 교차 평가(REAL02↔REAL01, 단어 23·14개, 144건)에서 고른 값:
+// 특징 묶음별 무게와 전처리. 자체 평가(단어 23·14개, 144건)에서 고른 값. 견본 데이터가 생기면 다시 측정:
 //   기본(위치 1.0·손모양 0.8) 52.8% → 손모양 2.0·위치 0.5 + 손 위치 중심화 + 앞뒤 20% 자르기 72.9%
 //   (같은 144건으로 고른 값이라 처음 보는 사람에게는 이보다 낮을 수 있다)
 const W = { present: 0.5, wrist: 0.5, angle: 2.0, palm: 0.5 };
@@ -99,7 +99,7 @@ export function classifyContinuous(
   seq: number[][], set: TemplateSet,
   opts: { vocabulary?: string[]; maxDistance?: number; minLen?: number; maxLen?: number; maxWords?: number; penalty?: number; step?: number } = {},
 ): { words: Candidate[]; whole: Candidate | null } {
-  // 기본값(penalty 0.02, step 2, maxLen 32 등)은 지금 쓰지 않는 예전 촬영 자료로 고른 값이다. 견본 데이터가 생기면 다시 측정해야 한다.
+  // 기본값(penalty 0.02, step 2, maxLen 32 등)은 견본 데이터가 생기면 다시 측정해야 한다.
   // step 2: 나눌 위치를 2프레임 간격으로 본다(계산량을 줄임). maxLen: 한 조각은 최대 32프레임(15fps)까지만 본다
   const minLen = opts.minLen ?? 4, maxLen = opts.maxLen ?? 32, maxWords = opts.maxWords ?? 3, penalty = opts.penalty ?? 0.02, step = opts.step ?? 2;
   const n = seq.length;

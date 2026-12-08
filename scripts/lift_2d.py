@@ -24,7 +24,7 @@ PALM = [0, 5, 9, 13, 17]                      # 손목 + 검지·중지·약지�
 FINGERS = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]]
 THUMB = [0, 1, 2, 3, 4]
 BONES = [(0, 1), (1, 2), (2, 3), (3, 4)] + [(f[i], f[i + 1]) for f in FINGERS for i in range(3)]
-DEPTH_M = 2.4          # 카메라~몸통 거리(REAL02 실측 2.3~2.5m)
+DEPTH_M = 2.4          # 카메라~몸통 거리(실측 2.3~2.5m)
 MIN_CONF = 0.15
 TH1 = np.radians(np.arange(-20, 121, 2))     # 첫 마디 굽힘 후보
 PH1 = np.radians(np.arange(-30, 31, 3))      # 첫 마디 좌우 벌림 후보
@@ -52,7 +52,7 @@ def palm_frame(h3):
     return np.stack([x, y, n], axis=1)
 
 
-# ---------------------------------------------------------------- 기준값(REAL02 3D에서 측정)
+# ---------------------------------------------------------------- 기준값(3D 촬영에서 측정)
 def build_ref(samples):
     ref = {}
     for side in ('left', 'right'):
@@ -207,7 +207,7 @@ def lift_frame(p, ref, m_per_px, center, state=None, upper_shrink=0.9):
     hands = {}
     for side, (sh, el, wr), (ur, fr) in (('right', (2, 3, 4), (B['upper_r'], B['fore_r'])),
                                           ('left', (5, 6, 7), (B['upper_l'], B['fore_l']))):
-        # 위팔은 실측상 앞뒤가 반반이라 길이를 10% 줄여 깊이를 덜 준다(REAL02 검증: 오차 8.1°→4.9°)
+        # 위팔은 실측상 앞뒤가 반반이라 길이를 10% 줄여 깊이를 덜 준다(검증: 오차 8.1°→4.9°)
         for a, b, r in ((sh, el, ur * upper_shrink), (el, wr, fr)):
             l = np.linalg.norm(pose[b] - pose[a])
             xyz[b, 2] = xyz[a, 2] - math.sqrt(max((r * sw_px) ** 2 - l * l, 0))   # 카메라 쪽(앞)
