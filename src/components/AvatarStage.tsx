@@ -7,6 +7,7 @@ import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pix
 import { MotionPlayer } from "@/lib/MotionPlayer";
 import { SkeletonOverlay } from "@/lib/SkeletonOverlay";
 import { validateClip } from "@/lib/motion";
+import { mouthAt, type Viseme } from "@/lib/mouthShapes";
 
 const AVATAR_URL = "/models/avatar.vrm";
 
@@ -106,6 +107,8 @@ function installDebugHook(vrm: VRM, player: MotionPlayer, skeleton: SkeletonOver
     },
     /** VRM 표정 값 지정(0~1). 비수지 표정 근사 확인용 */
     setExpression(name: string, weight: number) { vrm.expressionManager?.setValue(name, weight); },
+    /** 지금 표정 값 읽기. 입 모양·질문 표정 확인용 */
+    expressionValues: (names: string[]) => Object.fromEntries(names.map((n) => [n, vrm.expressionManager?.getValue(n) ?? null])),
     /** 마지막으로 그린 원본 관절 프레임 (?skeleton=1) */
     skeletonFrame: () => skeleton?.lastFrame ?? null,
   };
@@ -185,8 +188,10 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
       const y = (bone: Parameters<typeof model.humanoid.getRawBoneNode>[0], d: number) => model.humanoid.getRawBoneNode(bone)?.getWorldPosition(tmpV).y ?? d;
       const hipsY = y("hips", 0.9), neckY = y("neck", 1.38);
       const shoulderX = Math.abs(model.humanoid.getRawBoneNode("leftUpperArm")?.getWorldPosition(tmpV).x ?? 0.18);
-      // 아래: 허리 조금 위, 위: 턱 높이. 가로: 어깨 바깥으로 손이 나가는 여유
-      const bottom = hipsY + 0.08, top = neckY + 0.1;
+      // 머리 꼭대기: 모델 전체 경계 상자의 맨 위(머리카락 포함). 못 구하면 목 + 0.3
+      const headTop = new THREE.Box3().setFromObject(model.scene).max.y;
+      // 아래: 허리 조금 위, 위: 머리 꼭대기 조금 위(얼굴 표정이 잘리지 않게). 가로: 어깨 바깥으로 손이 나가는 여유
+      const bottom = hipsY + 0.08, top = (Number.isFinite(headTop) && headTop > neckY ? headTop : neckY + 0.3) + 0.03;
       const halfH = (top - bottom) / 2, halfW = shoulderX + 0.16;
       const cy = (top + bottom) / 2;
       const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -243,7 +248,7 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
 
     const clock = new THREE.Clock();
     // 표정 가중치: 재생(일시정지 포함) 중에만 목표값으로, 끝나면 0으로 서서히
-    const faceWeights: Record<string, number> = { surprised: 0, angry: 0, aa: 0, blink: 0 };
+    const faceWeights: Record<string, number> = { surprised: 0, angry: 0, aa: 0, ih: 0, ou: 0, ee: 0, oh: 0, blink: 0 };
     const headQ = new THREE.Quaternion();
     let headTouched = false;
     const updateFace = (dt: number) => {
@@ -279,11 +284,17 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
         if (head.quaternion.angleTo(headQ) < 1e-3) { head.quaternion.identity(); headTouched = false; }
       }
       const want = !targets && expressionRef.current && active ? expressionRef.current : null;
+      // 규칙형 입 모양(마우딩 근사): 원본 얼굴 트랙이 없는 단어 동작의 핵심 구간 동안 단어 글자의 모음 모양으로 입을 작게 연다
+      const seg = clip?.retarget?.gloss_segments?.[0];
+      const mouth = !targets && active && clip?.retarget?.gloss && seg
+        ? mouthAt(clip.retarget.gloss, seg[1], seg[2], state.time) : null;
       for (const name of Object.keys(faceWeights)) {
-        const target = targets ? targets[name] ?? 0 : want?.name === name ? want.weight : 0;
+        const target = targets ? targets[name] ?? 0
+          : mouth && name in mouth ? mouth[name as Viseme]
+          : want?.name === name ? want.weight : 0;
         const cur = faceWeights[name];
-        // 원본 얼굴 트랙은 빠르게 따라가고(초당 10), 규칙 표정은 부드럽게(초당 3) 들어오고 빠진다
-        const step = (targets ? 10 : EXPRESSION_RATE) * dt;
+        // 원본 얼굴 트랙과 입 모양은 빠르게 따라가고(초당 10, 입 모양은 최대 0.35라 약 0.035초), 규칙 표정은 부드럽게(초당 3) 들어오고 빠진다
+        const step = (targets || (mouth && name in mouth) ? 10 : EXPRESSION_RATE) * dt;
         const next = Math.abs(target - cur) <= step ? target : cur + Math.sign(target - cur) * step;
         if (next !== cur) { faceWeights[name] = next; em.setValue(name, next); }
       }
