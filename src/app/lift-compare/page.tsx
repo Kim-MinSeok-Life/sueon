@@ -182,7 +182,8 @@ export default function LiftComparePage() {
             </figure>
             {COLUMNS.map((c) => (
               <figure key={c}>
-                <figcaption>{caption(c)}{clips[c] ? "" : " (불러오는 중)"}</figcaption>
+                {/* 이 단어에 그 방식 결과가 없으면(나중에 더한 단어 등) 불러오는 중이 아니라 결과 없음으로 적는다 */}
+                <figcaption>{caption(c)}{clips[c] ? "" : word.methods[c === "old" ? oldMethod : c] ? " (불러오는 중)" : " (이 단어는 결과 없음)"}</figcaption>
                 <MethodStage column={c} onPlayer={onPlayer} />
               </figure>
             ))}

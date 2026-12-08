@@ -72,7 +72,7 @@ export function buildSystemPrompt(allowed: string[]): string {
     "7. 같은 단어가 문장에 여러 번 나오면 나온 만큼 따로 쓰고 각각 sense를 적는다. 한 단어를 겹쳐 쓰지 않는다(오다오다 ✗).",
     "8. 음성 인식 오류·오타·띄어쓰기 오류(예: 택씨→택시, 학교를간다→학교 가다, 휴정합니다→추정합니다)는 문맥에 맞게 고쳐서 쓴다.",
     "8-1. 대화는 주로 지하철·버스·길 안내 상황이다. 소리가 비슷해 잘못 들린 말은 지우지 말고 이 상황에 맞는 말로 고친다(예: 박명·방명→방면, 구호선→9호선, 편이점→편의점, 지현→지연).",
-    "9. text에는 입력을 바르게 고친 한국어 문장을 쓴다: 음성 인식 오류·오타·띄어쓰기를 고치고, 말 순서가 뒤바뀐 문장(예: 갈아타세요 9호선으로 급하시면)은 자연스러운 순서(급하시면 9호선으로 갈아타세요)로 바꾼다. 뜻과 말투(예: -셔야 해요, -시면 돼요)는 그대로 두고, 고친 낱말 말고는 원래 표현을 바꾸지 않으며, 내용을 더하거나 빼지 않는다. glosses는 고친 문장을 기준으로 만든다.",
+    "9. text에는 입력을 바르게 고친 한국어 문장을 쓴다: 음성 인식 오류·오타·띄어쓰기를 고치고, 말 순서가 뒤바뀐 문장(예: 갈아타세요 9호선으로 급하시면)은 자연스러운 순서(급하시면 9호선으로 갈아타세요)로 바꾼다. 뜻과 말투(예: -셔야 해요, -시면 돼요)는 그대로 두고, 고친 낱말 말고는 원래 표현을 바꾸지 않으며, 내용을 더하거나 빼지 않는다. 의문사·가리키는 말(어디·여기·거기·저기·무엇·언제·누구·왜·얼마·몇·어떻게)은 바꾸지 않는다. glosses는 고친 문장을 기준으로 만든다.",
     '출력은 JSON 하나만: {"text":"고친 한국어 문장","glosses":[{"word":"택시","sense":"교통"}],"question":"wh"|"yesno"|null,"negation":false,"note":"짧은 설명"}',
     `동작 있는 단어: ${allowed.join(", ")}`,
   ].join("\n");
@@ -166,6 +166,13 @@ function applySenseHint(t: PlanToken, hint: string, lex: Lexicon): string | null
  * LLM 후보를 규칙·사전으로 검사해 최종 계획을 정한다.
  * rule은 같은 입력의 규칙 분석 결과(planSentence). 후보를 버릴 때 그대로 돌려준다.
  */
+/** 뜻을 좌우하는 말(의문사·가리키는 말). 고친 문장에서 이 말들의 개수가 달라지면 뜻이 바뀐 것으로 본다 */
+const KEY_WORDS = ["어디", "여기", "거기", "저기", "무엇", "뭐", "언제", "누구", "누가", "왜", "얼마", "몇", "어떻게", "어느"];
+export function changesKeyWords(before: string, after: string): boolean {
+  const count = (s: string, w: string) => s.split(w).length - 1;
+  return KEY_WORDS.some((w) => count(before, w) !== count(after, w));
+}
+
 export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: Lexicon, rule: SignPlan): LlmVerification {
   const reject = (why: string, notes: string[] = []): LlmVerification => {
     const all = [...notes, `LLM 후보를 쓰지 않음: ${why}. 규칙 분석 결과를 사용`];
@@ -173,6 +180,8 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
   };
   if (!cand) return reject("응답 형식 오류");
   if (!cand.glosses.length) return reject("빈 후보");
+  // 의문사·가리키는 말을 바꾼 고침은 뜻을 바꾸므로 쓰지 않는다(예: "어디예요"를 "여기에요"로)
+  if (cand.text && changesKeyWords(input, cand.text)) return reject("의문사·가리키는 말(어디·여기 등)을 바꿈");
 
   const notes: string[] = [];
   // 같은 단어가 떨어져서 여러 번 나오는 것은 살린다("배가 고파서 배를 타기 전에 배를 먹었다" = 신체·선박·과일).
@@ -183,7 +192,9 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
     // 단, 동작 목록에 겹친 모양 그대로 있는 말은 그대로 둔다(동작 목록의 표기가 '오다오다'인 경우)
     const word = half && half + half === g.word && !lex.motions.has(g.word) && (lex.senses.has(half) || lex.motions.has(half)) ? half : g.word;
     if (word !== g.word) notes.push(`겹쳐 쓴 말 정리: ${g.word} → ${word}`);
-    if (words.at(-1)?.word === word && words.at(-1)?.sense === g.sense) continue;
+    // 규칙 분석에도 그만큼 여러 번 나오는 말은 살린다("눈이 내려서 눈이 아파요": 내리다가 날씨 수어에 합쳐져 눈·눈이 붙어도 둘 다 필요)
+    const inRule = rule.tokens.filter((t) => t.lemma === word).length;
+    if (words.at(-1)?.word === word && words.at(-1)?.sense === g.sense && words.filter((w) => w.word === word).length >= inRule) continue;
     // 숫자 표기도 규칙과 같게(1호선 → 1호)
     words.push({ ...g, word: /^\d/.test(word) ? numberGloss(word, lex) : word });
   }
@@ -208,7 +219,15 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
     && !((g.word === "하다" || g.word === "되다") && i > 0 && lex.nouns.has(kept[i - 1].word)));
   const lemmas = content.map((g) => g.word);
   let ambiguous = 0;
-  const tokens = content.map((g) => {
+  const tokens = content.map((g, gi) => {
+    // 같은 말이 여러 번이면("눈이 내려서 눈이 아파요") 규칙 분석이 말마다 바로 뒤 말로 고른 뜻을 그대로 쓴다(LLM 뜻 힌트보다 우선)
+    const k = content.slice(0, gi).filter((x) => x.word === g.word).length;
+    const same = rule.tokens.filter((t) => t.lemma === g.word);
+    const ruleTok = same.length > 1 ? same[k] : undefined;
+    if (ruleTok?.sense && ruleTok.sense.reason !== "문맥 단서 없음") {
+      if (g.sense) notes.push(`'${g.word}'는 문장에 여러 번 나와 말마다 바로 뒤 말로 뜻을 고름(LLM 뜻 힌트 대신)`);
+      return { ...ruleTok };
+    }
     const kind: PlanToken["kind"] = /^\d/.test(g.word) ? "number" : g.word.endsWith("다") && g.word.length >= 2 && lex.predLemmas.has(g.word) ? "pred" : "noun";
     const r = known(g.word)
       ? resolveToken(g.word, { lemma: g.word, kind }, lemmas.filter((l) => l !== g.word), lex)

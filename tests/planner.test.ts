@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { buildLexicon, planSentence, predicateStems, describePlan, numberGloss, strip, type DictEntry } from "../src/lib/ksl/planner.ts";
+import { buildLexicon, planSentence, predicateStems, describePlan, numberGloss, senseContext, strip, type DictEntry } from "../src/lib/ksl/planner.ts";
 import { jamoDistance } from "../src/lib/ksl/hangul.ts";
 
 // 실제 파일 없이도 돌도록 작은 시험용 사전을 쓴다(국립국어원 '배' 항목 구조를 그대로 본뜸).
@@ -295,4 +295,22 @@ test("음성 입력 '?': 의문문에만 쓰는 끝말일 때만", async () => {
     assert.equal(endsWithQuestionEnding(q, lex), true, q);
   for (const s of ["학교에 가요", "가요", "도움이 필요하세요", "바쁘니까", "맞죠", "택시 타요", "어머니", "배가 아파요"])
     assert.equal(endsWithQuestionEnding(s, lex), false, s);
+});
+
+test("같은 말이 두 번 나오면 말마다 바로 뒤 말로 뜻을 고른다(눈이 내려서 눈이 아파요)", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const rl = buildLexicon({ glossItems: { "눈": { path: "/m/eye.json" }, "아프다": { path: "/m/sick.json" } }, dictionary: real });
+  const p = planSentence("눈이 내려서 눈이 아파요", rl);
+  assert.deepEqual(p.tokens.filter((t) => t.lemma === "눈").map((t) => t.sense?.id), [5398, 5397]);
+  assert.ok(!p.tokens.some((t) => t.lemma === "내리다"), "눈(날씨) 뒤 내리다는 날씨 수어에 합침");
+  assert.deepEqual(senseContext(["눈", "내리다", "눈", "아프다"], 0), ["내리다"]);
+  assert.deepEqual(senseContext(["눈", "내리다", "눈", "아프다"], 2), ["아프다"]);
+  assert.deepEqual(senseContext(["가다", "눈", "아프다"], 1), ["가다", "아프다"]);
+});
+
+test("'서울역'은 사전 결합정보대로 서울 + 기차역", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const rl = buildLexicon({ glossItems: { "서울": { path: "/m/seoul.json" }, "기차역": { path: "/m/station.json" } }, dictionary: real });
+  assert.deepEqual(planSentence("서울역", rl).order.map((t) => t.lemma), ["서울", "기차역"]);
+  assert.deepEqual(planSentence("서울역에 가요", rl).tokens.map((t) => t.lemma).slice(0, 2), ["서울", "기차역"]);
 });

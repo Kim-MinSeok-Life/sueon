@@ -288,8 +288,9 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
   return noun ?? pred;
 }
 
-// 사전이 두 수어를 이어 쓴다고 적은 말(국립국어원 한국수어사전 #10132 '반대쪽' = 반대²+곳). '반대편'은 사전 표제어가 없어 같은 뜻의 '반대쪽'을 따른다
-const SPLIT_WORDS: Record<string, string[]> = { "반대쪽": ["반대", "곳"], "반대편": ["반대", "곳"] };
+// 사전이 두 수어를 이어 쓴다고 적은 말(국립국어원 한국수어사전 결합정보: #10132 '반대쪽' = 반대²+곳, #8569 '서울역' = 서울+기차역).
+// '반대편'은 사전 표제어가 없어 같은 뜻의 '반대쪽'을 따른다
+const SPLIT_WORDS: Record<string, string[]> = { "반대쪽": ["반대", "곳"], "반대편": ["반대", "곳"], "서울역": ["서울", "기차역"] };
 
 function parseSplit(tok: string, lex: Lexicon): Parsed[] | null {
   for (const [w, parts] of Object.entries(SPLIT_WORDS)) {
@@ -567,8 +568,10 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
   }
   const lemmas = content.map((x) => x.p?.lemma ?? x.surface);
   let ambiguousCount = 0;
-  const tokens: PlanToken[] = content.map((x) => {
-    const r = resolveToken(x.surface, x.p, lemmas.filter((l) => l !== (x.p?.lemma ?? x.surface)), lex, x.typo);
+  const tokens: PlanToken[] = content.map((x, i) => {
+    let r = resolveToken(x.surface, x.p, senseContext(lemmas, i), lex, x.typo);
+    // 바로 뒤 말에 단서가 없으면 문장 전체를 단서로 다시 고른다
+    if (r.ambiguous && isRepeated(lemmas, i)) r = resolveToken(x.surface, x.p, lemmas.filter((l) => l !== lemmas[i]), lex, x.typo);
     if (r.ambiguous) ambiguousCount++;
     return r.token;
   });
@@ -598,6 +601,24 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
   if (ambiguousCount) reasons.push(`뜻이 여러 개인데 문맥 단서가 없는 말 ${ambiguousCount}개`);
   const confidence = unknown || !tokens.length ? "low" : typos || ambiguousCount ? "medium" : "high";
   return { input: text, tokens, order, question, negation, corrections, confidence, needsConfirm: confidence !== "high", reasons, source: "rules" };
+}
+
+/** 같은 말이 문장에 두 번 이상 나오는가 */
+export const isRepeated = (lemmas: string[], i: number) => lemmas.filter((l) => l === lemmas[i]).length > 1;
+
+/**
+ * 뜻 고르기 단서로 쓸 말. 같은 말이 여러 번 나오면("눈이 내려서 눈이 아파요") 그 말 바로 뒤에서 다음 같은 말 앞까지를 쓴다
+ * (한국어는 서술어가 뒤에 오므로). 뒤에 아무 말도 없으면 앞의 같은 말 뒤부터 그 말 앞까지를 쓴다.
+ */
+export function senseContext(lemmas: string[], i: number): string[] {
+  const me = lemmas[i];
+  const others = (arr: string[]) => arr.filter((l) => l !== me);
+  if (!isRepeated(lemmas, i)) return others(lemmas);
+  const next = lemmas.indexOf(me, i + 1);
+  const after = others(lemmas.slice(i + 1, next < 0 ? lemmas.length : next));
+  if (after.length) return after;
+  const prev = i > 0 ? lemmas.lastIndexOf(me, i - 1) : -1;
+  return others(lemmas.slice(prev + 1, i));
 }
 
 /**

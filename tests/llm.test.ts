@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildLexicon, planSentence, type DictEntry } from "../src/lib/ksl/planner.ts";
-import { buildSystemPrompt, parseCandidate, ruleIsConfident, verifyCandidate } from "../src/lib/ksl/llm.ts";
+import { buildSystemPrompt, changesKeyWords, parseCandidate, ruleIsConfident, verifyCandidate } from "../src/lib/ksl/llm.ts";
 import { getLlmProvider } from "../src/lib/ksl/llmProviders.ts";
 
 // LLM 응답을 흉내 낸 후보로 검증 규칙만 시험한다(실제 API 호출 없음).
@@ -189,4 +189,13 @@ test("뜻 힌트: 분류가 같은 '시간'은 LLM의 '길이/시각' 힌트로 
   const t = r?.plan.order.find((x) => x.lemma === "시간");
   assert.equal(t?.sense?.id, 11301);
   assert.match(t?.sense?.reason ?? "", /LLM 뜻 제안/);
+});
+
+test("의문사·가리키는 말을 바꾼 LLM 고침은 쓰지 않는다(어디예요 → 여기에요 ✗)", () => {
+  assert.equal(changesKeyWords("서울역 가는 방향이 어디예요", "서울역 가는 방향이 여기에요?"), true);
+  assert.equal(changesKeyWords("택씨 어디서 타요", "택시 어디서 타요?"), false);
+  const input = "서울역 가는 방향이 어디예요?";
+  const r = verifyCandidate(input, parseCandidate({ text: "서울역 가는 방향이 여기예요?", glosses: [{ word: "택시" }] }), lex, planSentence(input, lex));
+  assert.equal(r.accepted, false);
+  assert.equal(r.plan.correctedText, undefined);
 });

@@ -68,6 +68,8 @@ function signLabel(lex: Lexicon | null, lemma: string, senseId?: number | null) 
 }
 const GESTURE_WORDS: Record<string, { path: string }> = {
   "네": { path: "/motions/gesture/nod.json" }, "예": { path: "/motions/gesture/nod.json" }, "아니요": { path: "/motions/gesture/headshake.json" },
+  // 브라우저 음성 인식이 '아니요'를 '아니오'로 적는 경우가 있다
+  "아니오": { path: "/motions/gesture/headshake.json" },
 };
 const GESTURE_NAMES: [string, string][] = [["/motions/gesture/nod.json", "네(고개 끄덕임)"], ["/motions/gesture/headshake.json", "아니요(고개 젓기)"]];
 // 수어온사전 동작이 있는 단어는 대조 화면(/dict)과 같은 이름(예: 눈(신체))을 먼저 쓴다
@@ -150,6 +152,8 @@ export default function SignTranslator() {
   /** 같은 문장의 LLM 검증 결과(새로고침하면 비워짐) */
   const llmCacheRef = useRef(new Map<string, SignPlan>());
   const polishSeqRef = useRef(0);
+  // 마지막으로 "수어로 보기"를 한 글(음성 교정이 늦게 도착했을 때 다시 변환할지 판단)
+  const convertedRef = useRef("");
 
   useEffect(() => {
     // 실사용 화면과 관절 실험 도구를 명확히 분리한다.
@@ -260,6 +264,7 @@ export default function SignTranslator() {
     const trimmed = input.trim();
     if (!trimmed) return;
     const requestSeq = ++seqRef.current;
+    convertedRef.current = trimmed;
     setSentence(trimmed);
     setErrors([]);
     setAwaitingConfirm(false);
@@ -351,6 +356,8 @@ export default function SignTranslator() {
       if (cache.size > 200) cache.delete(cache.keys().next().value!);
       // 그사이 사용자가 직접 고쳤으면 덮어쓰지 않는다
       if (fixed) setText((cur) => (cur === words ? fixed : cur));
+      // 교정이 오기 전에 이미 "수어로 보기"를 눌렀으면 고친 글로 다시 변환한다(화면의 글과 수어가 어긋나지 않게)
+      if (fixed && convertedRef.current === words.trim()) void convert(fixed);
       setVoiceMessage(plan.correctedText ? "잘못 들린 말을 고쳤어요. 확인한 뒤 \"수어로 보기\"를 눌러 주세요." : "문장을 확인한 뒤 \"수어로 보기\"를 눌러 주세요.");
     } catch { if (seq === polishSeqRef.current) done(); }
   }
