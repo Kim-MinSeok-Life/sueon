@@ -441,6 +441,12 @@ export function findMotion(lemma: string, lex: Pick<Lexicon, "motions" | "senses
 // ---------------------------------------------------------------- 6. 어순
 const TIME_WORDS = new Set(["오늘", "내일", "어제", "지금", "아침", "점심", "저녁", "밤", "낮", "새벽", "주말", "평일", "이번", "지난", "모레", "요즘"]);
 const WH_WORDS = new Set(["무엇", "뭐", "어디", "언제", "누구", "왜", "어떻게", "얼마", "몇", "방법"]);
+/**
+ * 정도 부사: 수어 단어로 옮기지 않는다. 근거: 국립국어원 「한국수어 문법」(2021) 141쪽
+ * "'매우', '너무' 등 정도를 나타낼 때는 어휘보다 비수지표지로 표현하는 것이 자연스럽다".
+ * 그 비수지 표지(표정)는 아직 만들지 않았다(미구현).
+ */
+export const DEGREE_ADVERBS = new Set(["많이", "매우", "너무", "아주", "정말", "진짜", "엄청", "되게", "무척", "몹시", "굉장히"]);
 // 부사: 동작 있는 같은 뜻 단어로("조심히 가세요" → 조심 · 가다)
 const ADVERB: Record<string, string> = { "조심히": "조심", "조심해서": "조심" };
 const PRONOUN: Record<string, string> = { "저": "나", "제": "나", "내": "나", "뭐": "무엇" };
@@ -540,6 +546,11 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
     // "종합운동장 방면으로 가세요": 방향은 수어에서 '가다'의 손 방향으로 나타내므로 따로 옮기지 않는다
     // (사전에 없는 '방향'을 오타로 보고 '방황'으로 바꾸던 문제)
     if (/^(방향|방면|쪽)(으로|으로는|에|에서|은|는|이|가)?$/.test(w) && parsed.length) { corrections.push({ from: w, to: "", reason: "aux" }); continue; }
+    if (DEGREE_ADVERBS.has(w)) {
+      corrections.push({ from: w, to: "", reason: "aux" });
+      reasons.push(`'${w}'는 수어 단어로 옮기지 않음: 정도는 어휘보다 비수지 표지로 나타내는 것이 자연스러움(「한국수어 문법」 2021, 141쪽). 그 표정은 미구현`);
+      continue;
+    }
     const mapped = PRONOUN[w.replace(/(가|는|도)$/, "")] ?? ADVERB[w];
     if (mapped) { parsed.push({ surface: w, p: { lemma: mapped, kind: "noun", rest: "" }, typo: false }); continue; }
     const split = parseSplit(w, lex);

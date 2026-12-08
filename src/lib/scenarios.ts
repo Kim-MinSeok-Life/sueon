@@ -25,7 +25,9 @@ export interface ScenarioLine {
 export interface Scenario { id: string; title: string; status: string; setup?: string[]; lines: ScenarioLine[] }
 export interface ScenarioSet { format: string; sign_language: string; scenarios: Scenario[] }
 
-export const normalizeKorean = (s: string) => s.replace(/[\s.,!?~·"'“”‘’]/g, "");
+/** 흔한 맞춤법 틀림을 표준 표기로: '-ㄹ께요'(드릴께요·할께요) → '-ㄹ게요'. 받침 ㄹ 뒤의 '께' + 요/말끝만 바꾼다('께서' 같은 조사는 그대로) */
+export const fixSpelling = (s: string) => s.replace(/([가-힣])께(?=요|$|[\s.,!?~])/g, (m, p: string) => ((p.charCodeAt(0) - 0xac00) % 28 === 8 ? `${p}게` : m));
+export const normalizeKorean = (s: string) => fixSpelling(s).replace(/[\s.,!?~·"'“”‘’]/g, "");
 
 /**
  * 역방향(카메라 → 글): 알아본 수어 순서 → 그 줄의 한국어 문장.
@@ -92,7 +94,7 @@ export function matchScenarioLine(input: string, lemmas: string[], set: Scenario
 const PARTICLES = ["에서", "까지", "으로", "로", "이", "가", "은", "는", "을", "를", "에"];
 /** 띄어 쓴 어절마다 끝 조사 하나를 떼고 이어 붙인다(문장부호·띄어쓰기 무시). 대사와 입력에 똑같이 쓰므로 '가는'의 '는'처럼 조사가 아닌 글자를 떼도 양쪽이 같이 바뀐다 */
 export function stripParticles(s: string): string {
-  return s.replace(/[.,!?~·"'“”‘’]/g, " ").split(/\s+/).filter(Boolean).map((w) => {
+  return fixSpelling(s).replace(/[.,!?~·"'“”‘’]/g, " ").split(/\s+/).filter(Boolean).map((w) => {
     const p = PARTICLES.find((x) => w.length > x.length && w.endsWith(x));
     return p ? w.slice(0, -p.length) : w;
   }).join("");

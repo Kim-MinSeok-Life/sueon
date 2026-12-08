@@ -143,6 +143,14 @@ test("실제 사전으로 '눈' 구분: 사이에 '많이'가 있어도 아프�
   assert.equal(sense("눈이 많이 와요"), 5398);
 });
 
+test("정도 부사('많이'·'너무')는 수어 단어로 옮기지 않고 이유를 남긴다(「한국수어 문법」 2021, 141쪽)", () => {
+  const p = planSentence("눈이 많이 아파요", lex);
+  assert.ok(!p.tokens.some((t) => t.surface === "많이" || t.lemma === "많다"), p.tokens.map((t) => t.lemma).join(","));
+  assert.ok(p.corrections.some((c) => c.from === "많이" && c.to === ""));
+  assert.ok(p.reasons.some((r) => r.includes("141쪽")));
+  assert.ok(!planSentence("너무 아파요", lex).tokens.some((t) => t.surface === "너무"));
+});
+
 test("수어온사전 단어는 하나만 넣어도 동작의 사전 번호 뜻으로 재생한다(반대·맞다)", { skip: !existsSync(DICT) }, () => {
   const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
   const read = (p: string) => JSON.parse(readFileSync(new URL(`../public/motions/sueon_dict/${p}`, import.meta.url), "utf8"));

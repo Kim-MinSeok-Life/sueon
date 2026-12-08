@@ -8,7 +8,7 @@ import { loadClipForEntry, MotionDataError } from "@/lib/motion";
 import type { MotionPlayer, PlayerState } from "@/lib/MotionPlayer";
 import type { ExpressionEntry, MatchSegment, MotionClip } from "@/lib/types";
 import { QUESTION_EXPRESSION, type StageStatus } from "./AvatarStage";
-import { buildLexicon, describePlan, endsWithQuestionEnding, planSentence, sentenceMood, type DictEntry, type Lexicon, type MotionSenses, type PlanToken, type SignPlan } from "@/lib/ksl/planner";
+import { buildLexicon, DEGREE_ADVERBS, describePlan, endsWithQuestionEnding, planSentence, sentenceMood, type DictEntry, type Lexicon, type MotionSenses, type PlanToken, type SignPlan } from "@/lib/ksl/planner";
 import { parseCandidate, ruleIsConfident, verifyCandidate } from "@/lib/ksl/llm";
 import { getSignLanguage, loadSignLanguageChoice, saveSignLanguageChoice, type SignLanguageCode } from "@/lib/signLanguages";
 import LanguagePicker from "./LanguagePicker";
@@ -448,12 +448,15 @@ export default function SignTranslator() {
       const playable = plan.order.filter((t) => t.status === "playable").length;
       if (!playable) return "이 문장의 단어들은 아직 아바타 동작 데이터가 없어요. 수어 순서만 보여 드려요.";
       if (awaitingConfirm) return `동작이 있는 ${playable}개 단어를 먼저 보여 드려요. 확실하지 않은 부분이 있으니 아래 내용을 확인해 주세요.`;
+      // 정도 부사('많이' 등)는 단어로 옮기지 않았다는 것을 숨기지 않고 알린다(planner.ts DEGREE_ADVERBS, 「한국수어 문법」 2021, 141쪽)
+      const degree = plan.corrections.filter((c) => DEGREE_ADVERBS.has(c.from)).map((c) => `'${c.from}'`);
+      const degreeNote = degree.length ? ` ${degree.join("·")}처럼 정도를 나타내는 말은 수어에서 단어보다 표정으로 나타내는데, 그 표정은 아직 없어요.` : "";
       if (debugMode) {
         // 개발 모드: 동작 수·분석 방식 설명
-        return `수어 단어 ${plan.order.length}개 중 ${playable}개를 동작 목록의 단어 동작으로 이어서 재생합니다. ${plan.source === "llm" ? "LLM 후보를 규칙·사전으로 검사한 분석이며" : "규칙 기반 분석이며"} 한국수어 문법·정확성은 검증되지 않았습니다.`;
+        return degreeNote.trim() + (degreeNote ? " " : "") + `수어 단어 ${plan.order.length}개 중 ${playable}개를 동작 목록의 단어 동작으로 이어서 재생합니다. ${plan.source === "llm" ? "LLM 후보를 규칙·사전으로 검사한 분석이며" : "규칙 기반 분석이며"} 한국수어 문법·정확성은 검증되지 않았습니다.`;
       }
-      return playable === plan.order.length ? `수어 단어 ${playable}개를 이어서 보여 드려요.`
-        : `수어 단어 ${plan.order.length}개 중 ${playable}개를 보여 드려요. 나머지 단어는 아직 동작 데이터가 없어요.`;
+      return (playable === plan.order.length ? `수어 단어 ${playable}개를 이어서 보여 드려요.`
+        : `수어 단어 ${plan.order.length}개 중 ${playable}개를 보여 드려요. 나머지 단어는 아직 동작 데이터가 없어요.`) + degreeNote;
     }
     if (!segments.length) return "";
     const playable = segments.filter((s) => s.status === "playable").length;
