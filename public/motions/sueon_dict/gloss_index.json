@@ -920,6 +920,66 @@
    "id": "6492",
    "path": "/motions/sueon_dict/6492.json",
    "duration": 3.8038
+  },
+  "먹다": {
+   "id": "10419",
+   "path": "/motions/sueon_dict/10419.json",
+   "duration": 3.637
+  },
+  "식사": {
+   "id": "10419",
+   "path": "/motions/sueon_dict/10419.json",
+   "duration": 3.637
+  },
+  "식사하다": {
+   "id": "10419",
+   "path": "/motions/sueon_dict/10419.json",
+   "duration": 3.637
+  },
+  "아름답다": {
+   "id": "10940",
+   "path": "/motions/sueon_dict/10940.json",
+   "duration": 3.9706
+  },
+  "밤": {
+   "id": "11241",
+   "path": "/motions/sueon_dict/11241.json",
+   "duration": 3.4034
+  },
+  "어둡다": {
+   "id": "11241",
+   "path": "/motions/sueon_dict/11241.json",
+   "duration": 3.4034
+  },
+  "깜깜하다": {
+   "id": "11241",
+   "path": "/motions/sueon_dict/11241.json",
+   "duration": 3.4034
+  },
+  "캄캄하다": {
+   "id": "11241",
+   "path": "/motions/sueon_dict/11241.json",
+   "duration": 3.4034
+  },
+  "자다": {
+   "id": "12264",
+   "path": "/motions/sueon_dict/12264.json",
+   "duration": 3.9706
+  },
+  "잠": {
+   "id": "12264",
+   "path": "/motions/sueon_dict/12264.json",
+   "duration": 3.9706
+  },
+  "싫다": {
+   "id": "11998",
+   "path": "/motions/sueon_dict/11998.json",
+   "duration": 3.9706
+  },
+  "싫어하다": {
+   "id": "11998",
+   "path": "/motions/sueon_dict/11998.json",
+   "duration": 3.9706
   }
  }
 }

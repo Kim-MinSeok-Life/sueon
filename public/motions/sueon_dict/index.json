@@ -2854,6 +2854,123 @@
     ]
    },
    "checks": {}
+  },
+  "먹다": {
+   "file": "10419.json",
+   "path": "/motions/sueon_dict/10419.json",
+   "label": "국립국어원 한국수어사전 #10419",
+   "inputs": [
+    "먹다",
+    "식사",
+    "식사하다"
+   ],
+   "nikl": [
+    10419
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10419",
+    "gloss": "먹다",
+    "segment_sec": [
+     1.335,
+     2.769
+    ]
+   },
+   "checks": {}
+  },
+  "아름답다": {
+   "file": "10940.json",
+   "path": "/motions/sueon_dict/10940.json",
+   "label": "국립국어원 한국수어사전 #10940",
+   "inputs": [
+    "아름답다"
+   ],
+   "nikl": [
+    10940
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10940",
+    "gloss": "아름답다",
+    "segment_sec": [
+     1.435,
+     3.47
+    ]
+   },
+   "checks": {}
+  },
+  "밤": {
+   "file": "11241.json",
+   "path": "/motions/sueon_dict/11241.json",
+   "label": "국립국어원 한국수어사전 #11241",
+   "inputs": [
+    "밤",
+    "어둡다",
+    "깜깜하다",
+    "캄캄하다"
+   ],
+   "nikl": [
+    11241
+   ],
+   "duration": 3.4034,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11241",
+    "gloss": "밤",
+    "segment_sec": [
+     1.401,
+     2.836
+    ]
+   },
+   "checks": {}
+  },
+  "자다": {
+   "file": "12264.json",
+   "path": "/motions/sueon_dict/12264.json",
+   "label": "국립국어원 한국수어사전 #12264",
+   "inputs": [
+    "자다",
+    "잠"
+   ],
+   "nikl": [
+    12264
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12264",
+    "gloss": "자다",
+    "segment_sec": [
+     1.301,
+     3.036
+    ]
+   },
+   "checks": {}
+  },
+  "싫다": {
+   "file": "11998.json",
+   "path": "/motions/sueon_dict/11998.json",
+   "label": "국립국어원 한국수어사전 #11998",
+   "inputs": [
+    "싫다",
+    "싫어하다"
+   ],
+   "nikl": [
+    11998
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11998",
+    "gloss": "싫다",
+    "segment_sec": [
+     1.401,
+     3.07
+    ]
+   },
+   "checks": {}
   }
  }
 }
