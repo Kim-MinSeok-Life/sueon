@@ -27,6 +27,16 @@ const glossItems = {
 const lex = buildLexicon({ glossItems, dictionary });
 const verify = (text: string, raw: unknown) => verifyCandidate(text, parseCandidate(raw), lex, planSentence(text, lex));
 
+test("LLM 후보에도 날씨 수어 합치기(눈(날씨) + 오다 → 눈 하나)를 규칙 분석과 같이 쓴다", () => {
+  const l = buildLexicon({ glossItems: { "눈": { path: "/m/snow.json" }, "오늘": { path: "/m/today.json" } },
+    dictionary: [...dictionary, { id: 5398, w: [["눈", "날씨"]], c: "자연", d: true, h: "", j: null },
+      { id: 9, w: [["오늘"]], c: "시간", d: true, h: "", j: null }] });
+  const input = "오늘 눈이 와요";
+  const r = verifyCandidate(input, parseCandidate({ glosses: [{ word: "오늘" }, { word: "눈" }, { word: "오다" }] }), l, planSentence(input, l));
+  assert.deepEqual(r.plan.tokens.map((t) => t.lemma), ["오늘", "눈"]);
+  assert.ok(r.notes.some((n) => n.includes("내리는 동작이 들어 있어")));
+});
+
 test("응답 정리: 코드 블록·설명이 섞여도 JSON만 꺼내고, 형식이 틀리면 null", () => {
   const c = parseCandidate('여기 결과입니다\n```json\n{"glosses":[{"word":"택시"},"돈",{"word":"<script>"}],"question":"wh"}\n```');
   assert.deepEqual(c?.glosses.map((g) => g.word), ["택시", "돈"]);

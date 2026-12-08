@@ -275,6 +275,9 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
     const nm = hasMotion(noun.lemma), pm = hasMotion(pred.lemma);
     if (pm && !nm) return pred;
     if (nm && !pm) return noun;
+    // "와요·와서": 사전 표제어 '와'(와·과, 잇는 말)는 문장에서 홀로 쓰는 명사가 아니므로 오다의 활용형으로 본다.
+    // 둘 다 동작이 없을 때 길이로 고르면 '와'가 뽑혀 "눈이 와요"가 '와·과'로 풀렸다
+    if (noun.lemma === "와") return pred;
     return noun.lemma.length > pred.lemma.length - 1 && noun.rest === "" && pred.rest !== "" ? pred : noun;
   }
   return noun ?? pred;
@@ -445,6 +448,21 @@ export function endsWithQuestionEnding(text: string, lex?: Lexicon): boolean {
 // 내리는 동작이 수어 안에 들어 있는 날씨 표제어(국립국어원 사전 번호): 눈(날씨) #5398
 const WEATHER_FALL = new Set([5398]);
 
+/** 날씨 수어 합치기: 눈(날씨, 사전 #5398)은 '손가락을 움직이며 아래로 내린다'까지가 한 수어라
+ *  "눈이 와요/내려요"의 '오다·내리다'를 따로 하면 한국어를 그대로 옮긴 꼴이 된다 → 앞 수어에 포함시키고 뺀다.
+ *  규칙 분석과 LLM 후보 검사가 같이 쓴다. tokens를 바로 고치고, 뺀 말과 이유를 돌려준다 */
+export function mergeWeatherFall(tokens: PlanToken[]): { surface: string; reason: string }[] {
+  const out: { surface: string; reason: string }[] = [];
+  for (let i = tokens.length - 1; i > 0; i--) {
+    const prev = tokens[i - 1], cur = tokens[i];
+    if (WEATHER_FALL.has(prev.sense?.id ?? -1) && (cur.lemma === "오다" || cur.lemma === "내리다")) {
+      out.push({ surface: cur.surface, reason: `'${prev.lemma}' 수어에 내리는 동작이 들어 있어 '${cur.lemma}'를 따로 하지 않음(사전 #${prev.sense!.id})` });
+      tokens.splice(i, 1);
+    }
+  }
+  return out;
+}
+
 export function planSentence(text: string, lex: Lexicon): SignPlan {
   const corrections: Correction[] = [];
   const reasons: string[] = [];
@@ -540,15 +558,10 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
     const word = findMotion(tokens[0].lemma, lex)?.find((m) => m.source === "word" && m.verdict !== "다름" && (!sid || m.senseId === sid));
     if (word) tokens[0].motion = word;
   }
-  // 날씨 수어 합치기: 눈(날씨, 사전 #5398)은 '손가락을 움직이며 아래로 내린다'까지가 한 수어라
-  // "눈이 와요/내려요"의 '오다·내리다'를 따로 하면 한국어를 그대로 옮긴 꼴이 된다 → 앞 수어에 포함시키고 뺀다
-  for (let i = tokens.length - 1; i > 0; i--) {
-    const prev = tokens[i - 1], cur = tokens[i];
-    if (WEATHER_FALL.has(prev.sense?.id ?? -1) && (cur.lemma === "오다" || cur.lemma === "내리다")) {
-      corrections.push({ from: cur.surface, to: "", reason: "aux" });
-      reasons.push(`'${prev.lemma}' 수어에 내리는 동작이 들어 있어 '${cur.lemma}'를 따로 하지 않음(사전 #${prev.sense!.id})`);
-      tokens.splice(i, 1);
-    }
+  // 날씨 수어 합치기(mergeWeatherFall 설명)
+  for (const m of mergeWeatherFall(tokens)) {
+    corrections.push({ from: m.surface, to: "", reason: "aux" });
+    reasons.push(m.reason);
   }
   const order = orderTokens(tokens, negation, lex);
   const wh = tokens.filter((t) => WH_WORDS.has(t.lemma));

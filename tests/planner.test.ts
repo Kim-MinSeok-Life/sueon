@@ -49,6 +49,13 @@ test("동음이의어 '배'를 함께 쓰인 말로 구분한다", () => {
   assert.equal(sense("나는 배가 아프다"), 7847);
 });
 
+test("'와요'는 사전 표제어 '와'(와·과)가 아니라 오다로 읽는다", () => {
+  const lex2 = buildLexicon({ glossItems, dictionary: [...dictionary,
+    { id: 7, w: [["와"], ["과"]], c: "개념", d: true, h: "", j: null },
+    { id: 8, w: [["오다"]], c: "기타", d: true, h: "", j: null }] });
+  assert.deepEqual(planSentence("비가 와요", lex2).tokens.map((t) => t.lemma), ["비", "오다"]);
+});
+
 test("괄호 문맥 단서 '(비가)내리다'를 쓴다", () => {
   const t = planSentence("비가 내려요", lex).tokens.find((x) => x.lemma === "내리다");
   assert.equal(t?.sense?.id, 4);

@@ -14,7 +14,7 @@
  *
  * 공급자별 호출 코드는 서버 전용 파일 llmProviders.ts에 있다. 이 파일은 브라우저·서버·테스트 어디서나 쓴다.
  */
-import { findMotion, isWhWord, numberGloss, orderTokens, predicateStems, resolveToken, senseLabels, sentenceMood, strip, SYNONYMS, type Lexicon, type PlanToken, type SignPlan } from "./planner.ts";
+import { findMotion, isWhWord, mergeWeatherFall, numberGloss, orderTokens, predicateStems, resolveToken, senseLabels, sentenceMood, strip, SYNONYMS, type Lexicon, type PlanToken, type SignPlan } from "./planner.ts";
 
 /** LLM이 돌려줘야 하는 형식(정리 후) */
 export interface LlmCandidate {
@@ -246,6 +246,8 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
     tokens.splice(at, 0, restored);
   }
   if (dropped.length) notes.push(`LLM이 빠뜨린 말을 규칙 결과에서 되살림: ${dropped.join(", ")}`);
+  // 4 날씨 수어 합치기: 규칙 분석과 같은 기준(planner.ts mergeWeatherFall)
+  for (const m of mergeWeatherFall(tokens)) notes.push(m.reason);
 
   // 5 어순 규칙 재적용
   const order = orderTokens(tokens, negation, lex);
