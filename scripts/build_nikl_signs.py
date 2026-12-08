@@ -39,6 +39,14 @@ NO_HEAD_SCALE = {'11077'}
 # 얼굴 접촉 동작에서 손끝을 얼굴 표면에서 띄우는 간격(m, 기본 retarget_vrm.HEAD_CLEARANCE). 서울은 아바타 턱이
 # 가슴 앞면보다 뒤에 있어 손끝을 턱에 붙이면 손이 뒤로 젖혀진다. 0.05면 손이 더 선다
 FACE_GAP = {'5407': 0.05}
+# 핵심 구간(설계서 정방향 단계 3 '구간 자르기'): 사전 영상은 "쉬는 자세 → 수어 → 쉬는 자세"라 단어를 이어 붙일 때
+# 앞뒤 쉬는 자세가 들어가면 단어마다 손을 내렸다 올린다. 손목이 처음·마지막 자세에서 SEG_MOVE_M 넘게 벗어난 구간을
+# 자동으로 찾고(retarget_vrm.active_range) 앞뒤 SEG_PAD_SEC 여유를 둔다. 재생기(MotionPlayer.playRange)는 여러 단어를
+# 이어 재생할 때만 이 구간을 쓰고, 단어 하나만 재생할 때는 처음부터 끝까지 재생한다. 동작(관절 값)은 바꾸지 않는다
+SEG_MOVE_M = 0.08
+SEG_PAD_SEC = 0.15
+# 자동 구간이 틀린 단어는 사람이 사전 영상을 보고 시작·끝(초)을 적어 덮어쓴다. 예: {'5447': (0.6, 3.2)}
+SEG_OVERRIDE: dict[str, tuple[float, float]] = {}
 
 # 글 입력 분석(planner)이 찾는 단어 이름(사전 번호 → 이름들). 같은 이름에 뜻이 둘인 '눈'은 senses.json의 다른 뜻 동작으로 나눈다.
 # 차에서 내리다(6177)는 '눈이 내리다'와 섞이지 않게 글 입력 목록에 넣지 않는다(시나리오 밖 기록용)
@@ -69,11 +77,21 @@ def build_one(vid: str, lm_dir: Path, ref, rest, bf, torso, rest_pose):
     h0 = rv.HEAD_CLEARANCE
     rv.HEAD_CLEARANCE = FACE_GAP.get(vid, h0)
     try:
-        frames, _, stats = rv.retarget(kp, rest, trim=False, body_front=bf, torso=torso, rest_pose=rest_pose,
-                                       forward=WORD_FORWARD.get(vid, 0.05), head=vid not in NO_HEAD_SCALE)
+        frames, (body, left, right), stats = rv.retarget(kp, rest, trim=False, body_front=bf, torso=torso, rest_pose=rest_pose,
+                                                         forward=WORD_FORWARD.get(vid, 0.05), head=vid not in NO_HEAD_SCALE)
     finally:
         rv.HEAD_CLEARANCE = h0
+    fps = stats['fps']
+    if vid in SEG_OVERRIDE:
+        seg = list(SEG_OVERRIDE[vid])
+    else:
+        a, b = rv.active_range(body, left, right, fps, threshold=SEG_MOVE_M, pad_sec=SEG_PAD_SEC)
+        t0 = frames[0]['i']
+        seg = [(frames[a]['i'] - t0) / fps, (frames[b]['i'] - t0) / fps]
+    stats['gloss_segments'] = [[word, round(seg[0], 3), round(seg[1], 3)]]
     clip = rv.build_clip(kp, frames, stats, word)
+    clip['retarget']['gloss'] = word
+    clip['retarget']['segment_auto'] = vid not in SEG_OVERRIDE
     clip['motion_id'] = f'NIKL-{vid}'
     clip['label'] = f'{word} · 국립국어원 한국수어사전 {vid} (정확도 미검증)'
     clip['source'] = (f'국립국어원 한국수어사전 영상 {vid}({DICT_DATE} 확인)의 MediaPipe 좌표 → scripts/nikl_to_lift.py'
@@ -101,7 +119,7 @@ def write_indexes(out: Path):
              'items': {WORDS[vid]: {'file': f'{vid}.json', 'path': path(vid), 'label': f'국립국어원 한국수어사전 #{vid}', 'inputs': LEMMAS.get(vid, [WORDS[vid]]),
                         'nikl': [int(vid)], 'duration': c['duration'],
                         'source': {'dataset': '국립국어원 한국수어사전', 'take': f'NIKL{vid}', 'gloss': WORDS[vid],
-                                   'segment_sec': [0, c['duration']]},
+                                   'segment_sec': c['retarget'].get('gloss_segments', [[None, 0, c['duration']]])[0][1:]},
                         'checks': {}} for vid, c in clips.items()}}
     for name, obj in (('gloss_index.json', {'format': 'sueon-gloss-index/v1', 'items': items}),
                       ('senses.json', senses), ('index.json', index)):

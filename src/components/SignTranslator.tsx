@@ -66,7 +66,9 @@ function signLabel(lex: Lexicon | null, lemma: string, senseId?: number | null) 
   const heads = entry.w.map(([h]) => h).filter((h, i, a) => a.indexOf(h) === i);
   return heads.length > 1 && heads.includes(lemma) ? heads.slice(0, 2).join("·") : lemma;
 }
-const tokenLabel = (lex: Lexicon | null, t: PlanToken) => signLabel(lex, t.lemma, t.motion?.senseId ?? t.sense?.id);
+// 수어온사전 동작이 있는 단어는 대조 화면(/dict)과 같은 이름(예: 눈(신체))을 먼저 쓴다
+const tokenLabel = (lex: Lexicon | null, t: PlanToken, dictNames?: Map<string, string>) =>
+  (t.motion?.path && dictNames?.get(t.motion.path)) || signLabel(lex, t.lemma, t.motion?.senseId ?? t.sense?.id);
 // 시나리오 검증 항목 이름(scenarios.json의 verification 키)을 화면용으로
 const CHECK_LABEL: Record<string, string> = { words: "단어(국립국어원 사전 대조)", grammar: "문법(「한국수어 문법」)" };
 // 비교할 국립국어원 사전 번호: 동작에 확인된 뜻 번호가 있으면 그것, 없으면 분석기가 고른 뜻
@@ -165,10 +167,18 @@ export default function SignTranslator() {
 
   const dataPaths = signLang.data;
   const [motionsMissing, setMotionsMissing] = useState(false);
+  // 동작 파일 경로 → 수어온사전 단어 이름(동작 목록 폴더의 index.json)
+  const [dictNames, setDictNames] = useState<Map<string, string>>(() => new Map());
   useEffect(() => {
     if (!dataPaths) return;
     let alive = true;
     const get = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (SHOW_SAMPLES && dataPaths.glossIndex) {
+      void get(dataPaths.glossIndex.replace(/[^/]+$/, "index.json")).then((idx: { items?: Record<string, { path?: string }> } | null) => {
+        if (!alive || !idx?.items) return;
+        setDictNames(new Map(Object.entries(idx.items).filter(([, v]) => v.path).map(([name, v]) => [v.path as string, name])));
+      });
+    }
     // 운영 모드에서는 동작·시나리오 경로가 차단되어 사전 분석만 동작한다.
     // 사전·동작 경로는 고른 수어 종류(국가 키)에서 가져온다. 동작 목록 경로가 없으면 부르지 않는다
     void Promise.all([
@@ -502,7 +512,7 @@ export default function SignTranslator() {
             {plan.source === "llm" ? `분석: LLM 후보(${llm.provider}) + 규칙·사전 검증` : "분석: 규칙 기반"}
           </p>}
           {!scenarioHit && <ul className="segments">{plan.order.map((t, i) => <li className={`seg seg-${t.status === "playable" ? "test" : t.status === "unknown" ? "bad" : "pending"}`} key={`${t.lemma}-${i}`}>
-            <span className="seg-word">{tokenLabel(lexicon, t)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "동작 없음"}</span>
+            <span className="seg-word">{tokenLabel(lexicon, t, dictNames)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "동작 없음"}</span>
             {detail && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
             {detail && dictId(t) ? <a className="seg-dict" href={`https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${dictId(t)}&top_category=CTE`} target="_blank" rel="noreferrer">국립국어원 사전 #{dictId(t)} 영상 보기 ↗</a> : null}
           </li>)}

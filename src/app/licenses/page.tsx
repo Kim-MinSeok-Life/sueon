@@ -45,7 +45,7 @@ const OTHERS: Item[] = [
   { name: "3D 아바타 (VRM1_Constraint_Twist_Sample)", version: "2022", use: "수어를 보여 주는 아바타. 파일 이름만 avatar.vrm으로 바꿈", license: "VRM Public License 1.0 · (c) 2022 pixiv Inc.", url: "https://vrm.dev/licenses/1.0/" },
 ];
 
-const pre: React.CSSProperties = { whiteSpace: "pre-wrap", fontSize: 12, lineHeight: 1.5, background: "#f6f7f8", border: "1px solid #e3e6e8", borderRadius: 8, padding: 12, maxHeight: 320, overflow: "auto" };
+const pre: React.CSSProperties = { whiteSpace: "pre-wrap", fontSize: 12, lineHeight: 1.5, background: "var(--surface)", color: "var(--ink)", border: "1px solid var(--line)", borderRadius: 8, padding: 12, maxHeight: 320, overflow: "auto" };
 const cell: React.CSSProperties = { borderBottom: "1px solid #e3e6e8", padding: "8px 6px", textAlign: "left", verticalAlign: "top", fontSize: 14 };
 
 function Table({ items }: { items: Item[] }) {
