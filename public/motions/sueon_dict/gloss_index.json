@@ -540,6 +540,66 @@
    "id": "9636",
    "path": "/motions/sueon_dict/9636.json",
    "duration": 3.9206
+  },
+  "보청기": {
+   "id": "14436",
+   "path": "/motions/sueon_dict/14436.json",
+   "duration": 4.4667
+  },
+  "통역사": {
+   "id": "4185",
+   "path": "/motions/sueon_dict/4185.json",
+   "duration": 3.6036
+  },
+  "붕대": {
+   "id": "6197",
+   "path": "/motions/sueon_dict/6197.json",
+   "duration": 3.3033
+  },
+  "우유": {
+   "id": "9694",
+   "path": "/motions/sueon_dict/9694.json",
+   "duration": 3.3367
+  },
+  "콜라": {
+   "id": "7273",
+   "path": "/motions/sueon_dict/7273.json",
+   "duration": 3.3367
+  },
+  "강아지": {
+   "id": "3743",
+   "path": "/motions/sueon_dict/3743.json",
+   "duration": 3.9706
+  },
+  "하늘": {
+   "id": "12293",
+   "path": "/motions/sueon_dict/12293.json",
+   "duration": 4.1041
+  },
+  "평일": {
+   "id": "483",
+   "path": "/motions/sueon_dict/483.json",
+   "duration": 4.1542
+  },
+  "축하": {
+   "id": "9038",
+   "path": "/motions/sueon_dict/9038.json",
+   "duration": 3.637
+  },
+  "축하하다": {
+   "id": "9038",
+   "path": "/motions/sueon_dict/9038.json",
+   "duration": 3.637
+  },
+  "경비실": {
+   "id": "10315",
+   "path": "/motions/sueon_dict/10315.json",
+   "duration": 5.005
+  },
+  "여행사": {
+   "id": "3206",
+   "path": "/motions/sueon_dict/3206.json",
+   "duration": 3.6537
   }
  }
 }

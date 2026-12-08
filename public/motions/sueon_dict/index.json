@@ -1812,6 +1812,249 @@
     ]
    },
    "checks": {}
+  },
+  "보청기": {
+   "file": "14436.json",
+   "path": "/motions/sueon_dict/14436.json",
+   "label": "국립국어원 한국수어사전 #14436",
+   "inputs": [
+    "보청기"
+   ],
+   "nikl": [
+    14436
+   ],
+   "duration": 4.4667,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL14436",
+    "gloss": "보청기",
+    "segment_sec": [
+     0.967,
+     3.683
+    ]
+   },
+   "checks": {}
+  },
+  "통역사": {
+   "file": "4185.json",
+   "path": "/motions/sueon_dict/4185.json",
+   "label": "국립국어원 한국수어사전 #4185",
+   "inputs": [
+    "통역사"
+   ],
+   "nikl": [
+    4185
+   ],
+   "duration": 3.6036,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL4185",
+    "gloss": "통역사",
+    "segment_sec": [
+     1.301,
+     3.086
+    ]
+   },
+   "checks": {}
+  },
+  "붕대": {
+   "file": "6197.json",
+   "path": "/motions/sueon_dict/6197.json",
+   "label": "국립국어원 한국수어사전 #6197",
+   "inputs": [
+    "붕대"
+   ],
+   "nikl": [
+    6197
+   ],
+   "duration": 3.3033,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6197",
+    "gloss": "붕대",
+    "segment_sec": [
+     1.385,
+     2.719
+    ]
+   },
+   "checks": {}
+  },
+  "우유": {
+   "file": "9694.json",
+   "path": "/motions/sueon_dict/9694.json",
+   "label": "국립국어원 한국수어사전 #9694",
+   "inputs": [
+    "우유"
+   ],
+   "nikl": [
+    9694
+   ],
+   "duration": 3.3367,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9694",
+    "gloss": "우유",
+    "segment_sec": [
+     1.268,
+     2.469
+    ]
+   },
+   "checks": {}
+  },
+  "콜라": {
+   "file": "7273.json",
+   "path": "/motions/sueon_dict/7273.json",
+   "label": "국립국어원 한국수어사전 #7273",
+   "inputs": [
+    "콜라"
+   ],
+   "nikl": [
+    7273
+   ],
+   "duration": 3.3367,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL7273",
+    "gloss": "콜라",
+    "segment_sec": [
+     1.285,
+     2.619
+    ]
+   },
+   "checks": {}
+  },
+  "강아지": {
+   "file": "3743.json",
+   "path": "/motions/sueon_dict/3743.json",
+   "label": "국립국어원 한국수어사전 #3743",
+   "inputs": [
+    "강아지"
+   ],
+   "nikl": [
+    3743
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL3743",
+    "gloss": "강아지",
+    "segment_sec": [
+     1.602,
+     3.27
+    ]
+   },
+   "checks": {}
+  },
+  "하늘": {
+   "file": "12293.json",
+   "path": "/motions/sueon_dict/12293.json",
+   "label": "국립국어원 한국수어사전 #12293",
+   "inputs": [
+    "하늘"
+   ],
+   "nikl": [
+    12293
+   ],
+   "duration": 4.1041,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12293",
+    "gloss": "하늘",
+    "segment_sec": [
+     1.502,
+     3.27
+    ]
+   },
+   "checks": {}
+  },
+  "평일": {
+   "file": "483.json",
+   "path": "/motions/sueon_dict/483.json",
+   "label": "국립국어원 한국수어사전 #483",
+   "inputs": [
+    "평일"
+   ],
+   "nikl": [
+    483
+   ],
+   "duration": 4.1542,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL483",
+    "gloss": "평일",
+    "segment_sec": [
+     1.201,
+     3.086
+    ]
+   },
+   "checks": {}
+  },
+  "축하": {
+   "file": "9038.json",
+   "path": "/motions/sueon_dict/9038.json",
+   "label": "국립국어원 한국수어사전 #9038",
+   "inputs": [
+    "축하",
+    "축하하다"
+   ],
+   "nikl": [
+    9038
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9038",
+    "gloss": "축하",
+    "segment_sec": [
+     1.301,
+     2.636
+    ]
+   },
+   "checks": {}
+  },
+  "경비실": {
+   "file": "10315.json",
+   "path": "/motions/sueon_dict/10315.json",
+   "label": "국립국어원 한국수어사전 #10315",
+   "inputs": [
+    "경비실"
+   ],
+   "nikl": [
+    10315
+   ],
+   "duration": 5.005,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10315",
+    "gloss": "경비실",
+    "segment_sec": [
+     1.335,
+     4.404
+    ]
+   },
+   "checks": {}
+  },
+  "여행사": {
+   "file": "3206.json",
+   "path": "/motions/sueon_dict/3206.json",
+   "label": "국립국어원 한국수어사전 #3206",
+   "inputs": [
+    "여행사"
+   ],
+   "nikl": [
+    3206
+   ],
+   "duration": 3.6537,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL3206",
+    "gloss": "여행사",
+    "segment_sec": [
+     1.451,
+     3.17
+    ]
+   },
+   "checks": {}
   }
  }
 }
