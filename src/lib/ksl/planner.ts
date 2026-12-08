@@ -621,7 +621,8 @@ export function resolveToken(surface: string, p: { lemma: string; kind: PlanToke
     // 단, 단어 하나만 입력해 문맥이 전혀 없으면 기본값을 쓰지 않고 확인을 요청한다("배" 단독)
     // 예외: 문맥이 전혀 없어도, 보유 동작이 표준 사전과 '일치'로 확인된 뜻이면 그 뜻을 쓴다
     //   ("맞아요" 단독 → 사실·맞다 #11077. 대답으로 쓰는 뜻이고 검증된 동작이 있음. '애매'·'다름' 동작은 해당 없음)
-    const verifiedAlone = context.length === 0 && motion?.verdict === "일치";
+    // 수어온사전 동작은 만들 때 국립국어원 사전 번호(뜻)를 정해 두었으므로, 단어 하나만 넣어도 그 뜻으로 재생한다('애매' 판정은 제외)
+    const verifiedAlone = context.length === 0 && (motion?.verdict === "일치" || (!!motion?.senseId && motion.verdict !== "애매"));
     const fallback = !s.cued && (context.length > 0 || verifiedAlone) && motion?.senseId ? lex.senses.get(lemma)?.find((e) => e.id === motion!.senseId) : undefined;
     t.sense = fallback ? { id: fallback.id, category: fallback.c, handshape: fallback.h, reason: context.length ? "보유 동작의 의미(문맥 단서 없음)" : "문맥 없음: 표준 대조 '일치' 동작의 뜻" } : s.sense;
     t.alternatives = s.alternatives?.filter((a) => a.id !== t.sense!.id);

@@ -127,6 +127,17 @@ test("실제 사전으로 '눈' 구분: 사이에 '많이'가 있어도 아프�
   assert.equal(sense("눈이 많이 와요"), 5398);
 });
 
+test("수어온사전 단어는 하나만 넣어도 동작의 사전 번호 뜻으로 재생한다(반대·맞다)", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../public/motions/sueon_dict/${p}`, import.meta.url), "utf8"));
+  const rl = buildLexicon({ glossItems: read("gloss_index.json").items, dictionary: real, motionSenses: read("senses.json") });
+  for (const [w, id] of [["반대", 7790], ["맞다", 11077]] as const) {
+    const t = planSentence(w, rl).tokens[0];
+    assert.equal(t.status, "playable");
+    assert.equal(t.sense?.id, id);
+  }
+});
+
 test("받침을 붙인 어간(갈) 뒤에 '아'로 시작하는 말이 오면 가다로 읽지 않는다", { skip: !existsSync(DICT) }, () => {
   const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
   const rl = buildLexicon({ glossItems: { "가다": { path: "/m/go.json" } }, dictionary: real });
