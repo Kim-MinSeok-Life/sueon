@@ -435,6 +435,71 @@
    "id": "6970",
    "path": "/motions/sueon_dict/6970.json",
    "duration": 3.1698
+  },
+  "다음": {
+   "id": "7277",
+   "path": "/motions/sueon_dict/7277.json",
+   "duration": 3.5369
+  },
+  "시청": {
+   "id": "7254",
+   "path": "/motions/sueon_dict/7254.json",
+   "duration": 3.9873
+  },
+  "백화점": {
+   "id": "6146",
+   "path": "/motions/sueon_dict/6146.json",
+   "duration": 3.637
+  },
+  "카페": {
+   "id": "15759",
+   "path": "/motions/sueon_dict/15759.json",
+   "duration": 3.4333
+  },
+  "보건소": {
+   "id": "3787",
+   "path": "/motions/sueon_dict/3787.json",
+   "duration": 5.0884
+  },
+  "신고": {
+   "id": "6044",
+   "path": "/motions/sueon_dict/6044.json",
+   "duration": 4.4711
+  },
+  "신고하다": {
+   "id": "6044",
+   "path": "/motions/sueon_dict/6044.json",
+   "duration": 4.4711
+  },
+  "커피": {
+   "id": "8198",
+   "path": "/motions/sueon_dict/8198.json",
+   "duration": 3.9706
+  },
+  "시계": {
+   "id": "12027",
+   "path": "/motions/sueon_dict/12027.json",
+   "duration": 5.25
+  },
+  "아파트": {
+   "id": "11964",
+   "path": "/motions/sueon_dict/11964.json",
+   "duration": 3.9873
+  },
+  "힘들다": {
+   "id": "4178",
+   "path": "/motions/sueon_dict/4178.json",
+   "duration": 3.6036
+  },
+  "춥다": {
+   "id": "9670",
+   "path": "/motions/sueon_dict/9670.json",
+   "duration": 3.4368
+  },
+  "받다": {
+   "id": "23875",
+   "path": "/motions/sueon_dict/23875.json",
+   "duration": 2.7528
   }
  }
 }

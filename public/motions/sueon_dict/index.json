@@ -1371,6 +1371,271 @@
     ]
    },
    "checks": {}
+  },
+  "다음": {
+   "file": "7277.json",
+   "path": "/motions/sueon_dict/7277.json",
+   "label": "국립국어원 한국수어사전 #7277",
+   "inputs": [
+    "다음"
+   ],
+   "nikl": [
+    7277
+   ],
+   "duration": 3.5369,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL7277",
+    "gloss": "다음",
+    "segment_sec": [
+     1.468,
+     2.703
+    ]
+   },
+   "checks": {}
+  },
+  "시청": {
+   "file": "7254.json",
+   "path": "/motions/sueon_dict/7254.json",
+   "label": "국립국어원 한국수어사전 #7254",
+   "inputs": [
+    "시청"
+   ],
+   "nikl": [
+    7254
+   ],
+   "duration": 3.9873,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL7254",
+    "gloss": "시청",
+    "segment_sec": [
+     1.368,
+     2.736
+    ]
+   },
+   "checks": {}
+  },
+  "백화점": {
+   "file": "6146.json",
+   "path": "/motions/sueon_dict/6146.json",
+   "label": "국립국어원 한국수어사전 #6146",
+   "inputs": [
+    "백화점"
+   ],
+   "nikl": [
+    6146
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6146",
+    "gloss": "백화점",
+    "segment_sec": [
+     1.535,
+     2.936
+    ]
+   },
+   "checks": {}
+  },
+  "카페": {
+   "file": "15759.json",
+   "path": "/motions/sueon_dict/15759.json",
+   "label": "국립국어원 한국수어사전 #15759",
+   "inputs": [
+    "카페"
+   ],
+   "nikl": [
+    15759
+   ],
+   "duration": 3.4333,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL15759",
+    "gloss": "카페",
+    "segment_sec": [
+     0.983,
+     2.817
+    ]
+   },
+   "checks": {}
+  },
+  "보건소": {
+   "file": "3787.json",
+   "path": "/motions/sueon_dict/3787.json",
+   "label": "국립국어원 한국수어사전 #3787",
+   "inputs": [
+    "보건소"
+   ],
+   "nikl": [
+    3787
+   ],
+   "duration": 5.0884,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL3787",
+    "gloss": "보건소",
+    "segment_sec": [
+     1.618,
+     4.438
+    ]
+   },
+   "checks": {}
+  },
+  "신고": {
+   "file": "6044.json",
+   "path": "/motions/sueon_dict/6044.json",
+   "label": "국립국어원 한국수어사전 #6044",
+   "inputs": [
+    "신고",
+    "신고하다"
+   ],
+   "nikl": [
+    6044
+   ],
+   "duration": 4.4711,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6044",
+    "gloss": "신고",
+    "segment_sec": [
+     2.352,
+     3.937
+    ]
+   },
+   "checks": {}
+  },
+  "커피": {
+   "file": "8198.json",
+   "path": "/motions/sueon_dict/8198.json",
+   "label": "국립국어원 한국수어사전 #8198",
+   "inputs": [
+    "커피"
+   ],
+   "nikl": [
+    8198
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL8198",
+    "gloss": "커피",
+    "segment_sec": [
+     1.435,
+     3.003
+    ]
+   },
+   "checks": {}
+  },
+  "시계": {
+   "file": "12027.json",
+   "path": "/motions/sueon_dict/12027.json",
+   "label": "국립국어원 한국수어사전 #12027",
+   "inputs": [
+    "시계"
+   ],
+   "nikl": [
+    12027
+   ],
+   "duration": 5.25,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12027",
+    "gloss": "시계",
+    "segment_sec": [
+     1.125,
+     3.375
+    ]
+   },
+   "checks": {}
+  },
+  "아파트": {
+   "file": "11964.json",
+   "path": "/motions/sueon_dict/11964.json",
+   "label": "국립국어원 한국수어사전 #11964",
+   "inputs": [
+    "아파트"
+   ],
+   "nikl": [
+    11964
+   ],
+   "duration": 3.9873,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11964",
+    "gloss": "아파트",
+    "segment_sec": [
+     1.251,
+     2.653
+    ]
+   },
+   "checks": {}
+  },
+  "힘들다": {
+   "file": "4178.json",
+   "path": "/motions/sueon_dict/4178.json",
+   "label": "국립국어원 한국수어사전 #4178",
+   "inputs": [
+    "힘들다"
+   ],
+   "nikl": [
+    4178
+   ],
+   "duration": 3.6036,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL4178",
+    "gloss": "힘들다",
+    "segment_sec": [
+     1.435,
+     2.736
+    ]
+   },
+   "checks": {}
+  },
+  "춥다": {
+   "file": "9670.json",
+   "path": "/motions/sueon_dict/9670.json",
+   "label": "국립국어원 한국수어사전 #9670",
+   "inputs": [
+    "춥다"
+   ],
+   "nikl": [
+    9670
+   ],
+   "duration": 3.4368,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9670",
+    "gloss": "춥다",
+    "segment_sec": [
+     1.335,
+     2.736
+    ]
+   },
+   "checks": {}
+  },
+  "받다": {
+   "file": "23875.json",
+   "path": "/motions/sueon_dict/23875.json",
+   "label": "국립국어원 한국수어사전 #23875",
+   "inputs": [
+    "받다"
+   ],
+   "nikl": [
+    23875
+   ],
+   "duration": 2.7528,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL23875",
+    "gloss": "받다",
+    "segment_sec": [
+     0.951,
+     2.135
+    ]
+   },
+   "checks": {}
   }
  }
 }
