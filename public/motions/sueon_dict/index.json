@@ -1636,6 +1636,182 @@
     ]
    },
    "checks": {}
+  },
+  "신용카드": {
+   "file": "12052.json",
+   "path": "/motions/sueon_dict/12052.json",
+   "label": "국립국어원 한국수어사전 #12052",
+   "inputs": [
+    "신용카드"
+   ],
+   "nikl": [
+    12052
+   ],
+   "duration": 3.1198,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12052",
+    "gloss": "신용카드",
+    "segment_sec": [
+     1.285,
+     2.636
+    ]
+   },
+   "checks": {}
+  },
+  "급행": {
+   "file": "6670.json",
+   "path": "/motions/sueon_dict/6670.json",
+   "label": "국립국어원 한국수어사전 #6670",
+   "inputs": [
+    "급행"
+   ],
+   "nikl": [
+    6670
+   ],
+   "duration": 3.003,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6670",
+    "gloss": "급행",
+    "segment_sec": [
+     0.968,
+     1.902
+    ]
+   },
+   "checks": {}
+  },
+  "마스크": {
+   "file": "10979.json",
+   "path": "/motions/sueon_dict/10979.json",
+   "label": "국립국어원 한국수어사전 #10979",
+   "inputs": [
+    "마스크"
+   ],
+   "nikl": [
+    10979
+   ],
+   "duration": 4.1708,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10979",
+    "gloss": "마스크",
+    "segment_sec": [
+     1.051,
+     3.62
+    ]
+   },
+   "checks": {}
+  },
+  "수어": {
+   "file": "11290.json",
+   "path": "/motions/sueon_dict/11290.json",
+   "label": "국립국어원 한국수어사전 #11290",
+   "inputs": [
+    "수어"
+   ],
+   "nikl": [
+    11290
+   ],
+   "duration": 2.8362,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11290",
+    "gloss": "수어",
+    "segment_sec": [
+     1.185,
+     2.035
+    ]
+   },
+   "checks": {}
+  },
+  "농인": {
+   "file": "11016.json",
+   "path": "/motions/sueon_dict/11016.json",
+   "label": "국립국어원 한국수어사전 #11016",
+   "inputs": [
+    "농인"
+   ],
+   "nikl": [
+    11016
+   ],
+   "duration": 3.5035,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11016",
+    "gloss": "농인",
+    "segment_sec": [
+     1.235,
+     2.436
+    ]
+   },
+   "checks": {}
+  },
+  "실수": {
+   "file": "8355.json",
+   "path": "/motions/sueon_dict/8355.json",
+   "label": "국립국어원 한국수어사전 #8355",
+   "inputs": [
+    "실수"
+   ],
+   "nikl": [
+    8355
+   ],
+   "duration": 3.9873,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL8355",
+    "gloss": "실수",
+    "segment_sec": [
+     1.401,
+     3.003
+    ]
+   },
+   "checks": {}
+  },
+  "원하다": {
+   "file": "48.json",
+   "path": "/motions/sueon_dict/48.json",
+   "label": "국립국어원 한국수어사전 #48",
+   "inputs": [
+    "원하다"
+   ],
+   "nikl": [
+    48
+   ],
+   "duration": 3.5702,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL48",
+    "gloss": "원하다",
+    "segment_sec": [
+     1.268,
+     2.803
+    ]
+   },
+   "checks": {}
+  },
+  "체온": {
+   "file": "9636.json",
+   "path": "/motions/sueon_dict/9636.json",
+   "label": "국립국어원 한국수어사전 #9636",
+   "inputs": [
+    "체온"
+   ],
+   "nikl": [
+    9636
+   ],
+   "duration": 3.9206,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9636",
+    "gloss": "체온",
+    "segment_sec": [
+     1.351,
+     3.036
+    ]
+   },
+   "checks": {}
   }
  }
 }

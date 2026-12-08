@@ -500,6 +500,46 @@
    "id": "23875",
    "path": "/motions/sueon_dict/23875.json",
    "duration": 2.7528
+  },
+  "신용카드": {
+   "id": "12052",
+   "path": "/motions/sueon_dict/12052.json",
+   "duration": 3.1198
+  },
+  "급행": {
+   "id": "6670",
+   "path": "/motions/sueon_dict/6670.json",
+   "duration": 3.003
+  },
+  "마스크": {
+   "id": "10979",
+   "path": "/motions/sueon_dict/10979.json",
+   "duration": 4.1708
+  },
+  "수어": {
+   "id": "11290",
+   "path": "/motions/sueon_dict/11290.json",
+   "duration": 2.8362
+  },
+  "농인": {
+   "id": "11016",
+   "path": "/motions/sueon_dict/11016.json",
+   "duration": 3.5035
+  },
+  "실수": {
+   "id": "8355",
+   "path": "/motions/sueon_dict/8355.json",
+   "duration": 3.9873
+  },
+  "원하다": {
+   "id": "48",
+   "path": "/motions/sueon_dict/48.json",
+   "duration": 3.5702
+  },
+  "체온": {
+   "id": "9636",
+   "path": "/motions/sueon_dict/9636.json",
+   "duration": 3.9206
   }
  }
 }
