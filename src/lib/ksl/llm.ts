@@ -213,7 +213,10 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
   // 부정은 규칙과 같은 방식(동사 뒤 부정 수어 하나)으로 통일한다
   // ("못 타요"를 LLM이 타다·못하다로 주면 부정이 두 번 나오던 문제, 11/5 정확도 측정에서 발견)
   const NEG_MARKERS = new Set(["아니다", "않다", "못하다"]);
-  const negation = cand.negation || rule.negation || kept.some((g) => g.word === "않다" || g.word === "못하다");
+  // LLM의 negation 표시는 입력에 부정하는 말(안·못·않)이 실제로 있을 때만 받는다
+  // ("아니요, 몰라요": 고개 젓기와 '모르다'로 이미 부정인데 LLM이 negation을 붙여 '아니다'가 하나 더 나왔음)
+  const candNeg = cand.negation && /(^|\s)(안|못)\s|않|못하|못해/.test(input);
+  const negation = candNeg || rule.negation || kept.some((g) => g.word === "않다" || g.word === "못하다");
   const content = kept.filter((g, i) => !(negation && NEG_MARKERS.has(g.word))
     // "충전하세요"를 충전·하다로 쪼갠 경우: 명사 바로 뒤의 하다·되다는 말씨일 뿐이라 뺀다(11/5 실측)
     && !((g.word === "하다" || g.word === "되다") && i > 0 && lex.nouns.has(kept[i - 1].word)));
@@ -249,8 +252,12 @@ export function verifyCandidate(input: string, cand: LlmCandidate | null, lex: L
 
   // 3 누락 검사: 규칙이 찾은 동작 있는 단어를 빼먹었는가
   const llmSet = new Set(tokens.map((t) => t.lemma));
+  // 이름은 달라도 같은 수어(사전 뜻 번호나 동작 파일이 같음)를 LLM이 이미 넣었으면 빠뜨린 것이 아니다
+  // ("친구를 도와요": 규칙 돕다·LLM 도와주다 = 사전 #5447, "서울역": 규칙 기차역·LLM 역 = #2760. 되살리면 같은 수어가 두 번 나왔음)
+  const covered = (r: PlanToken) => llmSet.has(r.lemma) || tokens.some((t) =>
+    (!!r.sense && t.sense?.id === r.sense.id) || (!!r.motion && t.motion?.path === r.motion.path));
   const rulePlayable = rule.tokens.filter((t) => t.status === "playable").map((t) => t.lemma);
-  const dropped = rulePlayable.filter((l) => !llmSet.has(l));
+  const dropped = rule.tokens.filter((t) => t.status === "playable" && !covered(t)).map((t) => t.lemma);
   if (dropped.length * 2 > rulePlayable.length && rulePlayable.length >= 2) {
     notes.push(`규칙 분석에는 있는데 LLM이 뺀 말: ${dropped.join(", ")}`);
     return reject("규칙이 찾은 단어를 절반 넘게 뺌", notes);

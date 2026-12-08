@@ -107,6 +107,11 @@ export function predicateStems(lemma: string): string[] {
     if (jong === "ㅂ") { const d = dropJong(S); if (d) forms.push(d + (S === "돕" || S === "곱" ? "와" : "워"), d + "우"); }
     if (jong === "ㄷ") { const d = dropJong(S); const l = d && addJong(d, "ㄹ"); if (l) forms.push(l + (bright ? "아" : "어"), l); }
     if (jong === "ㅅ") { const d = dropJong(S); if (d) forms.push(d + (bright ? "아" : "어")); }
+    // ㅎ 불규칙: 빨갛다→빨개·빨간, 하얗다→하얘. 좋다·놓다·넣다·낳다·닿다·쌓다는 규칙 활용(좋아)
+    if (jong === "ㅎ" && !/(좋|놓|넣|낳|닿|쌓)$/.test(S)) {
+      const d = dropJong(S);
+      if (d) forms.push(setJung(d, v === "ㅑ" ? "ㅒ" : "ㅐ"), addJong(d, "ㄴ"), addJong(d, "ㄹ"));
+    }
     if (jong === "ㄹ") { const d = dropJong(S); if (d) { forms.push(d); for (const j of ["ㄴ", "ㅂ"]) forms.push(addJong(d, j)); } }
   }
   for (const f of forms) {
@@ -340,7 +345,9 @@ function parseFuzzy(tok: string, lex: Lexicon): Parsed | null {
 const CATEGORY_CUES: [RegExp, string[]][] = [
   [/교통/, ["타다", "내리다", "차내리다", "갈아타다", "가다", "오다", "운전", "항구", "바다", "섬", "여행", "출발", "도착", "버스", "지하철", "택시", "기차", "곳", "역"]],
   [/식생활|과일|음식/, ["먹다", "맛있다", "맛없다", "사다", "깎다", "달다", "시다", "과일", "마시다", "요리", "맛", "디저트"]],
-  [/신체/, ["아프다", "고프다", "부르다", "다치다", "병원", "약", "통증", "배부르다", "배고프다", "수술", "위쪼이다", "감다", "뜨다", "깜빡이다", "가렵다", "충혈", "안경"]],
+  [/신체/, ["아프다", "고프다", "부르다", "다치다", "병원", "약", "통증", "배부르다", "배고프다", "수술", "위쪼이다", "감다", "뜨다", "깜빡이다", "가렵다", "충혈", "안경",
+    // 눈·얼굴 색이 변한 상태("눈이 빨개요", "얼굴이 붓다")
+    "빨갛다", "붓다", "부시다", "따갑다"]],
   // '많이'는 아무 말이나 꾸미므로 날씨 단서로 쓰지 않는다("눈이 많이 아파요"가 날씨로 가던 문제)
   [/날씨/, ["오다", "내리다", "쌓이다", "춥다", "겨울", "녹다", "하얗다", "그치다", "펑펑"]],
   [/개념 > 수/, ["두", "세", "몇", "숫자", "곱하다", "많다"]],
@@ -361,6 +368,9 @@ const LEMMA_CUES: Record<string, { id: number; cues: string[]; label?: string }[
   ],
 };
 
+/** 사전 뜻 번호 → 문장에 있어야 그 뜻으로 볼 수 있는 말(국립국어원 사전의 뜻풀이 문맥) */
+const SENSE_REQUIRES: Record<number, string[]> = { 8317: ["모자"], 8316: ["맛", "약", "커피", "음식", "먹다", "마시다"] };
+
 /** 분류로 갈리지 않는 말의 뜻 이름(예: 시간 → 걸리는 길이 #24028 / 정해진 시각 #11301). LLM 뜻 힌트 확인용 */
 export function senseLabels(lemma: string): { id: number; label: string }[] {
   return (LEMMA_CUES[lemma] ?? []).filter((r) => r.label).map((r) => ({ id: r.id, label: r.label! }));
@@ -380,8 +390,12 @@ export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon,
       const cue = ctx.replace(/(의|이|가|을|를|은|는)$/, "");
       if (context.some((c) => c === cue || c.startsWith(cue))) { score += 3; reasons.push(`문맥 '${cue}'`); }
     }
+    // 사전이 목적어를 정해 둔 뜻(쓰다 #8317 = '모자를' 쓰다)은 그 말이 없으면 분류 단서를 주지 않는다
+    // ("안경을 썼어요"가 '안경'(신체 단서) 때문에 모자를 쓰다로 가던 문제. 사전에 '안경을 쓰다' 뜻은 없음)
+    const required = SENSE_REQUIRES[e.id];
+    const blocked = !!required && !context.some((c) => required.includes(c));
     for (const [re, cues] of CATEGORY_CUES) {
-      if (!re.test(e.c)) continue;
+      if (blocked || !re.test(e.c)) continue;
       const hit = context.find((c) => cues.includes(c));
       if (hit) { score += 2; reasons.push(`'${hit}'와 함께 쓰임`); }
     }
@@ -391,7 +405,9 @@ export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon,
       const hits = context.filter((c) => rule.cues.includes(c));
       if (hits.length) { score += 3 + (hits.length - 1) * 0.5; reasons.push(`'${hits.join("·")}'와 함께 쓰임${rule.label ? `(${rule.label})` : ""}`); }
     }
-    if (strip(e.w[0][0]) === lemma) score += 0.3;
+    if (strip(e.w[0][0]) === lemma && !blocked) score += 0.3;
+    // 정해진 목적어가 없는 뜻은 단서가 없을 때 다른 뜻보다 뒤로
+    if (blocked) score -= 1;
     // 대화 상황은 주로 교통·길 안내 영역: 단서가 없을 때만 영역 뜻을 약하게 우선
     if (domain?.test(e.c)) score += 1;
     return { e, score, reasons };

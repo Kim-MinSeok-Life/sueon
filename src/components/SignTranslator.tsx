@@ -13,6 +13,7 @@ import { parseCandidate, ruleIsConfident, verifyCandidate } from "@/lib/ksl/llm"
 import { getSignLanguage, loadSignLanguageChoice, saveSignLanguageChoice, type SignLanguageCode } from "@/lib/signLanguages";
 import LanguagePicker from "./LanguagePicker";
 import { matchScenarioLine, type ScenarioLine, type ScenarioSet } from "@/lib/scenarios";
+import { asksWithWhWord, collapseRepeats, punctuateSpeech } from "@/lib/ksl/speechText";
 
 const AvatarStage = dynamic(() => import("./AvatarStage"), { ssr: false });
 // 카메라 수어 인식은 버튼을 눌렀을 때만 불러온다(MediaPipe 용량이 커서 첫 화면을 느리게 하지 않도록)
@@ -63,8 +64,8 @@ function signLabel(lex: Lexicon | null, lemma: string, senseId?: number | null) 
   if (!entry) return lemma;
   const own = entry.w.find(([h]) => h.replace(/\s/g, "") === lemma.replace(/\s/g, ""));
   if (own?.[1]) return `${own[0]}(${own[1]})`;
-  const heads = entry.w.map(([h]) => h).filter((h, i, a) => a.indexOf(h) === i);
-  return heads.length > 1 && heads.includes(lemma) ? heads.slice(0, 2).join("·") : lemma;
+  // 같은 수어의 다른 표제어(돈 → 값·대금, 밖 → 나중)는 카드에 붙이지 않는다: 입력한 말과 다른 단어가 보여 헷갈렸음
+  return lemma;
 }
 const GESTURE_WORDS: Record<string, { path: string }> = {
   "네": { path: "/motions/gesture/nod.json" }, "예": { path: "/motions/gesture/nod.json" }, "아니요": { path: "/motions/gesture/headshake.json" },
@@ -104,10 +105,12 @@ function scenarioSummary(line: ScenarioLine): string {
   if (words === parts.length) return "국립국어원 한국수어사전 번호와 맞춘 단어를 수어 순서대로 보여 드려요.";
   // 이 줄에 들어 있는 몸짓만 설명한다(동작 파일 이름으로 가름)
   const has = (name: string) => parts.some((p) => !p.word && p.motion?.endsWith(`/${name}.json`));
-  const kinds = [has("nod") && "고개 끄덕임 = 네", has("headshake") && "좌우로 젓기 = 아니요", has("bow") && "고개·상체 숙임 = 정중함"].filter(Boolean);
+  // 카드 이름 '뜻(몸짓)'에서 뜻을 읽는다: 같은 끄덕임이라도 대답(네)과 문장 끝 강조는 뜻이 다르다
+  const meaning = (name: string) => parts.find((p) => !p.word && p.motion?.endsWith(`/${name}.json`))?.gloss.split("(")[0];
+  const kinds = [has("nod") && `고개 끄덕임 = ${meaning("nod")}`, has("headshake") && "좌우로 젓기 = 아니요", has("bow") && "고개·상체 숙임 = 정중함"].filter(Boolean);
   const gesture = [
     kinds.length ? `몸짓(${kinds.join(", ")})은 국립국어원 「한국수어 문법」(2021)이 설명하는 몸짓이에요.` : "",
-    has("pause") ? "쉼은 두 문장 사이에 손을 내려 둔 것이에요." : "",
+    has("pause") ? "쉼은 두 문장 사이에 손을 내려 문장을 맺는 것이에요(「한국수어 문법」 2021, 145쪽 휴지·손 풀림)." : "",
   ].filter(Boolean).join(" ");
   return words ? `${gesture} 나머지는 국립국어원 한국수어사전 번호와 맞춘 단어를 수어 순서대로 보여 드려요.` : gesture;
 }
@@ -122,8 +125,12 @@ export default function SignTranslator() {
   const [stage, setStage] = useState<StageStatus>({ kind: "loading", progress: 0 });
   const [playerState, setPlayerState] = useState<PlayerState | null>(null);
   const [loadedClips, setLoadedClips] = useState<MotionClip[]>([]);
+  // 불러온 동작마다 화면 이름(단어 카드와 같은 이름)과 몸짓 여부: 아바타 아래 "수어: …" / "몸짓: …" 표시용
+  const [clipMeta, setClipMeta] = useState<{ name: string; gesture: boolean }[]>([]);
   const [voiceState, setVoiceState] = useState<"idle" | "listening" | "processing">("idle");
   const [voiceMessage, setVoiceMessage] = useState("");
+  // 음성 입력을 누른 때부터 다듬은 글이 입력칸에 들어올 때까지 true: 그동안 "수어로 보기"를 막는다
+  const [polishing, setPolishing] = useState(false);
   const [debugMode, setDebugMode] = useState(false);
   // 단어별 사전 대조·뜻 선택 근거는 개발 확인용(debug)에서만 보인다
   const detail = debugMode;
@@ -269,6 +276,7 @@ export default function SignTranslator() {
     setErrors([]);
     setAwaitingConfirm(false);
     let toLoad: ExpressionEntry[];
+    let names: string[] | null = null;
     setScenarioHit(null);
     // 시나리오 문장이면 그 줄에 정해 둔 단어 동작을 순서대로 잇는다(LLM 호출 없음)
     const rulePlan = lexicon && !trimmed.startsWith("#") ? planSentence(trimmed, lexicon) : null;
@@ -292,7 +300,9 @@ export default function SignTranslator() {
       // 확실하지 않은 부분이 있어도 동작이 있는 단어는 바로 재생하고, 이해한 내용을 아래에 보여 고칠 수 있게 한다
       // (예전: 재생 전에 확인을 강제 → 한 단어만 애매해도 아무것도 안 나와 불편함)
       setAwaitingConfirm(debugMode && p.needsConfirm && !confirmed); // 제품 화면에서는 확인을 묻지 않음(개발 모드 ?debug=1에서만)
-      toLoad = p.order.filter((t) => t.status === "playable" && t.motion).map(planEntry);
+      const playable = p.order.filter((t) => t.status === "playable" && t.motion);
+      toLoad = playable.map(planEntry);
+      names = playable.map((t) => tokenLabel(lexicon, t, dictNames));
     } else {
       setPlan(null);
       const next = matchSentence(trimmed, debugMode ? ENTRIES : PUBLIC_ENTRIES);
@@ -300,13 +310,18 @@ export default function SignTranslator() {
       toLoad = playableEntries(next);
     }
     const clips: MotionClip[] = [];
+    const meta: { name: string; gesture: boolean }[] = [];
     const errs: string[] = [];
-    for (const entry of toLoad) {
-      try { clips.push(await loadClipForEntry(entry)); }
+    for (const [i, entry] of toLoad.entries()) {
+      try {
+        clips.push(await loadClipForEntry(entry));
+        meta.push({ name: names?.[i] ?? entry.korean, gesture: !!entry.motion_path?.includes("/gesture/") });
+      }
       catch (e) { errs.push(e instanceof MotionDataError ? e.message : `${entry.korean} 동작 로드 실패`); }
     }
     if (requestSeq !== seqRef.current) return;
     setErrors(errs);
+    setClipMeta(meta);
     setLoadedClips(clips);
     latestClipsRef.current = clips;
     if (playerRef.current) {
@@ -323,41 +338,41 @@ export default function SignTranslator() {
    * 음성 → 글 단계에서 바로 교정: 말이 끝나면 Gemini가 잘못 들린 말·띄어쓰기·어순을 바로잡은 문장을 입력칸에 넣는다.
    * 규칙 분석이 확실한 문장은 LLM을 부르지 않는다. 받은 결과는 저장해 두어 "수어로 보기"에서 다시 부르지 않는다.
    */
-  async function polishSpeech(heard: string) {
-    // 브라우저 음성 인식은 문장부호를 붙이지 않는다. 의문문에만 쓰는 끝말(갈까요·있나요·입니까 등)로 끝나면 "?"를 붙인다.
-    // 그 밖의 말끝(-어요·-세요 등)은 질문인지 글만으로 알 수 없어, 필요하면 사용자가 직접 "?"를 넣는다
-    // 시나리오의 질문 줄("서울역 가는 방향이 여기예요")에 이어지는 말도 질문으로 보고 "?"를 붙인다
+  async function polishSpeech(rawHeard: string) {
+    // 브라우저 음성 인식은 문장부호를 붙이지 않는다. 질문이면 "?", 아니면 "."를 붙이고, 맨 앞 대답말(네·아니요) 뒤에는 쉼표를 넣는다(speechText.ts).
+    // 질문으로 보는 경우: 의문문에만 쓰는 끝말(갈까요·있나요·입니까 등), 의문사로 묻는 말(어디예요), 시나리오의 질문 줄에 이어지는 말
+    // 그 밖의 말끝(-어요·-세요 등)은 질문인지 글만으로 알 수 없어 마침표를 붙인다(필요하면 사용자가 "?"로 고침)
+    const heard = collapseRepeats(rawHeard);
     const heardPlan = lexicon ? planSentence(heard, lexicon) : null;
     const heardLine = heardPlan ? matchScenarioLine(heard, heardPlan.order.map((t) => t.lemma), scenarios)?.line : undefined;
-    const ask = sentenceMood(heard) === null && (endsWithQuestionEnding(heard, lexicon ?? undefined) || !!heardLine?.question);
-    const mark = (s: string) => (ask && sentenceMood(s) === null ? `${s.trim()}?` : s);
-    const words = mark(heard);
+    const ask = sentenceMood(heard) === null && (endsWithQuestionEnding(heard, lexicon ?? undefined) || !!heardLine?.question
+      || asksWithWhWord(heard, heardPlan?.question === "wh"));
+    const words = punctuateSpeech(heard, ask);
     setText(words);
     const lex = lexicon;
-    const done = () => setVoiceMessage("문장을 확인한 뒤 \"수어로 보기\"를 눌러 주세요.");
+    // 다듬기가 끝나야 "수어로 보기"를 누를 수 있다(다듬는 도중에 누르면 고치기 전 글로 변환되어 카드가 빠지거나 다른 말로 나왔음)
+    const done = () => { setPolishing(false); setVoiceMessage("문장을 확인한 뒤 \"수어로 보기\"를 눌러 주세요."); };
     if (!lex || !llm.enabled) return done();
     const rule = planSentence(words, lex);
     if (ruleIsConfident(rule, words)) return done();
     const seq = ++polishSeqRef.current;
     setVoiceMessage("말한 내용을 다듬는 중이에요…");
     try {
+      // 서버로는 문장부호 없는 원래 말을 보낸다(Gemini가 질문인지 스스로 판단하도록)
       const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: words }), signal: AbortSignal.timeout(8000) });
+        body: JSON.stringify({ text: heard }), signal: AbortSignal.timeout(8000) });
       const payload = await res.json() as { candidate?: unknown };
       if (seq !== polishSeqRef.current) return;
       if (!res.ok) return done();
-      const plan = verifyCandidate(words, parseCandidate(payload.candidate), lex, rule).plan;
+      const plan = verifyCandidate(heard, parseCandidate(payload.candidate), lex, planSentence(heard, lex)).plan;
       // Gemini가 질문으로 본 문장도 "?"를 붙인다(글에 '?'가 있어야 질문 표정이 나오므로)
-      const askLlm = (s: string) => (plan.question && sentenceMood(s) === null ? `${s.trim()}?` : mark(s));
-      const fixed = plan.correctedText ? askLlm(plan.correctedText) : askLlm(words) !== words ? askLlm(words) : undefined;
+      const fixed = punctuateSpeech(plan.correctedText ?? heard, ask || !!plan.question);
       const cache = llmCacheRef.current;
-      cache.set(words, plan);
-      if (fixed) cache.set(fixed, { ...plan, input: fixed, correctedText: undefined });
+      cache.set(fixed, { ...plan, input: fixed, correctedText: undefined });
       if (cache.size > 200) cache.delete(cache.keys().next().value!);
       // 그사이 사용자가 직접 고쳤으면 덮어쓰지 않는다
-      if (fixed) setText((cur) => (cur === words ? fixed : cur));
-      // 교정이 오기 전에 이미 "수어로 보기"를 눌렀으면 고친 글로 다시 변환한다(화면의 글과 수어가 어긋나지 않게)
-      if (fixed && convertedRef.current === words.trim()) void convert(fixed);
+      setText((cur) => (cur === words ? fixed : cur));
+      setPolishing(false);
       setVoiceMessage(plan.correctedText ? "잘못 들린 말을 고쳤어요. 확인한 뒤 \"수어로 보기\"를 눌러 주세요." : "문장을 확인한 뒤 \"수어로 보기\"를 눌러 주세요.");
     } catch { if (seq === polishSeqRef.current) done(); }
   }
@@ -365,6 +380,8 @@ export default function SignTranslator() {
   async function startVoice() {
     if (voiceState !== "idle") { stopVoice(); return; }
     setVoiceMessage("");
+    // 이전 다듬기 결과가 늦게 도착해도 쓰지 않는다
+    polishSeqRef.current++;
     const Speech = (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition;
     if (Speech) {
       try {
@@ -372,17 +389,26 @@ export default function SignTranslator() {
         rec.lang = signLang.speechLang;
         rec.continuous = false;
         rec.interimResults = false;
+        let heard = false, failed = false;
         rec.onresult = (event) => {
           const words = Array.from(event.results).map((r) => r[0].transcript).join(" ").trim();
-          if (words) void polishSpeech(words.slice(0, 200));
+          if (words) { heard = true; void polishSpeech(words.slice(0, 200)); }
         };
-        rec.onerror = (event) => setVoiceMessage(voiceErrorText(event.error));
-        rec.onend = () => { recognitionRef.current = null; setVoiceState("idle"); };
+        rec.onerror = (event) => { failed = true; setVoiceMessage(voiceErrorText(event.error)); };
+        rec.onend = () => {
+          recognitionRef.current = null;
+          setVoiceState("idle");
+          if (heard) return; // 다듬기가 끝나면 polishSpeech가 잠금을 푼다
+          setPolishing(false);
+          // 들은 말이 없이 끝남(짧은 한 음절 대답이 자주 그럼): 오류 안내가 없을 때만 알린다
+          if (!failed) setVoiceMessage("알아듣지 못했어요. 짧은 말은 직접 입력해 주세요.");
+        };
         recognitionRef.current = rec;
+        setPolishing(true);
         setVoiceState("listening");
         rec.start();
         return;
-      } catch { recognitionRef.current = null; setVoiceState("idle"); }
+      } catch { recognitionRef.current = null; setVoiceState("idle"); setPolishing(false); }
     }
     // 음성 입력은 브라우저 음성 인식(Web Speech API)만 쓴다. 없는 브라우저에서는 글로 입력하게 안내한다
     setVoiceMessage("이 브라우저에서는 음성 입력을 사용할 수 없습니다. 텍스트를 입력해 주세요.");
@@ -396,6 +422,8 @@ export default function SignTranslator() {
     utterance.rate = 0.94; window.speechSynthesis.speak(utterance);
   }
 
+  // "수어로 보기" 잠금: 입력칸이 비었을 때, 음성 입력 중이거나 들은 말을 다듬는 중일 때(글이 이미 있어도)
+  const convertLocked = !text.trim() || voiceState !== "idle" || polishing;
   const hasPlayable = loadedClips.length > 0;
   // 시나리오 줄에 이어졌으면 그 줄에 정해 둔 질문 종류를 따른다(화면의 "질문" 표시와 아바타 표정이 어긋나지 않게).
   // 마침표로 끝난 입력은 평서문이라 질문 표정을 넣지 않는다. 문장부호가 없는 입력(음성 등)은
@@ -406,8 +434,14 @@ export default function SignTranslator() {
   const status = playerState?.status || "idle";
   const current = hasPlayable ? loadedClips[playerState?.clipIndex ?? 0] : null;
   // 문장 클립 재생 중이면 지금 시각의 수어 단어(gloss)를 보여 준다
-  const currentGloss = current?.retarget?.gloss ?? current?.retarget?.gloss_segments
-    ?.find(([, a, b]) => (playerState?.time ?? 0) >= a - 0.15 && (playerState?.time ?? 0) <= b + 0.15)?.[0] ?? null;
+  // 단어 하나짜리 동작은 단어 카드와 같은 이름을, 여러 단어가 든 문장 동작은 지금 시각의 단어를 보여 준다
+  const currentMeta = hasPlayable ? clipMeta[playerState?.clipIndex ?? 0] : undefined;
+  const segs = current?.retarget?.gloss_segments;
+  const currentGloss = (segs && segs.length > 1 ? segs
+    .find(([, a, b]) => (playerState?.time ?? 0) >= a - 0.15 && (playerState?.time ?? 0) <= b + 0.15)?.[0] : null)
+    ?? currentMeta?.name ?? current?.retarget?.gloss ?? segs?.[0]?.[0] ?? null;
+  // 고개 끄덕임·젓기·숙임·쉼은 수어 단어가 아니라 몸짓이다
+  const currentKind = currentMeta?.gesture ? "몸짓" : "수어";
   const samplePlaying = current?.kind === "test" && (status === "playing" || status === "paused");
   const summary = useMemo(() => {
     if (plan) {
@@ -457,18 +491,19 @@ export default function SignTranslator() {
     <div className="layout">
       <section className="panel input-panel" aria-labelledby="input-title">
         <h2 id="input-title">한국어로 말하거나 입력하세요</h2>
-        <form onSubmit={(e) => { e.preventDefault(); void convert(text); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (!convertLocked) void convert(text); }}>
           <label htmlFor="sentence" className="sr-only">한국어 문장</label>
           <textarea id="sentence" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="전하고 싶은 말을 입력하세요" onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void convert(text); }
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!convertLocked) void convert(text); }
             }} />
           <div className="input-tools">
             <button type="button" onClick={() => void startVoice()} className={`voice-button ${voiceState !== "idle" ? "voice-active" : ""}`}
               aria-pressed={voiceState === "listening"} disabled={voiceState === "processing"}>
               {voiceState === "listening" ? "■ 녹음 종료" : voiceState === "processing" ? "변환 중..." : "🎙 음성 입력"}
             </button>
-            <button className="primary convert-button" type="submit" disabled={!text.trim()}>수어로 보기</button>
+            <button className="primary convert-button" type="submit" disabled={convertLocked}
+              title={polishing || voiceState !== "idle" ? "말한 내용을 글로 다 옮긴 뒤 누를 수 있어요" : undefined}>수어로 보기</button>
           </div>
           {voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}
         </form>
@@ -497,7 +532,7 @@ export default function SignTranslator() {
         <div className="controls">
           <div className="now" role="status">
             {stage.kind === "error" ? <span className="now-error">{stage.message}</span> : current && status !== "idle" ?
-              <><span>{currentGloss ? `수어: ${currentGloss}` : samplePlaying && debugMode ? "정확도 미검증 모션" : "재생 중"}</span><progress max={current.duration} value={Math.min(playerState?.time ?? 0, current.duration)} aria-label="재생 진행률" /></> :
+              <><span>{currentGloss ? `${currentKind}: ${currentGloss}` : samplePlaying && debugMode ? "정확도 미검증 모션" : "재생 중"}</span><progress max={current.duration} value={Math.min(playerState?.time ?? 0, current.duration)} aria-label="재생 진행률" /></> :
               <span className="muted">{hasPlayable ? "재생 완료" : stage.kind === "ready" ? "문장을 입력해 주세요" : "아바타 불러오는 중"}</span>}
           </div>
           <div className="buttons">

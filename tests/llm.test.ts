@@ -199,3 +199,22 @@ test("의문사·가리키는 말을 바꾼 LLM 고침은 쓰지 않는다(어�
   assert.equal(r.accepted, false);
   assert.equal(r.plan.correctedText, undefined);
 });
+test("같은 수어를 다른 이름으로 준 LLM 후보에 규칙의 말을 다시 넣지 않는다(돕다·도와주다 = 같은 사전 번호)", () => {
+  const l = buildLexicon({ glossItems: { "돕다": { path: "/m/help.json" }, "도와주다": { path: "/m/help.json" }, "친구": { path: "/m/friend.json" } },
+    dictionary: [...dictionary, { id: 5447, w: [["돕다"], ["도와주다"]], c: "사회생활", d: true, h: "", j: null },
+      { id: 7028, w: [["친구"]], c: "인간", d: true, h: "", j: null }] });
+  const input = "친구를 도와요";
+  const r = verifyCandidate(input, parseCandidate({ glosses: [{ word: "친구" }, { word: "도와주다" }] }), l, planSentence(input, l));
+  assert.deepEqual(r.plan.order.map((t) => t.lemma), ["친구", "도와주다"]);
+});
+
+test("LLM이 negation을 붙여도 입력에 안·못·않이 없으면 부정 수어를 더하지 않는다(아니요, 몰라요)", () => {
+  const { "아니다": _no, ...rest } = glossItems; void _no;
+  const l = buildLexicon({ glossItems: { ...rest, "아니요": { path: "/motions/gesture/headshake.json" }, "모르다": { path: "/m/dontknow.json" } },
+    dictionary: [...dictionary, { id: 11931, w: [["모르다"]], c: "인간", d: true, h: "", j: null }] });
+  const input = "아니요, 몰라요";
+  const r = verifyCandidate(input, parseCandidate({ glosses: [{ word: "아니요" }, { word: "모르다" }], negation: true }), l, planSentence(input, l));
+  assert.deepEqual(r.plan.order.map((t) => t.lemma), ["아니요", "모르다"]);
+  const r2 = verify("택시 안 타요", { glosses: [{ word: "택시" }, { word: "타다" }], negation: true });
+  assert.ok(r2.plan.order.some((t) => t.lemma === "아니다"));
+});

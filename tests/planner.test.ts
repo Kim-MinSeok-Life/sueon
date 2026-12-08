@@ -35,6 +35,22 @@ test("용언 활용형 복원 규칙", () => {
   assert.ok(predicateStems("내리다").includes("내렸"));
   assert.ok(predicateStems("하다").includes("했"));
   assert.ok(predicateStems("춥다").includes("추워"));
+  // ㅎ 불규칙(빨개요·하얀)과 규칙 활용(좋아요)
+  assert.ok(predicateStems("빨갛다").includes("빨개"));
+  assert.ok(predicateStems("빨갛다").includes("빨간"));
+  assert.ok(predicateStems("하얗다").includes("하얘"));
+  assert.ok(!predicateStems("좋다").includes("조"));
+});
+
+test("목적어가 정해진 뜻(모자를 쓰다)은 그 말이 있을 때만 고른다(안경을 썼어요 ✗ 모자)", () => {
+  const l = buildLexicon({ glossItems: {}, dictionary: [
+    { id: 8317, w: [["쓰다", "모자를"], ["모자", "를 쓰다"]], c: "인간 > 신체 행위", d: true, h: "", j: null },
+    { id: 12104, w: [["사용"], ["쓰다"]], c: "기타", d: true, h: "", j: null },
+    { id: 7000, w: [["안경"]], c: "의생활", d: true, h: "", j: null },
+    { id: 5459, w: [["모자"]], c: "의생활", d: true, h: "", j: null }] });
+  const sense = (s: string) => planSentence(s, l).tokens.find((t) => t.lemma === "쓰다")?.sense?.id;
+  assert.notEqual(sense("안경을 썼어요"), 8317);
+  assert.equal(sense("모자를 썼어요"), 8317);
 });
 
 test("조사·어미를 떼고 수어 단어로 바꾼다 (조사는 수어로 표현하지 않음)", () => {
