@@ -66,6 +66,10 @@ function signLabel(lex: Lexicon | null, lemma: string, senseId?: number | null) 
   const heads = entry.w.map(([h]) => h).filter((h, i, a) => a.indexOf(h) === i);
   return heads.length > 1 && heads.includes(lemma) ? heads.slice(0, 2).join("·") : lemma;
 }
+const GESTURE_WORDS: Record<string, { path: string }> = {
+  "네": { path: "/motions/gesture/nod.json" }, "예": { path: "/motions/gesture/nod.json" }, "아니요": { path: "/motions/gesture/headshake.json" },
+};
+const GESTURE_NAMES: [string, string][] = [["/motions/gesture/nod.json", "네(고개 끄덕임)"], ["/motions/gesture/headshake.json", "아니요(고개 젓기)"]];
 // 수어온사전 동작이 있는 단어는 대조 화면(/dict)과 같은 이름(예: 눈(신체))을 먼저 쓴다
 const tokenLabel = (lex: Lexicon | null, t: PlanToken, dictNames?: Map<string, string>) =>
   (t.motion?.path && dictNames?.get(t.motion.path)) || signLabel(lex, t.lemma, t.motion?.senseId ?? t.sense?.id);
@@ -137,7 +141,6 @@ export default function SignTranslator() {
   const [scenarios, setScenarios] = useState<ScenarioSet | null>(null);
   const [scenarioHit, setScenarioHit] = useState<ScenarioLine | null>(null);
   // 그 입력의 문장 종류(끝 문장부호): 마침표 = 평서문이면 질문 줄에 이어져도 질문 표정을 넣지 않는다
-  const [scenarioMood, setScenarioMood] = useState<"question" | "statement" | null>(null);
   const signLang = getSignLanguage(signLangCode);
   const playerRef = useRef<MotionPlayer | null>(null);
   const latestClipsRef = useRef<MotionClip[]>([]);
@@ -176,7 +179,7 @@ export default function SignTranslator() {
     if (SHOW_SAMPLES && dataPaths.glossIndex) {
       void get(dataPaths.glossIndex.replace(/[^/]+$/, "index.json")).then((idx: { items?: Record<string, { path?: string }> } | null) => {
         if (!alive || !idx?.items) return;
-        setDictNames(new Map(Object.entries(idx.items).filter(([, v]) => v.path).map(([name, v]) => [v.path as string, name])));
+        setDictNames(new Map([...GESTURE_NAMES, ...Object.entries(idx.items).filter(([, v]) => v.path).map(([name, v]) => [v.path as string, name] as [string, string])]));
       });
     }
     // 운영 모드에서는 동작·시나리오 경로가 차단되어 사전 분석만 동작한다.
@@ -192,7 +195,8 @@ export default function SignTranslator() {
       setMotionsMissing(SHOW_SAMPLES && !gloss);
       setScenarios((scen as ScenarioSet | null) ?? null);
       setLexicon(buildLexicon({
-        glossItems: gloss?.items ?? {},
+        // 네·아니요는 사전 단어가 아니라 고개 몸짓(국립국어원 「한국수어 문법」(2021) 66~67쪽): 자유 문장에서도 몸짓 동작으로
+        glossItems: gloss?.items ? { ...gloss.items, ...GESTURE_WORDS } : {},
         words: [],
         dictionary: (dict?.entries ?? []) as DictEntry[],
         // 사전 영상과 대조한 뜻 번호·판정: 동음이의어를 문맥에 맞는 동작으로 고르고, '다름' 동작은 재생하지 않는다
@@ -269,7 +273,6 @@ export default function SignTranslator() {
       setPlan(rulePlan);
       setSegments([]);
       setScenarioHit(hit.line);
-      setScenarioMood(hit.mood);
       toLoad = hit.line.parts.map((part) => ({
         expression_id: `PART-${part.gloss}`, kind: "test" as const, korean: part.gloss, match: [],
         motion_path: part.motion, source: part.word ? `수어온사전 ${part.word}(국립국어원 한국수어사전 #${part.dict}과 대조)` : `국립국어원 사전 #${part.dict}과 대조한 단어 동작`,
@@ -318,7 +321,10 @@ export default function SignTranslator() {
   async function polishSpeech(heard: string) {
     // 브라우저 음성 인식은 문장부호를 붙이지 않는다. 의문문에만 쓰는 끝말(갈까요·있나요·입니까 등)로 끝나면 "?"를 붙인다.
     // 그 밖의 말끝(-어요·-세요 등)은 질문인지 글만으로 알 수 없어, 필요하면 사용자가 직접 "?"를 넣는다
-    const ask = sentenceMood(heard) === null && endsWithQuestionEnding(heard, lexicon ?? undefined);
+    // 시나리오의 질문 줄("서울역 가는 방향이 여기예요")에 이어지는 말도 질문으로 보고 "?"를 붙인다
+    const heardPlan = lexicon ? planSentence(heard, lexicon) : null;
+    const heardLine = heardPlan ? matchScenarioLine(heard, heardPlan.order.map((t) => t.lemma), scenarios)?.line : undefined;
+    const ask = sentenceMood(heard) === null && (endsWithQuestionEnding(heard, lexicon ?? undefined) || !!heardLine?.question);
     const mark = (s: string) => (ask && sentenceMood(s) === null ? `${s.trim()}?` : s);
     const words = mark(heard);
     setText(words);
@@ -336,14 +342,16 @@ export default function SignTranslator() {
       if (seq !== polishSeqRef.current) return;
       if (!res.ok) return done();
       const plan = verifyCandidate(words, parseCandidate(payload.candidate), lex, rule).plan;
-      const fixed = plan.correctedText ? mark(plan.correctedText) : plan.correctedText;
+      // Gemini가 질문으로 본 문장도 "?"를 붙인다(글에 '?'가 있어야 질문 표정이 나오므로)
+      const askLlm = (s: string) => (plan.question && sentenceMood(s) === null ? `${s.trim()}?` : mark(s));
+      const fixed = plan.correctedText ? askLlm(plan.correctedText) : askLlm(words) !== words ? askLlm(words) : undefined;
       const cache = llmCacheRef.current;
       cache.set(words, plan);
       if (fixed) cache.set(fixed, { ...plan, input: fixed, correctedText: undefined });
       if (cache.size > 200) cache.delete(cache.keys().next().value!);
       // 그사이 사용자가 직접 고쳤으면 덮어쓰지 않는다
       if (fixed) setText((cur) => (cur === words ? fixed : cur));
-      setVoiceMessage(fixed ? "잘못 들린 말을 고쳤어요. 확인한 뒤 \"수어로 보기\"를 눌러 주세요." : "문장을 확인한 뒤 \"수어로 보기\"를 눌러 주세요.");
+      setVoiceMessage(plan.correctedText ? "잘못 들린 말을 고쳤어요. 확인한 뒤 \"수어로 보기\"를 눌러 주세요." : "문장을 확인한 뒤 \"수어로 보기\"를 눌러 주세요.");
     } catch { if (seq === polishSeqRef.current) done(); }
   }
 
@@ -385,7 +393,9 @@ export default function SignTranslator() {
   // 시나리오 줄에 이어졌으면 그 줄에 정해 둔 질문 종류를 따른다(화면의 "질문" 표시와 아바타 표정이 어긋나지 않게).
   // 마침표로 끝난 입력은 평서문이라 질문 표정을 넣지 않는다. 문장부호가 없는 입력(음성 등)은
   // 글만으로는 의문문·평서문을 가를 수 없어 그 줄에 정해 둔 종류를 따른다.
-  const questionKind = scenarioHit ? (scenarioMood === "statement" ? null : scenarioHit.question ?? null) : plan?.question ?? null;
+  // 질문 표정·'?' 카드는 글에 물음표가 있을 때만 넣는다(글과 수어가 어긋나지 않게). 음성 입력은 질문으로 보이면 글에 '?'를 먼저 붙인다(polishSpeech)
+  const asked = sentenceMood(sentence ?? "") === "question";
+  const questionKind = !asked ? null : scenarioHit ? scenarioHit.question ?? null : plan?.question ?? null;
   const status = playerState?.status || "idle";
   const current = hasPlayable ? loadedClips[playerState?.clipIndex ?? 0] : null;
   // 문장 클립 재생 중이면 지금 시각의 수어 단어(gloss)를 보여 준다
@@ -496,7 +506,7 @@ export default function SignTranslator() {
           <div className="result-head"><h2>이렇게 이해했어요</h2></div>
           {scenarioHit ? <div className="scenario-hit">
             <p className="summary">{scenarioHit.parts?.length ? scenarioSummary(scenarioHit) : "이 문장을 수어 순서로 보여 드려요."}</p>
-            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{questionKind ? " · ?" : ""}{questionKind === "yesno" ? " (예/아니요 질문)" : questionKind === "wh" ? " (어디·무엇 질문)" : scenarioHit.question ? " (마침표로 끝나 평서문으로 봄: 질문 표정 없음)" : ""}</p>
+            <p className="scenario-glosses">수어 순서: {(scenarioHit.parts?.length ? scenarioHit.parts.map((part) => (part.word ? part.gloss : signLabel(lexicon, part.gloss, part.dict))) : scenarioHit.glosses ?? []).join(" · ")}{questionKind ? " · ?" : ""}{questionKind === "yesno" ? " (예/아니요 질문)" : questionKind === "wh" ? " (어디·무엇 질문)" : scenarioHit.question ? " (물음표가 없어 평서문으로 봄: 질문 표정 없음)" : ""}</p>
             {/* 단어 카드: 시나리오 줄의 수어 순서 + 질문이면 '?' 카드(질문 표정을 문장 전체에 얹음) */}
             <ul className="segments">
               {(scenarioHit.parts ?? []).map((part, i) => <li className="seg seg-test" key={`${part.gloss}-${i}`}>
@@ -512,7 +522,7 @@ export default function SignTranslator() {
             {plan.source === "llm" ? `분석: LLM 후보(${llm.provider}) + 규칙·사전 검증` : "분석: 규칙 기반"}
           </p>}
           {!scenarioHit && <ul className="segments">{plan.order.map((t, i) => <li className={`seg seg-${t.status === "playable" ? "test" : t.status === "unknown" ? "bad" : "pending"}`} key={`${t.lemma}-${i}`}>
-            <span className="seg-word">{tokenLabel(lexicon, t, dictNames)}</span><span className="badge">{t.status === "playable" ? "수어" : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "동작 없음"}</span>
+            <span className="seg-word">{tokenLabel(lexicon, t, dictNames)}</span><span className="badge">{t.status === "playable" ? (t.motion?.path.includes("/gesture/") ? "몸짓" : "수어") : debugMode ? (t.status === "unknown" ? "모르는 말" : "동작 없음") : "동작 없음"}</span>
             {detail && tokenNote(t) ? <span className="seg-note">{tokenNote(t)}</span> : null}
             {detail && dictId(t) ? <a className="seg-dict" href={`https://sldict.korean.go.kr/front/sign/signContentsView.do?origin_no=${dictId(t)}&top_category=CTE`} target="_blank" rel="noreferrer">국립국어원 사전 #{dictId(t)} 영상 보기 ↗</a> : null}
           </li>)}

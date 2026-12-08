@@ -248,6 +248,7 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
   }
   let noun: Parsed | null = null;
   let pred: Parsed | null = null;
+  let predLen = 0; // 처음 찾은(가장 긴) 용언 어간의 길이
   for (let n = tok.length; n >= 1 && !noun; n--) {
     const p = tok.slice(0, n);
     const rest = tok.slice(n);
@@ -260,8 +261,12 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
     const lemma = lex.predStems.get(p);
     // '시' 하나로 끝나는 말은 어미가 아니다("다시"를 '달다+시'로 읽지 않게. 높임은 "가시면·가세요"처럼 뒤에 어미가 붙음)
     if (!lemma || !isEnding(rest) || rest === "시") continue;
-    if (!pred) pred = { lemma, kind: "pred", rest };
+    // 받침 ㄴ·ㄹ·ㅂ을 붙인 어간(가다 → 간·갈·갑) 뒤에는 '아·어·으'로 시작하는 어미가 오지 않는다("갈아타요"를 가다로 읽지 않게)
+    if (/^[아어으]/.test(rest) && ["ㄴ", "ㄹ", "ㅂ"].includes(jongOf(p.at(-1)!)) && !jongOf(lemma.slice(0, -1).at(-1)!)) continue;
+    if (!pred) { pred = { lemma, kind: "pred", rest }; predLen = n; }
     if (lex.motions.has(pred.lemma)) break;
+    // 사전에 있는 긴 용언이 짧은 용언보다 두 글자 넘게 길면 다른 말이다("갈아타요"를 가다+'아타요'로 읽지 않게)
+    if (predLen - n >= 2) break;
     if (lex.motions.has(lemma) && /^(시|셔|세)/.test(rest)) { pred = { lemma, kind: "pred", rest }; break; }
     // "가는 게": 긴 어간 '가늘다'(동작 없음)보다 짧은 어간 '가다'+'-는'(동작 있음)을 쓴다
     if (lex.motions.has(lemma) && !lex.motions.has(pred.lemma) && rest) { pred = { lemma, kind: "pred", rest }; break; }
@@ -281,6 +286,19 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
     return noun.lemma.length > pred.lemma.length - 1 && noun.rest === "" && pred.rest !== "" ? pred : noun;
   }
   return noun ?? pred;
+}
+
+// 사전이 두 수어를 이어 쓴다고 적은 말(국립국어원 한국수어사전 #10132 '반대쪽' = 반대²+곳). '반대편'은 사전 표제어가 없어 같은 뜻의 '반대쪽'을 따른다
+const SPLIT_WORDS: Record<string, string[]> = { "반대쪽": ["반대", "곳"], "반대편": ["반대", "곳"] };
+
+function parseSplit(tok: string, lex: Lexicon): Parsed[] | null {
+  for (const [w, parts] of Object.entries(SPLIT_WORDS)) {
+    const rest = tok.startsWith(w) ? tok.slice(w.length) : null;
+    if (rest !== null && (rest === "" || PARTICLES.has(rest)) && parts.every((p) => lex.motions.has(p))) {
+      return parts.map((p, i) => ({ lemma: p, kind: "noun" as const, rest: i === parts.length - 1 ? rest : "" }));
+    }
+  }
+  return null;
 }
 
 /** 복합명사: "기본요금이" → [기본, 요금] (앞 명사 2음절 이상) */
@@ -322,7 +340,8 @@ const CATEGORY_CUES: [RegExp, string[]][] = [
   [/교통/, ["타다", "내리다", "차내리다", "갈아타다", "가다", "오다", "운전", "항구", "바다", "섬", "여행", "출발", "도착", "버스", "지하철", "택시", "기차", "곳", "역"]],
   [/식생활|과일|음식/, ["먹다", "맛있다", "맛없다", "사다", "깎다", "달다", "시다", "과일", "마시다", "요리", "맛", "디저트"]],
   [/신체/, ["아프다", "고프다", "부르다", "다치다", "병원", "약", "통증", "배부르다", "배고프다", "수술", "위쪼이다", "감다", "뜨다", "깜빡이다", "가렵다", "충혈", "안경"]],
-  [/날씨/, ["오다", "내리다", "쌓이다", "춥다", "겨울", "녹다", "하얗다", "그치다", "많이", "펑펑"]],
+  // '많이'는 아무 말이나 꾸미므로 날씨 단서로 쓰지 않는다("눈이 많이 아파요"가 날씨로 가던 문제)
+  [/날씨/, ["오다", "내리다", "쌓이다", "춥다", "겨울", "녹다", "하얗다", "그치다", "펑펑"]],
   [/개념 > 수/, ["두", "세", "몇", "숫자", "곱하다", "많다"]],
 ];
 
@@ -498,7 +517,7 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
     // "타고 가시면 됩니다 / 기다리시면 돼요": '-면 되다'는 권유하는 말씨라 수어 단어로 옮기지 않는다
     if ((/^(됩니다|돼요|되요|됩니까|되세요|돼)$/.test(w) && i > 0 && words[i - 1].endsWith("면")) ||
       // "가셔야 해요 / 타셔야 합니다": '-야 하다'(해야 함)도 말씨
-      (/^(해요|합니다|해|하죠)$/.test(w) && i > 0 && words[i - 1].endsWith("야"))) {
+      (/^(해요|합니다|해|하죠|돼요|되요|됩니다|돼)$/.test(w) && i > 0 && words[i - 1].endsWith("야"))) {
       corrections.push({ from: w, to: "", reason: "aux" }); continue;
     }
     // "종합운동장 방면으로 가세요": 방향은 수어에서 '가다'의 손 방향으로 나타내므로 따로 옮기지 않는다
@@ -506,6 +525,8 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
     if (/^(방향|방면|쪽)(으로|으로는|에|에서|은|는|이|가)?$/.test(w) && parsed.length) { corrections.push({ from: w, to: "", reason: "aux" }); continue; }
     const mapped = PRONOUN[w.replace(/(가|는|도)$/, "")] ?? ADVERB[w];
     if (mapped) { parsed.push({ surface: w, p: { lemma: mapped, kind: "noun", rest: "" }, typo: false }); continue; }
+    const split = parseSplit(w, lex);
+    if (split) { for (const c of split) parsed.push({ surface: c.lemma, p: c, typo: false }); continue; }
     const exact = parseExact(w, lex);
     // "충전은 여기서 하시면 됩니다": 따로 떨어진 '하다'는 앞 명사(충전)의 동사 꼬리라 수어 단어로 옮기지 않는다
     if (exact?.lemma === "하다" && !lex.motions.has("하다") && parsed.some((x) => x.p?.kind === "noun")) {

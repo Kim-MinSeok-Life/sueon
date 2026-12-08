@@ -118,6 +118,24 @@ test("실제 국립국어원 사전으로 '배' 구분", { skip: !existsSync(DIC
   assert.equal(sense("배가 아파요"), 7847);
 });
 
+test("실제 사전으로 '눈' 구분: 사이에 '많이'가 있어도 아프다면 신체, 오다면 날씨", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const rl = buildLexicon({ glossItems, dictionary: real });
+  const sense = (t: string) => planSentence(t, rl).tokens.find((x) => x.lemma === "눈")?.sense?.id;
+  assert.equal(sense("눈이 많이 아프고 약국 가야 해요"), 5397);
+  assert.equal(sense("눈이 많이 아파요"), 5397);
+  assert.equal(sense("눈이 많이 와요"), 5398);
+});
+
+test("받침을 붙인 어간(갈) 뒤에 '아'로 시작하는 말이 오면 가다로 읽지 않는다", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const rl = buildLexicon({ glossItems: { "가다": { path: "/m/go.json" } }, dictionary: real });
+  const lemmas = (t: string) => planSentence(t, rl).tokens.map((x) => x.lemma);
+  assert.ok(!lemmas("갈아타요").includes("가다"));
+  assert.deepEqual(lemmas("갈게요"), ["가다"]);
+  assert.deepEqual(lemmas("갑니다"), ["가다"]);
+});
+
 // ---- 실제 문장 처리 보강 규칙
 const lex2 = buildLexicon({
   glossItems: {
