@@ -700,6 +700,121 @@
    "id": "1719",
    "path": "/motions/sueon_dict/1719.json",
    "duration": 4.1542
+  },
+  "혹시": {
+   "id": "12508",
+   "path": "/motions/sueon_dict/12508.json",
+   "duration": 3.6537
+  },
+  "혹": {
+   "id": "12508",
+   "path": "/motions/sueon_dict/12508.json",
+   "duration": 3.6537
+  },
+  "복잡하다": {
+   "id": "8384",
+   "path": "/motions/sueon_dict/8384.json",
+   "duration": 3.9373
+  },
+  "막히다": {
+   "id": "1276",
+   "path": "/motions/sueon_dict/1276.json",
+   "duration": 3.0864
+  },
+  "막다": {
+   "id": "1276",
+   "path": "/motions/sueon_dict/1276.json",
+   "duration": 3.0864
+  },
+  "차도": {
+   "id": "13988",
+   "path": "/motions/sueon_dict/13988.json",
+   "duration": 4.2333
+  },
+  "마지막": {
+   "id": "9376",
+   "path": "/motions/sueon_dict/9376.json",
+   "duration": 3.3367
+  },
+  "결과": {
+   "id": "9376",
+   "path": "/motions/sueon_dict/9376.json",
+   "duration": 3.3367
+  },
+  "피곤": {
+   "id": "12438",
+   "path": "/motions/sueon_dict/12438.json",
+   "duration": 3.2532
+  },
+  "피곤하다": {
+   "id": "12438",
+   "path": "/motions/sueon_dict/12438.json",
+   "duration": 3.2532
+  },
+  "피로": {
+   "id": "12438",
+   "path": "/motions/sueon_dict/12438.json",
+   "duration": 3.2532
+  },
+  "다행": {
+   "id": "6376",
+   "path": "/motions/sueon_dict/6376.json",
+   "duration": 2.8695
+  },
+  "다행이다": {
+   "id": "6376",
+   "path": "/motions/sueon_dict/6376.json",
+   "duration": 2.8695
+  },
+  "놀라다": {
+   "id": "2336",
+   "path": "/motions/sueon_dict/2336.json",
+   "duration": 3.637
+  },
+  "깜짝": {
+   "id": "2336",
+   "path": "/motions/sueon_dict/2336.json",
+   "duration": 3.637
+  },
+  "무섭다": {
+   "id": "10967",
+   "path": "/motions/sueon_dict/10967.json",
+   "duration": 4.2209
+  },
+  "겁나다": {
+   "id": "10967",
+   "path": "/motions/sueon_dict/10967.json",
+   "duration": 4.2209
+  },
+  "당황": {
+   "id": "7372",
+   "path": "/motions/sueon_dict/7372.json",
+   "duration": 3.1698
+  },
+  "당황하다": {
+   "id": "7372",
+   "path": "/motions/sueon_dict/7372.json",
+   "duration": 3.1698
+  },
+  "회사": {
+   "id": "11237",
+   "path": "/motions/sueon_dict/11237.json",
+   "duration": 3.8705
+  },
+  "기업": {
+   "id": "11237",
+   "path": "/motions/sueon_dict/11237.json",
+   "duration": 3.8705
+  },
+  "생각": {
+   "id": "6241",
+   "path": "/motions/sueon_dict/6241.json",
+   "duration": 3.9706
+  },
+  "생각하다": {
+   "id": "6241",
+   "path": "/motions/sueon_dict/6241.json",
+   "duration": 3.9706
   }
  }
 }

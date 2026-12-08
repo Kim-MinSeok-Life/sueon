@@ -2327,6 +2327,281 @@
     ]
    },
    "checks": {}
+  },
+  "혹시": {
+   "file": "12508.json",
+   "path": "/motions/sueon_dict/12508.json",
+   "label": "국립국어원 한국수어사전 #12508",
+   "inputs": [
+    "혹시",
+    "혹"
+   ],
+   "nikl": [
+    12508
+   ],
+   "duration": 3.6537,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12508",
+    "gloss": "혹시",
+    "segment_sec": [
+     1.385,
+     2.769
+    ]
+   },
+   "checks": {}
+  },
+  "복잡하다": {
+   "file": "8384.json",
+   "path": "/motions/sueon_dict/8384.json",
+   "label": "국립국어원 한국수어사전 #8384",
+   "inputs": [
+    "복잡하다"
+   ],
+   "nikl": [
+    8384
+   ],
+   "duration": 3.9373,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL8384",
+    "gloss": "복잡하다",
+    "segment_sec": [
+     1.435,
+     2.836
+    ]
+   },
+   "checks": {}
+  },
+  "막히다": {
+   "file": "1276.json",
+   "path": "/motions/sueon_dict/1276.json",
+   "label": "국립국어원 한국수어사전 #1276",
+   "inputs": [
+    "막히다",
+    "막다"
+   ],
+   "nikl": [
+    1276
+   ],
+   "duration": 3.0864,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL1276",
+    "gloss": "막히다",
+    "segment_sec": [
+     1.251,
+     2.352
+    ]
+   },
+   "checks": {}
+  },
+  "차도": {
+   "file": "13988.json",
+   "path": "/motions/sueon_dict/13988.json",
+   "label": "국립국어원 한국수어사전 #13988",
+   "inputs": [
+    "차도"
+   ],
+   "nikl": [
+    13988
+   ],
+   "duration": 4.2333,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL13988",
+    "gloss": "차도",
+    "segment_sec": [
+     0.733,
+     3.3
+    ]
+   },
+   "checks": {}
+  },
+  "마지막": {
+   "file": "9376.json",
+   "path": "/motions/sueon_dict/9376.json",
+   "label": "국립국어원 한국수어사전 #9376",
+   "inputs": [
+    "마지막",
+    "결과"
+   ],
+   "nikl": [
+    9376
+   ],
+   "duration": 3.3367,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9376",
+    "gloss": "마지막",
+    "segment_sec": [
+     1.668,
+     2.836
+    ]
+   },
+   "checks": {}
+  },
+  "피곤": {
+   "file": "12438.json",
+   "path": "/motions/sueon_dict/12438.json",
+   "label": "국립국어원 한국수어사전 #12438",
+   "inputs": [
+    "피곤",
+    "피곤하다",
+    "피로"
+   ],
+   "nikl": [
+    12438
+   ],
+   "duration": 3.2532,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12438",
+    "gloss": "피곤",
+    "segment_sec": [
+     1.285,
+     2.569
+    ]
+   },
+   "checks": {}
+  },
+  "다행": {
+   "file": "6376.json",
+   "path": "/motions/sueon_dict/6376.json",
+   "label": "국립국어원 한국수어사전 #6376",
+   "inputs": [
+    "다행",
+    "다행이다"
+   ],
+   "nikl": [
+    6376
+   ],
+   "duration": 2.8695,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6376",
+    "gloss": "다행",
+    "segment_sec": [
+     1.385,
+     2.486
+    ]
+   },
+   "checks": {}
+  },
+  "놀라다": {
+   "file": "2336.json",
+   "path": "/motions/sueon_dict/2336.json",
+   "label": "국립국어원 한국수어사전 #2336",
+   "inputs": [
+    "놀라다",
+    "깜짝"
+   ],
+   "nikl": [
+    2336
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL2336",
+    "gloss": "놀라다",
+    "segment_sec": [
+     1.568,
+     2.836
+    ]
+   },
+   "checks": {}
+  },
+  "무섭다": {
+   "file": "10967.json",
+   "path": "/motions/sueon_dict/10967.json",
+   "label": "국립국어원 한국수어사전 #10967",
+   "inputs": [
+    "무섭다",
+    "겁나다"
+   ],
+   "nikl": [
+    10967
+   ],
+   "duration": 4.2209,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10967",
+    "gloss": "무섭다",
+    "segment_sec": [
+     1.301,
+     3.287
+    ]
+   },
+   "checks": {}
+  },
+  "당황": {
+   "file": "7372.json",
+   "path": "/motions/sueon_dict/7372.json",
+   "label": "국립국어원 한국수어사전 #7372",
+   "inputs": [
+    "당황",
+    "당황하다"
+   ],
+   "nikl": [
+    7372
+   ],
+   "duration": 3.1698,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL7372",
+    "gloss": "당황",
+    "segment_sec": [
+     1.335,
+     2.586
+    ]
+   },
+   "checks": {}
+  },
+  "회사": {
+   "file": "11237.json",
+   "path": "/motions/sueon_dict/11237.json",
+   "label": "국립국어원 한국수어사전 #11237",
+   "inputs": [
+    "회사",
+    "기업"
+   ],
+   "nikl": [
+    11237
+   ],
+   "duration": 3.8705,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11237",
+    "gloss": "회사",
+    "segment_sec": [
+     1.368,
+     2.97
+    ]
+   },
+   "checks": {}
+  },
+  "생각": {
+   "file": "6241.json",
+   "path": "/motions/sueon_dict/6241.json",
+   "label": "국립국어원 한국수어사전 #6241",
+   "inputs": [
+    "생각",
+    "생각하다"
+   ],
+   "nikl": [
+    6241
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6241",
+    "gloss": "생각",
+    "segment_sec": [
+     1.368,
+     3.237
+    ]
+   },
+   "checks": {}
   }
  }
 }
