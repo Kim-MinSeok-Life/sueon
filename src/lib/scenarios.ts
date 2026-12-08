@@ -75,5 +75,25 @@ export function matchScenarioLine(input: string, lemmas: string[], set: Scenario
       if (lemmas.length === line.glosses.length && lemmas.every((l, i) => l === line.glosses![i])) return { scenario, line, by: "glosses", mood };
     }
   }
+  // ③ 조사만 다른 입력(예: '방향이' ↔ '방향'): 어절 끝 조사를 떼고 견준다. 맞는 대사가 하나일 때만 쓴다(둘 이상이면 고르지 않음)
+  const loose = stripParticles(input);
+  const hits: { scenario: Scenario; line: ScenarioLine }[] = [];
+  for (const scenario of set.scenarios) {
+    for (const line of scenario.lines) {
+      if (!line.parts?.length || !fits(line)) continue;
+      if ([line.korean, ...(line.variants ?? [])].some((v) => stripParticles(v) === loose)) hits.push({ scenario, line });
+    }
+  }
+  if (hits.length && hits.every((h) => h.line.korean === hits[0].line.korean)) return { ...hits[0], by: "text", mood };
   return null;
+}
+
+// 어절 끝 조사. 긴 것부터 떼야 '으로'가 '로'보다 먼저 떨어진다
+const PARTICLES = ["에서", "까지", "으로", "로", "이", "가", "은", "는", "을", "를", "에"];
+/** 띄어 쓴 어절마다 끝 조사 하나를 떼고 이어 붙인다(문장부호·띄어쓰기 무시). 대사와 입력에 똑같이 쓰므로 '가는'의 '는'처럼 조사가 아닌 글자를 떼도 양쪽이 같이 바뀐다 */
+export function stripParticles(s: string): string {
+  return s.replace(/[.,!?~·"'“”‘’]/g, " ").split(/\s+/).filter(Boolean).map((w) => {
+    const p = PARTICLES.find((x) => w.length > x.length && w.endsWith(x));
+    return p ? w.slice(0, -p.length) : w;
+  }).join("");
 }
