@@ -399,7 +399,11 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         if (done) {
           // 이 구간의 얼굴: 기준 자세보다 눈썹이 올라갔으면 의문문으로 본다(문장 끝 = 마지막 구간의 판단을 쓴다)
           const mood = faceLm ? questionByBrow(restBrow, signBrow) : null;
-          if (debug) ((debug.mood ??= []) as unknown[]).push({ rest: restBrow.length, sign: signBrow.length, mood });
+          if (debug) {
+            ((debug.mood ??= []) as unknown[]).push({ rest: restBrow.length, sign: signBrow.length, mood });
+            // 견본 만들기용: 화면이 잘라 낸 구간의 프레임 특징 그대로(앞뒤 자르기·중심화 전)
+            ((debug.segs ??= []) as unknown[]).push({ t: video.currentTime, mood, frames: done });
+          }
           signBrow.length = 0;
           setAsk(mood === "question");
           const moodNote = mood === "question" ? " · 눈썹 올림: 질문으로 봄" : mood === "statement" ? " · 눈썹 그대로: 평서로 봄" : "";
@@ -433,6 +437,14 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           step(i * FRAME_MS + 1, i === n);
         }
         closeAll();
+        // 개발 전용: 잘라 낸 구간들을 로컬 파일(public/_check/camtrace/)로 남긴다. 이름은 ?camname= 또는 영상 파일 이름
+        if (debug && !stopRef.current) {
+          const name = new URLSearchParams(window.location.search).get("camname") ?? camtest.split("/").pop()!.replace(/\.[^.]+$/, "");
+          debug.saved = await fetch("/api/dev/camtrace", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, source: camtest, fps: 1000 / FRAME_MS, frames: debug.frames, feats: debug.feats, segs: debug.segs ?? [] }),
+          }).then((r) => r.json()).catch((e) => ({ ok: false, error: String(e) }));
+        }
       } else {
         await video.play();
         let lastT = 0;
