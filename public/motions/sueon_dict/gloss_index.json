@@ -600,6 +600,106 @@
    "id": "3206",
    "path": "/motions/sueon_dict/3206.json",
    "duration": 3.6537
+  },
+  "아까": {
+   "id": "7776",
+   "path": "/motions/sueon_dict/7776.json",
+   "duration": 3.1031
+  },
+  "발견": {
+   "id": "9115",
+   "path": "/motions/sueon_dict/9115.json",
+   "duration": 2.9363
+  },
+  "발견하다": {
+   "id": "9115",
+   "path": "/motions/sueon_dict/9115.json",
+   "duration": 2.9363
+  },
+  "화나다": {
+   "id": "1086",
+   "path": "/motions/sueon_dict/1086.json",
+   "duration": 3.7704
+  },
+  "화내다": {
+   "id": "1086",
+   "path": "/motions/sueon_dict/1086.json",
+   "duration": 3.7704
+  },
+  "고민": {
+   "id": "11921",
+   "path": "/motions/sueon_dict/11921.json",
+   "duration": 4.4711
+  },
+  "고민하다": {
+   "id": "11921",
+   "path": "/motions/sueon_dict/11921.json",
+   "duration": 4.4711
+  },
+  "침착": {
+   "id": "8848",
+   "path": "/motions/sueon_dict/8848.json",
+   "duration": 3.4868
+  },
+  "침착하다": {
+   "id": "8848",
+   "path": "/motions/sueon_dict/8848.json",
+   "duration": 3.4868
+  },
+  "차분하다": {
+   "id": "8848",
+   "path": "/motions/sueon_dict/8848.json",
+   "duration": 3.4868
+  },
+  "심하다": {
+   "id": "11467",
+   "path": "/motions/sueon_dict/11467.json",
+   "duration": 3.9873
+  },
+  "굉장하다": {
+   "id": "11467",
+   "path": "/motions/sueon_dict/11467.json",
+   "duration": 3.9873
+  },
+  "사라지다": {
+   "id": "835",
+   "path": "/motions/sueon_dict/835.json",
+   "duration": 3.1031
+  },
+  "언덕": {
+   "id": "12080",
+   "path": "/motions/sueon_dict/12080.json",
+   "duration": 3.3367
+  },
+  "회원": {
+   "id": "1309",
+   "path": "/motions/sueon_dict/1309.json",
+   "duration": 3.9706
+  },
+  "예전": {
+   "id": "2773",
+   "path": "/motions/sueon_dict/2773.json",
+   "duration": 3.5202
+  },
+  "옛날": {
+   "id": "2773",
+   "path": "/motions/sueon_dict/2773.json",
+   "duration": 3.5202
+  },
+  "아끼다": {
+   "id": "7777",
+   "path": "/motions/sueon_dict/7777.json",
+   "duration": 3.6703
+  },
+  "반지": {
+   "id": "1719",
+   "path": "/motions/sueon_dict/1719.json",
+   "duration": 4.1542
+  },
+  "가락지": {
+   "id": "1719",
+   "path": "/motions/sueon_dict/1719.json",
+   "duration": 4.1542
   }
  }
 }

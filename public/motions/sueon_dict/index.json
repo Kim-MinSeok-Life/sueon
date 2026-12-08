@@ -2055,6 +2055,278 @@
     ]
    },
    "checks": {}
+  },
+  "아까": {
+   "file": "7776.json",
+   "path": "/motions/sueon_dict/7776.json",
+   "label": "국립국어원 한국수어사전 #7776",
+   "inputs": [
+    "아까"
+   ],
+   "nikl": [
+    7776
+   ],
+   "duration": 3.1031,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL7776",
+    "gloss": "아까",
+    "segment_sec": [
+     1.602,
+     2.469
+    ]
+   },
+   "checks": {}
+  },
+  "발견": {
+   "file": "9115.json",
+   "path": "/motions/sueon_dict/9115.json",
+   "label": "국립국어원 한국수어사전 #9115",
+   "inputs": [
+    "발견",
+    "발견하다"
+   ],
+   "nikl": [
+    9115
+   ],
+   "duration": 2.9363,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL9115",
+    "gloss": "발견",
+    "segment_sec": [
+     1.318,
+     2.402
+    ]
+   },
+   "checks": {}
+  },
+  "화나다": {
+   "file": "1086.json",
+   "path": "/motions/sueon_dict/1086.json",
+   "label": "국립국어원 한국수어사전 #1086",
+   "inputs": [
+    "화나다",
+    "화내다"
+   ],
+   "nikl": [
+    1086
+   ],
+   "duration": 3.7704,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL1086",
+    "gloss": "화나다",
+    "segment_sec": [
+     1.435,
+     2.836
+    ]
+   },
+   "checks": {}
+  },
+  "고민": {
+   "file": "11921.json",
+   "path": "/motions/sueon_dict/11921.json",
+   "label": "국립국어원 한국수어사전 #11921",
+   "inputs": [
+    "고민",
+    "고민하다"
+   ],
+   "nikl": [
+    11921
+   ],
+   "duration": 4.4711,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11921",
+    "gloss": "고민",
+    "segment_sec": [
+     1.368,
+     3.37
+    ]
+   },
+   "checks": {}
+  },
+  "침착": {
+   "file": "8848.json",
+   "path": "/motions/sueon_dict/8848.json",
+   "label": "국립국어원 한국수어사전 #8848",
+   "inputs": [
+    "침착",
+    "침착하다",
+    "차분하다"
+   ],
+   "nikl": [
+    8848
+   ],
+   "duration": 3.4868,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL8848",
+    "gloss": "침착",
+    "segment_sec": [
+     1.101,
+     3.103
+    ]
+   },
+   "checks": {}
+  },
+  "심하다": {
+   "file": "11467.json",
+   "path": "/motions/sueon_dict/11467.json",
+   "label": "국립국어원 한국수어사전 #11467",
+   "inputs": [
+    "심하다",
+    "굉장하다"
+   ],
+   "nikl": [
+    11467
+   ],
+   "duration": 3.9873,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11467",
+    "gloss": "심하다",
+    "segment_sec": [
+     1.318,
+     3.02
+    ]
+   },
+   "checks": {}
+  },
+  "사라지다": {
+   "file": "835.json",
+   "path": "/motions/sueon_dict/835.json",
+   "label": "국립국어원 한국수어사전 #835",
+   "inputs": [
+    "사라지다"
+   ],
+   "nikl": [
+    835
+   ],
+   "duration": 3.1031,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL835",
+    "gloss": "사라지다",
+    "segment_sec": [
+     1.268,
+     2.553
+    ]
+   },
+   "checks": {}
+  },
+  "언덕": {
+   "file": "12080.json",
+   "path": "/motions/sueon_dict/12080.json",
+   "label": "국립국어원 한국수어사전 #12080",
+   "inputs": [
+    "언덕"
+   ],
+   "nikl": [
+    12080
+   ],
+   "duration": 3.3367,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12080",
+    "gloss": "언덕",
+    "segment_sec": [
+     1.201,
+     2.636
+    ]
+   },
+   "checks": {}
+  },
+  "회원": {
+   "file": "1309.json",
+   "path": "/motions/sueon_dict/1309.json",
+   "label": "국립국어원 한국수어사전 #1309",
+   "inputs": [
+    "회원"
+   ],
+   "nikl": [
+    1309
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL1309",
+    "gloss": "회원",
+    "segment_sec": [
+     1.401,
+     3.136
+    ]
+   },
+   "checks": {}
+  },
+  "예전": {
+   "file": "2773.json",
+   "path": "/motions/sueon_dict/2773.json",
+   "label": "국립국어원 한국수어사전 #2773",
+   "inputs": [
+    "예전",
+    "옛날"
+   ],
+   "nikl": [
+    2773
+   ],
+   "duration": 3.5202,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL2773",
+    "gloss": "예전",
+    "segment_sec": [
+     1.368,
+     2.703
+    ]
+   },
+   "checks": {}
+  },
+  "아끼다": {
+   "file": "7777.json",
+   "path": "/motions/sueon_dict/7777.json",
+   "label": "국립국어원 한국수어사전 #7777",
+   "inputs": [
+    "아끼다"
+   ],
+   "nikl": [
+    7777
+   ],
+   "duration": 3.6703,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL7777",
+    "gloss": "아끼다",
+    "segment_sec": [
+     1.368,
+     3.003
+    ]
+   },
+   "checks": {}
+  },
+  "반지": {
+   "file": "1719.json",
+   "path": "/motions/sueon_dict/1719.json",
+   "label": "국립국어원 한국수어사전 #1719",
+   "inputs": [
+    "반지",
+    "가락지"
+   ],
+   "nikl": [
+    1719
+   ],
+   "duration": 4.1542,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL1719",
+    "gloss": "반지",
+    "segment_sec": [
+     1.368,
+     3.27
+    ]
+   },
+   "checks": {}
   }
  }
 }
