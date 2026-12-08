@@ -1189,7 +1189,7 @@
     "gloss": "설명",
     "segment_sec": [
      1.335,
-     2.803
+     2.87
     ]
    },
    "checks": {}
@@ -1235,51 +1235,6 @@
     "segment_sec": [
      1.285,
      2.753
-    ]
-   },
-   "checks": {}
-  },
-  "혼자": {
-   "file": "11785.json",
-   "path": "/motions/sueon_dict/11785.json",
-   "label": "국립국어원 한국수어사전 #11785",
-   "inputs": [
-    "혼자"
-   ],
-   "nikl": [
-    11785
-   ],
-   "duration": 4.004,
-   "source": {
-    "dataset": "국립국어원 한국수어사전",
-    "take": "NIKL11785",
-    "gloss": "혼자",
-    "segment_sec": [
-     1.318,
-     2.92
-    ]
-   },
-   "checks": {}
-  },
-  "조심": {
-   "file": "10793.json",
-   "path": "/motions/sueon_dict/10793.json",
-   "label": "국립국어원 한국수어사전 #10793",
-   "inputs": [
-    "조심",
-    "조심하다"
-   ],
-   "nikl": [
-    10793
-   ],
-   "duration": 3.5035,
-   "source": {
-    "dataset": "국립국어원 한국수어사전",
-    "take": "NIKL10793",
-    "gloss": "조심",
-    "segment_sec": [
-     1.301,
-     2.703
     ]
    },
    "checks": {}
@@ -1809,28 +1764,6 @@
     "segment_sec": [
      1.351,
      3.036
-    ]
-   },
-   "checks": {}
-  },
-  "보청기": {
-   "file": "14436.json",
-   "path": "/motions/sueon_dict/14436.json",
-   "label": "국립국어원 한국수어사전 #14436",
-   "inputs": [
-    "보청기"
-   ],
-   "nikl": [
-    14436
-   ],
-   "duration": 4.4667,
-   "source": {
-    "dataset": "국립국어원 한국수어사전",
-    "take": "NIKL14436",
-    "gloss": "보청기",
-    "segment_sec": [
-     0.967,
-     3.683
     ]
    },
    "checks": {}
@@ -2418,29 +2351,6 @@
    },
    "checks": {}
   },
-  "마지막": {
-   "file": "9376.json",
-   "path": "/motions/sueon_dict/9376.json",
-   "label": "국립국어원 한국수어사전 #9376",
-   "inputs": [
-    "마지막",
-    "결과"
-   ],
-   "nikl": [
-    9376
-   ],
-   "duration": 3.3367,
-   "source": {
-    "dataset": "국립국어원 한국수어사전",
-    "take": "NIKL9376",
-    "gloss": "마지막",
-    "segment_sec": [
-     1.668,
-     2.836
-    ]
-   },
-   "checks": {}
-  },
   "피곤": {
    "file": "12438.json",
    "path": "/motions/sueon_dict/12438.json",
@@ -2695,30 +2605,6 @@
    },
    "checks": {}
   },
-  "시작": {
-   "file": "10420.json",
-   "path": "/motions/sueon_dict/10420.json",
-   "label": "국립국어원 한국수어사전 #10420",
-   "inputs": [
-    "시작",
-    "시작하다",
-    "처음"
-   ],
-   "nikl": [
-    10420
-   ],
-   "duration": 4.1375,
-   "source": {
-    "dataset": "국립국어원 한국수어사전",
-    "take": "NIKL10420",
-    "gloss": "시작",
-    "segment_sec": [
-     1.335,
-     3.053
-    ]
-   },
-   "checks": {}
-  },
   "웃다": {
    "file": "12007.json",
    "path": "/motions/sueon_dict/12007.json",
@@ -2738,28 +2624,6 @@
     "segment_sec": [
      1.235,
      2.769
-    ]
-   },
-   "checks": {}
-  },
-  "쉽다": {
-   "file": "6574.json",
-   "path": "/motions/sueon_dict/6574.json",
-   "label": "국립국어원 한국수어사전 #6574",
-   "inputs": [
-    "쉽다"
-   ],
-   "nikl": [
-    6574
-   ],
-   "duration": 3.5702,
-   "source": {
-    "dataset": "국립국어원 한국수어사전",
-    "take": "NIKL6574",
-    "gloss": "쉽다",
-    "segment_sec": [
-     1.368,
-     2.636
     ]
    },
    "checks": {}

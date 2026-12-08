@@ -401,21 +401,6 @@
    "path": "/motions/sueon_dict/1352.json",
    "duration": 3.7871
   },
-  "혼자": {
-   "id": "11785",
-   "path": "/motions/sueon_dict/11785.json",
-   "duration": 4.004
-  },
-  "조심": {
-   "id": "10793",
-   "path": "/motions/sueon_dict/10793.json",
-   "duration": 3.5035
-  },
-  "조심하다": {
-   "id": "10793",
-   "path": "/motions/sueon_dict/10793.json",
-   "duration": 3.5035
-  },
   "영수증": {
    "id": "8169",
    "path": "/motions/sueon_dict/8169.json",
@@ -540,11 +525,6 @@
    "id": "9636",
    "path": "/motions/sueon_dict/9636.json",
    "duration": 3.9206
-  },
-  "보청기": {
-   "id": "14436",
-   "path": "/motions/sueon_dict/14436.json",
-   "duration": 4.4667
   },
   "통역사": {
    "id": "4185",
@@ -731,16 +711,6 @@
    "path": "/motions/sueon_dict/13988.json",
    "duration": 4.2333
   },
-  "마지막": {
-   "id": "9376",
-   "path": "/motions/sueon_dict/9376.json",
-   "duration": 3.3367
-  },
-  "결과": {
-   "id": "9376",
-   "path": "/motions/sueon_dict/9376.json",
-   "duration": 3.3367
-  },
   "피곤": {
    "id": "12438",
    "path": "/motions/sueon_dict/12438.json",
@@ -856,21 +826,6 @@
    "path": "/motions/sueon_dict/9360.json",
    "duration": 3.4701
   },
-  "시작": {
-   "id": "10420",
-   "path": "/motions/sueon_dict/10420.json",
-   "duration": 4.1375
-  },
-  "시작하다": {
-   "id": "10420",
-   "path": "/motions/sueon_dict/10420.json",
-   "duration": 4.1375
-  },
-  "처음": {
-   "id": "10420",
-   "path": "/motions/sueon_dict/10420.json",
-   "duration": 4.1375
-  },
   "웃다": {
    "id": "12007",
    "path": "/motions/sueon_dict/12007.json",
@@ -880,11 +835,6 @@
    "id": "12007",
    "path": "/motions/sueon_dict/12007.json",
    "duration": 3.5369
-  },
-  "쉽다": {
-   "id": "6574",
-   "path": "/motions/sueon_dict/6574.json",
-   "duration": 3.5702
   },
   "남자": {
    "id": "11031",
