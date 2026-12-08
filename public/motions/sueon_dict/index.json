@@ -625,6 +625,256 @@
     ]
    },
    "checks": {}
+  },
+  "오른쪽": {
+   "file": "6036.json",
+   "path": "/motions/sueon_dict/6036.json",
+   "label": "국립국어원 한국수어사전 #6036",
+   "inputs": [
+    "오른쪽",
+    "우측",
+    "오른편"
+   ],
+   "nikl": [
+    6036
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6036",
+    "gloss": "오른쪽",
+    "segment_sec": [
+     1.702,
+     2.87
+    ]
+   },
+   "checks": {}
+  },
+  "왼쪽": {
+   "file": "12035.json",
+   "path": "/motions/sueon_dict/12035.json",
+   "label": "국립국어원 한국수어사전 #12035",
+   "inputs": [
+    "왼쪽",
+    "좌측",
+    "왼편"
+   ],
+   "nikl": [
+    12035
+   ],
+   "duration": 3.8038,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12035",
+    "gloss": "왼쪽",
+    "segment_sec": [
+     1.535,
+     2.97
+    ]
+   },
+   "checks": {}
+  },
+  "기다리다": {
+   "file": "7336.json",
+   "path": "/motions/sueon_dict/7336.json",
+   "label": "국립국어원 한국수어사전 #7336",
+   "inputs": [
+    "기다리다",
+    "대기"
+   ],
+   "nikl": [
+    7336
+   ],
+   "duration": 3.7704,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL7336",
+    "gloss": "기다리다",
+    "segment_sec": [
+     1.468,
+     3.27
+    ]
+   },
+   "checks": {}
+  },
+  "모르다": {
+   "file": "11931.json",
+   "path": "/motions/sueon_dict/11931.json",
+   "label": "국립국어원 한국수어사전 #11931",
+   "inputs": [
+    "모르다"
+   ],
+   "nikl": [
+    11931
+   ],
+   "duration": 3.637,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11931",
+    "gloss": "모르다",
+    "segment_sec": [
+     1.435,
+     2.769
+    ]
+   },
+   "checks": {}
+  },
+  "버스": {
+   "file": "11656.json",
+   "path": "/motions/sueon_dict/11656.json",
+   "label": "국립국어원 한국수어사전 #11656",
+   "inputs": [
+    "버스"
+   ],
+   "nikl": [
+    11656
+   ],
+   "duration": 3.9873,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11656",
+    "gloss": "버스",
+    "segment_sec": [
+     1.401,
+     2.92
+    ]
+   },
+   "checks": {}
+  },
+  "택시": {
+   "file": "120.json",
+   "path": "/motions/sueon_dict/120.json",
+   "label": "국립국어원 한국수어사전 #120",
+   "inputs": [
+    "택시"
+   ],
+   "nikl": [
+    120
+   ],
+   "duration": 2.7194,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL120",
+    "gloss": "택시",
+    "segment_sec": [
+     1.201,
+     2.319
+    ]
+   },
+   "checks": {}
+  },
+  "계단": {
+   "file": "6929.json",
+   "path": "/motions/sueon_dict/6929.json",
+   "label": "국립국어원 한국수어사전 #6929",
+   "inputs": [
+    "계단",
+    "층계"
+   ],
+   "nikl": [
+    6929
+   ],
+   "duration": 4.321,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL6929",
+    "gloss": "계단",
+    "segment_sec": [
+     1.435,
+     3.387
+    ]
+   },
+   "checks": {}
+  },
+  "찾다": {
+   "file": "8119.json",
+   "path": "/motions/sueon_dict/8119.json",
+   "label": "국립국어원 한국수어사전 #8119",
+   "inputs": [
+    "찾다"
+   ],
+   "nikl": [
+    8119
+   ],
+   "duration": 3.9373,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL8119",
+    "gloss": "찾다",
+    "segment_sec": [
+     1.502,
+     3.17
+    ]
+   },
+   "checks": {}
+  },
+  "잃어버리다": {
+   "file": "12458.json",
+   "path": "/motions/sueon_dict/12458.json",
+   "label": "국립국어원 한국수어사전 #12458",
+   "inputs": [
+    "잃어버리다",
+    "분실",
+    "잃다"
+   ],
+   "nikl": [
+    12458
+   ],
+   "duration": 3.003,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL12458",
+    "gloss": "잃어버리다",
+    "segment_sec": [
+     1.201,
+     2.102
+    ]
+   },
+   "checks": {}
+  },
+  "지갑": {
+   "file": "11087.json",
+   "path": "/motions/sueon_dict/11087.json",
+   "label": "국립국어원 한국수어사전 #11087",
+   "inputs": [
+    "지갑"
+   ],
+   "nikl": [
+    11087
+   ],
+   "duration": 4.321,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL11087",
+    "gloss": "지갑",
+    "segment_sec": [
+     1.451,
+     3.77
+    ]
+   },
+   "checks": {}
+  },
+  "신호등": {
+   "file": "10794.json",
+   "path": "/motions/sueon_dict/10794.json",
+   "label": "국립국어원 한국수어사전 #10794",
+   "inputs": [
+    "신호등"
+   ],
+   "nikl": [
+    10794
+   ],
+   "duration": 3.9706,
+   "source": {
+    "dataset": "국립국어원 한국수어사전",
+    "take": "NIKL10794",
+    "gloss": "신호등",
+    "segment_sec": [
+     1.602,
+     3.103
+    ]
+   },
+   "checks": {}
   }
  }
 }

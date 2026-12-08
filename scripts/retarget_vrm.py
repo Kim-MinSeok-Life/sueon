@@ -1248,6 +1248,9 @@ def retarget(kp: dict, rest: dict, sigma=1.0, trim=True, chest_weight=0.6, ik=Tr
     # arm_points() 결과에서 손 점 번호(hand21) → 표본 번호
     hand_pt = {ids[0]: 3 + 4 * fi for fi, ids in enumerate(FINGERS.values())}
     hand_pt.update({ids[k + 1]: 3 + 4 * fi + k + 1 for fi, ids in enumerate(FINGERS.values()) for k in range(3)})
+    # 접촉점이 손목(hand21의 0번)인 프레임: arm_points의 2번(아래팔 100% = 손목). 없으면 찾다(8119)처럼
+    # 손목이 얼굴에 가장 가까운 동작에서 KeyError로 멈췄다
+    hand_pt[0] = 2
     CONTACT_ITERS = 3
 
     # 되먹임으로 W를 처음 값에서 옮길 수 있는 최대량(m, x·y·z). 관통 해소(escape)와 맞서 둘 다 커지는 것을 막는다

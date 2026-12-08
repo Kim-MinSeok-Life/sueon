@@ -170,6 +170,101 @@
    "id": "5398",
    "path": "/motions/sueon_dict/5398.json",
    "duration": 4.4711
+  },
+  "오른쪽": {
+   "id": "6036",
+   "path": "/motions/sueon_dict/6036.json",
+   "duration": 3.9706
+  },
+  "우측": {
+   "id": "6036",
+   "path": "/motions/sueon_dict/6036.json",
+   "duration": 3.9706
+  },
+  "오른편": {
+   "id": "6036",
+   "path": "/motions/sueon_dict/6036.json",
+   "duration": 3.9706
+  },
+  "왼쪽": {
+   "id": "12035",
+   "path": "/motions/sueon_dict/12035.json",
+   "duration": 3.8038
+  },
+  "좌측": {
+   "id": "12035",
+   "path": "/motions/sueon_dict/12035.json",
+   "duration": 3.8038
+  },
+  "왼편": {
+   "id": "12035",
+   "path": "/motions/sueon_dict/12035.json",
+   "duration": 3.8038
+  },
+  "기다리다": {
+   "id": "7336",
+   "path": "/motions/sueon_dict/7336.json",
+   "duration": 3.7704
+  },
+  "대기": {
+   "id": "7336",
+   "path": "/motions/sueon_dict/7336.json",
+   "duration": 3.7704
+  },
+  "모르다": {
+   "id": "11931",
+   "path": "/motions/sueon_dict/11931.json",
+   "duration": 3.637
+  },
+  "버스": {
+   "id": "11656",
+   "path": "/motions/sueon_dict/11656.json",
+   "duration": 3.9873
+  },
+  "택시": {
+   "id": "120",
+   "path": "/motions/sueon_dict/120.json",
+   "duration": 2.7194
+  },
+  "계단": {
+   "id": "6929",
+   "path": "/motions/sueon_dict/6929.json",
+   "duration": 4.321
+  },
+  "층계": {
+   "id": "6929",
+   "path": "/motions/sueon_dict/6929.json",
+   "duration": 4.321
+  },
+  "찾다": {
+   "id": "8119",
+   "path": "/motions/sueon_dict/8119.json",
+   "duration": 3.9373
+  },
+  "잃어버리다": {
+   "id": "12458",
+   "path": "/motions/sueon_dict/12458.json",
+   "duration": 3.003
+  },
+  "분실": {
+   "id": "12458",
+   "path": "/motions/sueon_dict/12458.json",
+   "duration": 3.003
+  },
+  "잃다": {
+   "id": "12458",
+   "path": "/motions/sueon_dict/12458.json",
+   "duration": 3.003
+  },
+  "지갑": {
+   "id": "11087",
+   "path": "/motions/sueon_dict/11087.json",
+   "duration": 4.321
+  },
+  "신호등": {
+   "id": "10794",
+   "path": "/motions/sueon_dict/10794.json",
+   "duration": 3.9706
   }
  }
 }
