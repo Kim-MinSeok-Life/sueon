@@ -42,3 +42,12 @@ AGENTS.md
 /tests/fixtures/sign_feature_parity.json
 /scripts/lift_ref.json
 /public/_check/
+
+# 원본 영상(초상권·인격권): 어떤 영상 파일도 저장소에 넣지 않는다
+*.mp4
+*.mov
+*.webm
+*.avi
+*.mkv
+*.m4v
+*.3gp
