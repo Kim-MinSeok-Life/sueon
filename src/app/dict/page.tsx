@@ -38,11 +38,12 @@ function isStale(r: Review | undefined, it: DictItem) {
   return r.take !== it.source.take || (!!r.seg && (r.seg[0] !== it.source.segment_sec[0] || r.seg[1] !== it.source.segment_sec[1]));
 }
 
-/** 단어 찾기: 단어 이름·표시 이름·받아들이는 말·원본 표제어·국립국어원 번호 중 하나라도 검색어를 포함하면 보인다(띄어쓰기·대소문자 무시) */
+/** 단어 찾기: 목록에 보이는 단어 이름이나 국립국어원 번호에 검색어가 들어 있을 때만 보인다(띄어쓰기·대소문자 무시).
+ *  받아들이는 말(예: '회사'의 '기업')은 화면에 보이지 않으므로 찾기에 쓰지 않는다 */
 function matchesQuery([k, it]: [string, DictItem], query: string) {
   const q = query.replace(/\s+/g, "").toLowerCase();
   if (!q) return true;
-  const hay = [k, it.label, it.source.gloss, ...it.inputs, ...it.nikl.map(String)];
+  const hay = [k, ...it.nikl.map(String)];
   return hay.some((s) => (s ?? "").replace(/\s+/g, "").toLowerCase().includes(q));
 }
 
