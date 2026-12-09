@@ -38,11 +38,20 @@ function isStale(r: Review | undefined, it: DictItem) {
   return r.take !== it.source.take || (!!r.seg && (r.seg[0] !== it.source.segment_sec[0] || r.seg[1] !== it.source.segment_sec[1]));
 }
 
+/** 단어 찾기: 단어 이름·표시 이름·받아들이는 말·원본 표제어·국립국어원 번호 중 하나라도 검색어를 포함하면 보인다(띄어쓰기·대소문자 무시) */
+function matchesQuery([k, it]: [string, DictItem], query: string) {
+  const q = query.replace(/\s+/g, "").toLowerCase();
+  if (!q) return true;
+  const hay = [k, it.label, it.source.gloss, ...it.inputs, ...it.nikl.map(String)];
+  return hay.some((s) => (s ?? "").replace(/\s+/g, "").toLowerCase().includes(q));
+}
+
 export default function DictPage() {
   const [items, setItems] = useState<[string, DictItem][] | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(0);
   const [filter, setFilter] = useState<"all" | "통과" | "보류" | "다름" | "항목 없음">("all");
+  const [query, setQuery] = useState("");
   const [speed, setSpeed] = useState(1);
   const [reviews, setReviews] = useState<Record<string, Review>>({});
   const [stage, setStage] = useState<StageStatus>({ kind: "loading", progress: 0 });
@@ -61,7 +70,8 @@ export default function DictPage() {
     }).catch((e: Error) => setError(e.message));
   }, []);
 
-  const shown = useMemo(() => (items ?? []).map((row, i) => ({ row, i })).filter(({ row }) => filter === "all" || row[1].checks.status === filter), [items, filter]);
+  const shown = useMemo(() => (items ?? []).map((row, i) => ({ row, i }))
+    .filter(({ row }) => (filter === "all" || row[1].checks.status === filter) && matchesQuery(row, query)), [items, filter, query]);
   const current = items?.[selected] ?? null;
   const id = current?.[0] ?? "";
   const item = current?.[1] ?? null;
@@ -148,8 +158,14 @@ export default function DictPage() {
   const changeFilter = (f: typeof filter) => {
     setFilter(f);
     // 고른 결과에 지금 단어가 없으면 그 목록의 첫 단어로 옮긴다
-    const list = (items ?? []).map((row, i) => ({ row, i })).filter(({ row }) => f === "all" || row[1].checks.status === f);
+    const list = (items ?? []).map((row, i) => ({ row, i })).filter(({ row }) => (f === "all" || row[1].checks.status === f) && matchesQuery(row, query));
     if (list.length && !list.some(({ i }) => i === selected)) setSelected(list[0].i);
+  };
+  const changeQuery = (q: string) => {
+    setQuery(q);
+    // 찾은 단어가 하나뿐이면 바로 고른다
+    const list = (items ?? []).map((row, i) => ({ row, i })).filter(({ row }) => (filter === "all" || row[1].checks.status === filter) && matchesQuery(row, q));
+    if (q.trim() && list.length === 1) setSelected(list[0].i);
   };
 
   return (
@@ -167,7 +183,11 @@ export default function DictPage() {
           <select value={filter} onChange={(e) => changeFilter(e.target.value as typeof filter)} aria-label="대조 결과로 거르기">
             <option value="all">전체</option><option value="통과">통과</option><option value="보류">보류</option><option value="다름">다름</option><option value="항목 없음">국립국어원 한국수어사전에 항목 없음</option>
           </select>
-          <span className="muted">내가 본 것 {seen}개</span>
+          <input type="search" value={query} placeholder="단어 찾기 (예: 서울, 5621)" aria-label="단어 찾기"
+            onChange={(e) => changeQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && shown.length) setSelected(shown[0].i); }} />
+          <span className="muted">내가 본 것 {seen}개{query.trim() ? ` · 찾은 단어 ${shown.length}개` : ""}</span>
+          {query.trim() && !shown.length && <p className="muted">찾는 단어가 없습니다.</p>}
           <ul>{shown.map(({ row: [k, it], i }) => {
             const mine = reviews[k]?.verdict;
             const old = isStale(reviews[k], it);
