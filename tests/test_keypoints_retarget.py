@@ -989,5 +989,64 @@ class BodyPartPlacement(unittest.TestCase):
         self.assertLessEqual(torso.max_depth(pts, rad)[0], AS.CONTACT_TOL * 0.5 + 1e-9)
 
 
+class FaceTrack(unittest.TestCase):
+    """scripts/face_track.py: 합성 얼굴 점으로 표정 트랙 형식·범위·눈 감음 보정을 본다(표정이 수어로 맞는지는 사람이 본다)"""
+
+    @staticmethod
+    def _face(brow_dy=0.0, pinch_dx=0.0, eye_closed=False, mouth=0.002):
+        f = [[0.5, 0.45, 0.0] for _ in range(478)]
+        for i, x in ((33, 0.40), (133, 0.46), (362, 0.54), (263, 0.60)):
+            f[i] = [x, 0.40, 0.0]
+        for i, x in zip((105, 66, 52, 65), (0.41, 0.42, 0.43, 0.44)):
+            f[i] = [x, 0.35 + brow_dy, 0.0]
+        for i, x in zip((334, 296, 282, 295), (0.59, 0.58, 0.57, 0.56)):
+            f[i] = [x, 0.35 + brow_dy, 0.0]
+        f[55], f[285] = [0.47 + pinch_dx, 0.36, 0.0], [0.53 - pinch_dx, 0.36, 0.0]
+        lid = 0.001 if eye_closed else 0.01
+        f[159], f[145] = [0.43, 0.40 - lid, 0.0], [0.43, 0.40 + lid, 0.0]
+        f[386], f[374] = [0.57, 0.40 - lid, 0.0], [0.57, 0.40 + lid, 0.0]
+        f[13], f[14] = [0.5, 0.55, 0.0], [0.5, 0.55 + mouth, 0.0]
+        f[61], f[291] = [0.46, 0.56, 0.0], [0.54, 0.56, 0.0]
+        return f
+
+    @staticmethod
+    def _pose(hands_down):
+        p = [[0.5, 0.5, 0.0, 1.0] for _ in range(33)]
+        p[11], p[12] = [0.4, 0.6, 0, 1], [0.6, 0.6, 0, 1]
+        p[23], p[24] = [0.45, 1.0, 0, 1], [0.55, 1.0, 0, 1]
+        y = 0.95 if hands_down else 0.5
+        p[15], p[16] = [0.4, y, 0, 1], [0.6, y, 0, 1]
+        return p
+
+    def _lm(self, faces, rest=15):
+        return {'fps': 30.0, 'width': 1, 'height': 1,
+                'frames': [{'pose': self._pose(i < rest), 'face': f} for i, f in enumerate(faces)]}
+
+    def test_format_range_and_frown(self):
+        import face_track as ft
+        faces = [self._face() for _ in range(15)] + [self._face(brow_dy=0.02, pinch_dx=0.01) for _ in range(30)]             + [self._face() for _ in range(15)]
+        tr = ft.face_track(self._lm(faces), 5, 50, '0', '2026-12')
+        self.assertEqual(set(tr), {'fps', 'channels', 'frames', 'source'})          # 얼굴 점은 저장하지 않음
+        self.assertEqual(tr['channels'], ['browDown', 'browUp', 'squint', 'aa', 'ee', 'ou'])
+        self.assertEqual(len(tr['frames']), 50 - 5 + 1)                              # 클립 프레임 수와 같음
+        a = np.asarray(tr['frames'])
+        self.assertEqual(a.shape[1], 6)
+        self.assertTrue(((a >= 0) & (a <= 1)).all())
+        self.assertEqual(a[0].tolist(), [0.0] * 6)                                    # 기준 얼굴은 0
+        self.assertGreater(a[25 - 5, 0], 0.5)                                         # 눈썹을 내리면 찡그림
+        self.assertEqual(a[25 - 5, 1], 0.0)
+
+    def test_closed_eyes_do_not_frown(self):
+        import face_track as ft
+        # 눈 감은 프레임에서 눈썹 점이 같이 내려가도 찡그림으로 재지 않는다
+        faces = [self._face() for _ in range(20)] + [self._face(brow_dy=0.02, pinch_dx=0.01, eye_closed=True) for _ in range(5)]             + [self._face() for _ in range(20)]
+        tr = ft.face_track(self._lm(faces), 0, 44, '0', '2026-12')
+        self.assertEqual(max(r[0] for r in tr['frames']), 0.0)
+
+    def test_no_face_gives_none(self):
+        import face_track as ft
+        self.assertIsNone(ft.face_track(self._lm([None] * 30), 0, 29, '0', '2026-12'))
+
+
 if __name__ == '__main__':
     unittest.main()

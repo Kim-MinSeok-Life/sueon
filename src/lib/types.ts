@@ -62,8 +62,10 @@ export interface MotionClip {
   source: string;
   keyframes: MotionKeyframe[];
   /**
-   * 표정·고개 트랙(선택). 원본 영상의 얼굴 좌표에서 프레임마다 뽑은 값. 지금 이 트랙을 가진 동작 데이터는 없다.
-   * frames[i] = [눈썹 올림 0~1, 눈 감음 0~1, 입 벌림 0~1, 고개 회전 쿼터니언 x, y, z, w] — 클립 시작부터 1/fps초 간격
+   * 표정·고개 트랙(선택). 원본 영상의 얼굴 좌표에서 프레임마다 뽑은 값. 클립 시작부터 1/fps초 간격.
+   * 두 가지 형태가 있다(channels로 구분):
+   * - 몸짓 동작: channels = [brow, blink, aa, qx, qy, qz, qw] — 눈썹 올림·눈 감음·입 벌림 0~1, 고개 회전 쿼터니언
+   * - 단어 표정(scripts/face_track.py): channels = [browDown, browUp, squint, aa, ee, ou] — 모두 0~1 가중치
    */
   face?: { fps: number; channels: string[]; frames: number[][]; source: string };
   /** scripts/retarget_vrm.py로 만든 클립의 처리 정보 (선택) */

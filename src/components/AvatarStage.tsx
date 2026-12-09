@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
+import { VRMExpression, VRMExpressionMorphTargetBind, VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
 import { MotionPlayer } from "@/lib/MotionPlayer";
 import { SkeletonOverlay } from "@/lib/SkeletonOverlay";
 import { validateClip } from "@/lib/motion";
@@ -40,6 +40,36 @@ export const QUESTION_EXPRESSION: Record<"yesno" | "wh", StageExpression> = {
 };
 const EXPRESSION_RATE = 3; // 초당 표정 변화량(약 0.15초 만에 들어오고 빠짐)
 const X_AXIS = new THREE.Vector3(1, 0, 0); // VRM 정규화 뼈에서 +x 회전 = 고개를 앞(아래)으로
+
+/**
+ * 단어 표정용 추가 표정. VRM 기본 표정에는 눈썹만 움직이는 것이 없어서, 아바타 얼굴의 모프(Fcl_*)로 직접 만든다.
+ * 코 모프는 아바타에 없어 코 표정은 만들지 않는다.
+ */
+const EXTRA_EXPRESSIONS: Record<string, string> = {
+  browDown: "Fcl_BRW_Angry",     // 눈썹 내리고 모으기(찡그림)
+  browUp: "Fcl_BRW_Surprised",   // 눈썹 올리기
+  squint: "Fcl_EYE_Close",       // 눈 가늘게(가중치가 최대 0.6이라 다 감지 않음)
+};
+function registerExtraExpressions(vrm: VRM) {
+  const em = vrm.expressionManager;
+  if (!em) return;
+  for (const [name, morph] of Object.entries(EXTRA_EXPRESSIONS)) {
+    if (em.getExpression(name)) continue;
+    const expr = new VRMExpression(name);
+    vrm.scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      const dict = mesh.isMesh ? mesh.morphTargetDictionary : undefined;
+      if (!dict) return;
+      const key = Object.keys(dict).find((k) => k === morph || k.endsWith(`.${morph}`));
+      if (key !== undefined) expr.addBind(new VRMExpressionMorphTargetBind({ primitives: [mesh], index: dict[key], weight: 1 }));
+    });
+    expr.isBinary = false;
+    vrm.scene.add(expr);
+    em.registerExpression(expr);
+  }
+}
+/** 단어 표정 트랙(scripts/face_track.py)의 채널 이름. 몸짓 동작의 위치 기반 트랙과 구분하는 데 쓴다 */
+const WORD_FACE_CHANNELS = ["browDown", "browUp", "squint", "aa", "ee", "ou"];
 
 declare global {
   interface Window {
@@ -224,6 +254,7 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
         VRMUtils.combineSkeletons(gltf.scene);
         loaded.scene.traverse((o) => (o.frustumCulled = false));
         vrm = loaded;
+        registerExtraExpressions(vrm);
         scene.add(vrm.scene);
 
         player = new MotionPlayer(vrm);
@@ -248,7 +279,7 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
 
     const clock = new THREE.Clock();
     // 표정 가중치: 재생(일시정지 포함) 중에만 목표값으로, 끝나면 0으로 서서히
-    const faceWeights: Record<string, number> = { surprised: 0, angry: 0, aa: 0, ih: 0, ou: 0, ee: 0, oh: 0, blink: 0 };
+    const faceWeights: Record<string, number> = { surprised: 0, angry: 0, aa: 0, ih: 0, ou: 0, ee: 0, oh: 0, blink: 0, browDown: 0, browUp: 0, squint: 0 };
     const headQ = new THREE.Quaternion();
     let headTouched = false;
     const updateFace = (dt: number) => {
@@ -256,7 +287,7 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
       if (!em || !player) return;
       const state = player.getState();
       const active = state.status === "playing" || state.status === "paused";
-      // 원본 얼굴 트랙이 있는 동작: 원본 영상의 얼굴 좌표에서 뽑은 눈썹·눈·입·고개 값을 그대로 쓴다(지금 이런 동작 데이터는 없음)
+      // 원본 얼굴 트랙이 있는 동작: 원본 영상의 얼굴 좌표에서 뽑은 표정 값을 쓴다(몸짓 동작의 눈썹·눈·입·고개, 감정 단어의 눈썹·눈·입)
       const clip = active ? player.getCurrentClip() : null;
       const face = clip?.face;
       const head = vrm?.humanoid.getNormalizedBoneNode("head");
@@ -265,7 +296,18 @@ export default function AvatarStage({ onPlayer, onStatus, viewMode = "upper", ex
       // 단어 동작은 그 단어가 원래 있던 문장의 질문/평서 표정을 따라가므로, 입 모양·눈 깜빡임만 원본에서 쓰고
       // 눈썹(질문 표시)은 지금 문장의 규칙 표정, 고개는 쓰지 않는다.
       const wholeSentence = !!clip?.retarget?.source_sentence;
-      if (face?.frames.length) {
+      const wordFace = !!face?.channels && WORD_FACE_CHANNELS.every((c, i) => face.channels[i] === c);
+      if (face?.frames.length && wordFace) {
+        // 단어 표정 트랙: 그 단어 사전 영상의 눈썹·눈·입 표정. 문장이 질문이면 눈썹은 질문 표지(규칙 표정)가 우선하고
+        // 단어 눈썹은 쓰지 않는다(한 얼굴에 찡그림과 눈썹 올림이 섞이지 않게). 눈·입은 그대로 쓴다.
+        const fr = face.frames[Math.min(face.frames.length - 1, Math.max(0, Math.round(state.time * face.fps)))];
+        const rule = expressionRef.current;
+        const v = Object.fromEntries(face.channels.map((c, i) => [c, fr[i] ?? 0]));
+        targets = rule
+          ? { surprised: rule.name === "surprised" ? rule.weight : 0, angry: rule.name === "angry" ? rule.weight : 0,
+              squint: v.squint, aa: v.aa, ee: v.ee, ou: v.ou }
+          : { browDown: v.browDown, browUp: v.browUp, squint: v.squint, aa: v.aa, ee: v.ee, ou: v.ou };
+      } else if (face?.frames.length) {
         const fr = face.frames[Math.min(face.frames.length - 1, Math.max(0, Math.round(state.time * face.fps)))];
         const rule = expressionRef.current;
         targets = wholeSentence

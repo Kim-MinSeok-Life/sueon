@@ -13,6 +13,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 import arm_safety as AS  # noqa: E402
+import face_track as ft  # noqa: E402
 import lift_2d  # noqa: E402
 import nikl_to_lift as nl  # noqa: E402
 import retarget_vrm as rv  # noqa: E402
@@ -597,6 +598,11 @@ LEMMAS = {
 SENSE_VARIANTS = {'5397': '눈'}  # 같은 이름의 다른 뜻 동작: 눈(신체). 기본 '눈'은 날씨(5398)
 
 OUT = ROOT / 'public' / 'motions' / 'sueon_dict'
+# 표정이 뜻의 일부인 감정 단어만 사전 영상 표정(눈썹·눈·입) 트랙을 붙인다(scripts/face_track.py).
+# 다른 단어는 손이 얼굴 가까이 오면 찡그림·눈 가늘게가 잘못 재져서 붙이지 않는다.
+# 놀라다(2336)는 빼 둔다: 눈썹 높이가 기준보다 약 10% 내려가게 재지고(손이 얼굴을 가리지 않고 고개 각도 변화도 작음)
+# 눈 벌림도 커지지 않아, 놀람 표정(눈썹 올림·눈 크게)을 숫자로 확인하지 못했다
+EXPRESSION_WORDS = {'5621', '7336', '1086', '12438', '9078'}
 DICT_DATE = '2026-12'  # 국립국어원 한국수어사전 영상 좌표를 뽑은 때(출처 표기용)
 
 
@@ -648,6 +654,15 @@ def build_one(vid: str, lm_dir: Path, ref, rest, bf, torso, rest_pose):
     clip['label'] = f'{word} · 국립국어원 한국수어사전 {vid} (정확도 미검증)'
     clip['source'] = (f'국립국어원 한국수어사전 영상 {vid}({DICT_DATE} 확인)의 MediaPipe 좌표 → scripts/nikl_to_lift.py'
                       '(수어자 본인 팔 비율, 2D→3D) → scripts/retarget_vrm.py(관절 범위·충돌 보정). 영상과 수어자 얼굴은 쓰지 않음')
+    if vid in EXPRESSION_WORDS:
+        f0, f1 = clip['retarget']['source_frames']
+        # 좌표를 새로 읽는다(위 lm은 손 좌표 보정·잡음 줄이기로 바뀌었을 수 있음)
+        face = ft.face_track(nl.load(lm_dir / f'{vid}.json'), f0, f1, vid, DICT_DATE)
+        if face is not None:
+            clip['face'] = face
+            clip['source'] = clip['source'].replace(
+                '영상과 수어자 얼굴은 쓰지 않음',
+                '얼굴 좌표에서 뽑은 표정 숫자만 씀(scripts/face_track.py, 얼굴 점·영상은 저장 안 함)')
     return clip
 
 

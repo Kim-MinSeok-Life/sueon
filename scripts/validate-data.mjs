@@ -11,8 +11,9 @@
  *  6. 동작 파일의 kind는 표현의 kind와 같아야 한다 (테스트 동작이 수어로 연결되는 것 방지).
  *  7. 동작 파일 구조: 형식, 본 이름, 정규화된 쿼터니언, 오름차순 시간.
  *  8. expression_id와 match 문자열은 중복될 수 없다.
+ *  9. 표정 트랙(face)이 있으면 줄마다 채널 수만큼 숫자. 단어 표정 트랙은 0~1이고 길이가 동작 길이와 같다(수어사전 동작 전체 검사).
  */
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { VRMHumanBoneList } from "@pixiv/three-vrm";
 
 const root = new URL("../", import.meta.url);
@@ -41,6 +42,23 @@ function checkClip(id, clip) {
       if (Math.abs(Math.hypot(...q) - 1) > 1e-3) err(id, `${bone} 쿼터니언 비정규화 (t=${kf.t})`);
     }
   }
+  checkFace(id, clip);
+}
+
+// 표정 트랙(선택): 줄마다 채널 수만큼 숫자. 단어 표정(scripts/face_track.py)은 모두 0~1이고 길이가 동작 길이와 맞아야 한다
+const WORD_FACE_CHANNELS = ["browDown", "browUp", "squint", "aa", "ee", "ou"];
+function checkFace(id, clip) {
+  const face = clip.face;
+  if (!face) return;
+  if (!(face.fps > 0) || !Array.isArray(face.channels) || !Array.isArray(face.frames) || !face.frames.length)
+    return err(id, "표정 트랙 형식 오류(fps·channels·frames)");
+  if (!face.source) err(id, "표정 트랙에 출처(source)가 없습니다");
+  if (face.frames.some((r) => !Array.isArray(r) || r.length !== face.channels.length || r.some((x) => typeof x !== "number")))
+    err(id, "표정 트랙 줄의 숫자 개수가 채널 수와 다릅니다");
+  if (face.channels.join() !== WORD_FACE_CHANNELS.join()) return;
+  if (face.frames.some((r) => r.some((x) => x < 0 || x > 1))) err(id, "단어 표정 가중치가 0~1 밖입니다");
+  const span = (face.frames.length - 1) / face.fps;
+  if (Math.abs(span - clip.duration) > 1.5 / face.fps) err(id, `단어 표정 트랙 길이(${span.toFixed(3)}초)가 동작 길이(${clip.duration}초)와 다릅니다`);
 }
 
 for (const e of registry.entries) {
@@ -94,6 +112,18 @@ if (existsSync(scenarioFile)) {
   }
 }
 
+// 수어사전 동작 전체의 표정 트랙
+const dictDir = new URL("public/motions/sueon_dict/", root);
+let dictFaces = 0;
+if (existsSync(dictDir)) {
+  for (const name of readdirSync(dictDir).filter((n) => /^\d+\.json$/.test(n))) {
+    const clip = JSON.parse(readFileSync(new URL(name, dictDir), "utf8"));
+    if (!clip.face) continue;
+    dictFaces++;
+    checkFace(`수어사전 ${name}`, clip);
+  }
+}
+
 const ksl = registry.entries.filter((e) => e.kind === "ksl");
 const kslPlayable = ksl.filter((e) => e.supported && e.motion_path);
 const tests = registry.entries.filter((e) => e.kind === "test");
@@ -101,6 +131,7 @@ console.log(`표현 ${registry.entries.length}건 검사`);
 console.log(`  한국수어(ksl) ${ksl.length}건 중 동작 데이터 연결: ${kslPlayable.length}건`);
 console.log(`  테스트 동작(test, 한국수어 아님): ${tests.length}건`);
 console.log(`시나리오 동작 연결 ${scenarioParts}건 검사(없는 파일 ${scenarioMissing}건)`);
+console.log(`수어사전 표정 트랙 ${dictFaces}건 검사`);
 
 if (errors.length) {
   console.error(`\n오류 ${errors.length}건:`);
