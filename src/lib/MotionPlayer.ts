@@ -119,6 +119,7 @@ export class MotionPlayer {
   private poseSafety: PoseSafety;
   private enablePoseSafety = true;
   private speed = 1;
+  private queueVersion = 0;
 
   constructor(vrm: VRM) {
     this.vrm = vrm;
@@ -137,6 +138,83 @@ export class MotionPlayer {
 
   /** 재생 속도(1 = 원래 속도). 원본 영상과 느리게 나란히 비교할 때 사용 */
   setSpeed(value: number) { this.speed = Math.max(0.05, Math.min(value, 2)); }
+
+  /** 동작 목록이 바뀔 때마다 1씩 늘어나는 번호. 손 확대 화면이 새 문장을 알아채는 데 쓴다 */
+  getQueueVersion() { return this.queueVersion; }
+
+  /**
+   * 손 확대 구도 계산용: 지금 목록을 재생하면 보일 자세를 처음부터 끝까지 step초 간격으로 그대로 따라 해 보고
+   * 자세마다 measure(clip, local)을 불러 관절 위치를 재게 한 뒤 원래 자세로 되돌린다.
+   * 재생(update)과 같은 규칙을 쓴다: 리드인(앞 자세 → 첫 자세), 섞어 들어가기, 핵심 구간, 끝나고 기본 자세로 돌아가기.
+   * clip = 클립 번호(돌아가기·기본 자세는 목록 길이), local = 그 클립을 시작한 뒤 흐른 시간(getProgress의 local과 같음).
+   * 돌려주는 값: 클립마다 옮겨 들어가는 시간(inEnd)과 전체 길이(len), 돌아가기 길이(returnLen).
+   * 같은 프레임 안에서 끝나므로 화면에는 그려지지 않는다.
+   */
+  measureTimeline(step: number, measure: (clip: number, local: number) => void) {
+    const node = (bone: string) => this.vrm.humanoid.getNormalizedBoneNode(bone as VRMHumanBoneName);
+    type Pose = Map<string, THREE.Quaternion>;
+    const read = (): Pose => {
+      const pose: Pose = new Map();
+      for (const bone of this.controlled) { const n = node(bone); if (n) pose.set(bone, n.quaternion.clone()); }
+      return pose;
+    };
+    const saved = read();
+    const poseOf = (p: PreparedClip | null, t: number, ease: boolean): Pose => {
+      const pose: Pose = new Map();
+      for (const bone of this.controlled) {
+        const tr = p?.tracks.get(bone);
+        pose.set(bone, tr ? sampleTrack(tr, t, new THREE.Quaternion(), ease) : this.restOf(bone).clone());
+      }
+      return pose;
+    };
+    // applyPose와 같은 섞기: w < 1이면 from에서 to로 smoothstep만큼
+    const put = (from: Pose, to: Pose, w: number) => {
+      for (const [bone, q] of to) {
+        const n = node(bone), f = from.get(bone);
+        if (!n) continue;
+        if (w < 1 && f) n.quaternion.slerpQuaternions(f, q, smooth(w));
+        else n.quaternion.copy(q);
+      }
+    };
+    const chained = this.queue.length > 1;
+    // 첫 클립은 목록을 넣은 순간의 자세에서 출발한다(재생이 막 시작됐으면 그 출발 자세)
+    let prev: Pose = this.index === 0 && this.status === "playing" && this.blendFrom.size ? new Map(this.blendFrom) : saved;
+    const clips: { inEnd: number; len: number }[] = [];
+    this.queue.forEach((p, i) => {
+      const [a, b] = playRange(p, chained);
+      const leadIn = p.dense ? (chained ? (i === 0 ? LEAD_IN_FIRST : LEAD_IN_CHAIN) : LEAD_IN) : 0;
+      const blendIn = chained ? (i === 0 ? BLEND_IN_FIRST : BLEND_IN_CHAIN) : BLEND_IN;
+      if (leadIn > 0) {
+        const first = poseOf(p, a, false);
+        for (let s = 0; s < leadIn; s += step) { put(prev, first, s / leadIn); measure(i, s); }
+      }
+      for (let t = a; ; t += step) {
+        const tt = Math.min(t, b);
+        put(prev, poseOf(p, tt, !p.dense), leadIn > 0 ? 1 : Math.min(1, (tt - a) / blendIn));
+        measure(i, leadIn + tt - a);
+        if (tt >= b) break;
+      }
+      clips.push({ inEnd: leadIn > 0 ? leadIn : Math.min(blendIn, b - a), len: leadIn + b - a });
+      prev = read();
+    });
+    // 끝나고 기본 자세로 돌아가기(목록이 비었으면 기본 자세만)
+    const rest = poseOf(null, 0, false);
+    const n = this.queue.length;
+    // 목록을 비우며 돌아가는 중이면(clear) 지금 자세에서 돌아가는 것도 잰다
+    if (n || this.status === "returning") for (let s = 0; s < BLEND_OUT; s += step) { put(prev, rest, s / BLEND_OUT); measure(n, s); }
+    put(rest, rest, 1);
+    measure(n, BLEND_OUT);
+    for (const [bone, q] of saved) node(bone)?.quaternion.copy(q);
+    return { clips, returnLen: BLEND_OUT };
+  }
+
+  /** 손 확대 구도용 재생 위치: 지금 클립 번호(돌아가기·멈춤이면 목록 길이)와 그 클립을 시작한 뒤 흐른 시간 */
+  getProgress() {
+    const n = this.queue.length;
+    if (this.status === "returning" || this.status === "idle" || !n)
+      return { index: n, local: this.status === "returning" ? this.blendTime : BLEND_OUT };
+    return { index: this.index, local: this.blendTime };
+  }
 
   /** 현재 재생(또는 마지막) 클립. 개발용 원본 관절 비교 화면에서 사용 */
   getCurrentClip(): MotionClip | null { return this.queue[this.index]?.clip ?? null; }
@@ -166,6 +244,7 @@ export class MotionPlayer {
 
   /** 동작 목록을 설정하고 처음부터 재생한다. */
   load(clips: MotionClip[]) {
+    this.queueVersion++;
     this.queue = clips.map(prepare);
     for (const p of this.queue) p.tracks.forEach((_, bone) => this.controlled.add(bone));
     this.replay();
@@ -173,6 +252,7 @@ export class MotionPlayer {
 
   replay() {
     if (!this.queue.length) return;
+    this.queueVersion++; // 처음부터 다시 재생해도 손 확대 구도를 새로 잡는다
     this.startClip(0);
   }
 
@@ -213,6 +293,7 @@ export class MotionPlayer {
 
   /** 동작 목록을 비운다. 이미 기본 자세(idle)라면 복귀 과정 없이 그대로 둔다. */
   clear() {
+    this.queueVersion++;
     this.queue = [];
     this.index = 0;
     if (this.status === "idle") {
