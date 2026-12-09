@@ -152,16 +152,28 @@ def gloss_segment(frames, rest, fps: float) -> tuple[float, float]:
 #   rotate: 손 전체(21점)를 손목 둘레로 axis·deg만큼 돌림(아바타 축, 오른손을 z축 -각도로 돌리면 손끝이 아바타 왼쪽=얼굴 가운데 쪽으로 기욺)
 #   align: 손가락(finger)을 기준 손가락(ref)의 뿌리→끝 방향으로 곧게(마디 길이 유지) amount만큼. 뿌리 마디째 굽은 손가락을 세울 때
 #   fist: 네 손가락을 마디 각도 angles(뿌리·중간·끝, 도)로 직접 굽혀 주먹. 마디 길이 유지, 엄지는 그대로
+#     together=True면 손가락들이 중지 방향 하나를 같이 써서 벌어지지 않고 나란히 붙는다
+#   steady: points(손 21점 번호, 기본 엄지 1~4)를 손 기준 좌표의 구간 중앙값에 고정해 떨림을 없앰
 # 아래 값은 단어마다 사전 영상과 시험 빌드(손목·손끝 수치, 정면 렌더)를 견주어 정했다. 수어로 맞는지는 사람이 /dict에서 확인한다
 WORD_ADJUST: dict[str, list[dict]] = {
+    # 돕다: 눈 확인 '왼손 엄지가 가만있지 않음'. 사전 영상 좌표도 왼 엄지 방향이 1.6~3.0초 46~86°로 흔들린다(손 크기로 나눈 엄지 끝↔검지 뿌리 0.39~0.72).
+    # 사전 설명은 '왼 주먹의 5지를 펴서 바닥이 밖으로 향하게 세우고'(엄지를 세운 주먹). 엄지 4점을 손 기준 좌표의 구간 중앙값에 고정해
+    # 시험 빌드에서 엄지 둘째 마디↔검지 뿌리 1.6~3.0초 2.7cm 고정(전 2.1~4.2cm), 엄지 방향 위(y +0.89~+0.91). 왼 네 손가락은 원래 쥐어 있음(6.5~7.9cm)
+    '5447': [
+        {'op': 'steady', 'hand': 'left', 'span': [1.6, 3.0], 'ramp': 0.2},
+    ],
     # 맞다: 손이 세워진 채 아바타 오른쪽 볼·턱 옆에 있었다(손을 댄 2.0~2.8초 오른 검지 끝 x -0.089~-0.067m).
     # 사전 설명은 '1지 옆면을 턱 중앙에'. 사전 영상은 손목이 수어자 오른쪽 아래에 있고 손만 기울어 검지가 입·턱 가운데에 온다.
     # 손 전체를 x +0.075 옮기면 아래팔이 수평이 되고 팔꿈치가 어깨 높이로 들려(사전 영상에 없음) 손목은 조금만 옮기고 손을 15° 기울였다.
     # 시험 빌드에서 검지 끝 x -0.020~0.002m(가운데 ±2cm). 앞뒤로는 검지가 입·턱 앞 약 10~14cm에 떠 있는 채다
     # (아바타 턱 z 0.055가 손목 높이 가슴 앞면 z 0.12보다 뒤라 손을 뒤로 당기면 몸 관통 보정이 다시 민다)
+    # 다시 고침(눈 확인 '손이 45°로 누움, 80~90°여야 함'): 15° 기울임 때문에 손이 74~75°(수평 기준)로 누워 있었다.
+    # 사전 영상 좌표는 2.0~2.6초 손(손목→중지 뿌리) 90~97°, 아래팔 63~68°로 손이 곧게 선다. 기울임을 빼고 손목을 x +0.07 옮겨
+    # 시험 빌드에서 손 81~82°, 아래팔 51~53°, 검지 끝 x -0.027~-0.032m(가운데에서 아바타 오른쪽 약 3cm).
+    # +0.08부터는 팔꿈치가 들려 아래팔이 17~22°로 눕고 팔꿈치가 바깥(어깨폭 -0.9)으로 빠져(사전 영상에 없음) 넣지 않았다.
+    # 사전 설명의 '5지(엄지)를 접고'는 이 보정이 다루지 않는다
     '11077': [
-        {'op': 'shift', 'hand': 'right', 'd': [0.04, 0, 0], 'span': [1.9, 2.85], 'ramp': 0.3},
-        {'op': 'rotate', 'hand': 'right', 'axis': [0, 0, 1], 'deg': -15, 'span': [1.9, 2.85], 'ramp': 0.3},
+        {'op': 'shift', 'hand': 'right', 'd': [0.07, 0, 0], 'span': [1.9, 2.85], 'ramp': 0.3},
     ],
     # 반대: 두 손 손가락이 서로 엇갈려 통과한 채 있었다(2.0~2.7초 뼈대 간격 0.2~0.9cm, 최소 0.17cm, 좌우로 넘어간 양 최대 +5.6cm).
     # 사전 영상은 2.0초에 손가락 등이 한 번 맞닿고 2.1초 뒤 조금 벌어졌다가(2.4~2.5초 어림 4cm) 내린다.
@@ -190,9 +202,14 @@ WORD_ADJUST: dict[str, list[dict]] = {
     # 왼손이 오른손 아래까지 건너오지 못한다(약 15cm). 왼손 x ±0.10~0.12 옮긴 시험은 좌우로 거의 안 움직이고 아래·몸 쪽으로만 가서 넣지 않았다
     # 손모양: 사전 설명은 '오른 주먹의 1지(검지)를 펴서'인데 오른 검지가 쥐어져 있었다(검지 가운데 마디 끝↔손목 7~8cm, 편 손 12cm).
     # 검지만 마디 각도를 0에 가깝게 줘 곧게 편다
+    # 다시 고침(눈 확인 '마지막에 검지가 아래를 향해야 함'): 2.2~2.8초 오른 검지가 위·앞(방향 y +0.67~+0.76)을 가리켰다.
+    # 사전 설명은 '끝이 약간 아래로', 사전 영상 좌표는 1.6~2.9초 검지가 화면에서 아래·바깥(-100~-123°)이다.
+    # 넘어간 뒤(2.05~2.9초) 검지 뿌리 마디를 90° 굽혀(손등이 위인 주먹에서 검지가 아래로) 시험 빌드에서 방향 y -0.52~-0.78,
+    # 오른 검지↔왼손·왼 아래팔 최소 14.9cm(2.2~2.8초, 겹침 없음)
     '11219': [
         {'op': 'shift', 'hand': 'right', 'd': [0, 0, -0.06], 'span': [1.42, 1.82], 'ramp': 0.15},
         {'op': 'fist', 'hand': 'right', 'fingers': ['index'], 'angles': [0, 5, 5], 'span': [1.4, 3.0], 'ramp': 0.2},
+        {'op': 'fist', 'hand': 'right', 'fingers': ['index'], 'angles': [90, 10, 5], 'span': [2.05, 2.9], 'ramp': 0.15},
     ],
     # 아래 넷은 사전 설명에서 쥐어야 할 손가락이 반쯤 펴져 있던 것(가운데 마디 끝↔손목: 쥔 손 6cm, 편 손 12cm, 잰 값 9~11cm)
     # 괜찮다: '오른 주먹의 4지(새끼)를 펴서' → 검지·중지·약지 9·10·10cm를 쥔다
@@ -208,9 +225,11 @@ WORD_ADJUST: dict[str, list[dict]] = {
         {'op': 'fist', 'hand': 'right', 'fingers': ['middle', 'ring', 'little'], 'angles': [80, 100, 65], 'span': [1.3, 2.75], 'ramp': 0.2},
     ],
     # 서울: '오른 주먹의 1·2·3지(검지·중지·약지)를 조금 구부려' → 새끼(11cm)를 쥐고 세 손가락은 조금 구부린다
+    # 다시 고침(눈 확인 '손가락이 벌어져 있음, 붙어야 함'): 손가락마다 제 손목→뿌리 방향으로 굽혀 부채꼴로 벌어졌다
+    # (검지·중지·약지 둘째 마디 간격 2.9~3.2cm, 뿌리 간격 1.6~1.8cm). together로 중지 방향을 같이 써서 시험 빌드에서 1.7~1.8cm(뿌리와 같음)
     '5407': [
         {'op': 'fist', 'hand': 'right', 'fingers': ['little'], 'angles': [80, 100, 65], 'span': [1.3, 2.8], 'ramp': 0.2},
-        {'op': 'fist', 'hand': 'right', 'fingers': ['index', 'middle', 'ring'], 'angles': [20, 30, 20], 'span': [1.3, 2.8], 'ramp': 0.2},
+        {'op': 'fist', 'hand': 'right', 'fingers': ['index', 'middle', 'ring'], 'angles': [20, 30, 20], 'together': True, 'span': [1.3, 2.8], 'ramp': 0.2},
     ],
     # 어떻게: 수어자 좌표 자체에서 두 손이 엇갈려 손가락이 상대 손 위로 지나갔다(최소 0.02cm, 1.2cm 미만 74/268프레임).
     # 사전 영상은 두 손이 가운데에서 옆면끼리 닿을 뿐 엇갈리지 않는다. 두 손을 바깥으로 각 2.75cm(겹침이 남은 3.45~3.6초 0.4cm,
@@ -455,6 +474,21 @@ def adjust_kp(kp: dict, ops: list[dict]) -> None:
                 sgn += sum(float(np.dot(n, p[tip] - p[mcp])) for mcp, _, _, tip in HAND_FINGERS.values())
             sgn = 1.0 if sgn >= 0 else -1.0
             a1, a2, a3 = np.radians(op.get('angles', [80, 100, 65]))
+        if op['op'] == 'steady':
+            # 손 기준 좌표(손목 원점, 손목→중지 뿌리, 검지 뿌리↔새끼 뿌리)로 points(기본 엄지 1~4)를 옮겨
+            # 구간 안(가중치 1) 프레임들의 중앙값을 목표로 삼는다. 손 전체 움직임은 그대로 두고 손가락만 손에 고정
+            def _frame(p):
+                e1 = rv.unit(p[9] - p[0])
+                e2 = p[5] - p[17]
+                e2 = rv.unit(e2 - np.dot(e2, e1) * e1)
+                return np.stack([e1, e2, np.cross(e1, e2)], axis=1)
+            pts = op.get('points', [1, 2, 3, 4])
+            loc = []
+            for f, wk in live:
+                if wk >= 0.999:
+                    p = np.asarray(f[op['hand']], float)
+                    loc.append([_frame(p).T @ (p[j] - p[0]) for j in pts])
+            med = np.median(np.asarray(loc), axis=0) if loc else None
         for f, wk in live:
             p = np.asarray(f[op['hand']], float)
             if op['op'] == 'shift':
@@ -498,7 +532,8 @@ def adjust_kp(kp: dict, ops: list[dict]) -> None:
                 for name, (mcp, pip, dip, tip) in HAND_FINGERS.items():
                     if 'fingers' in op and name not in op['fingers']:  # fingers를 주면 그 손가락만 굽힌다
                         continue
-                    u = p[mcp] - p[0]
+                    # together: 손가락마다 손목→뿌리 방향(부채꼴로 벌어짐) 대신 중지 방향 하나를 같이 써서 나란히 붙인다
+                    u = (p[9] - p[0]) if op.get('together') else (p[mcp] - p[0])
                     u = rv.unit(u - np.dot(u, v) * v)
                     L = [np.linalg.norm(p[pip] - p[mcp]), np.linalg.norm(p[dip] - p[pip]), np.linalg.norm(p[tip] - p[dip])]
                     q, ang, goal = p[mcp].copy(), 0.0, []
@@ -508,6 +543,11 @@ def adjust_kp(kp: dict, ops: list[dict]) -> None:
                         goal.append(q)
                     for j, g in zip((pip, dip, tip), goal):
                         p[j] = p[j] + wk * op.get('amount', 1.0) * (g - p[j])
+            elif op['op'] == 'steady':
+                if med is not None:
+                    R = _frame(p)
+                    for j, c in zip(pts, med):
+                        p[j] = p[j] + wk * (p[0] + R @ c - p[j])
             else:
                 raise ValueError(f"모르는 WORD_ADJUST 연산: {op['op']}")
             f[op['hand']] =[[round(float(c), 5) for c in q] for q in p]
