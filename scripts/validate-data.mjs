@@ -55,7 +55,8 @@ function checkFace(id, clip) {
   if (!face.source) err(id, "표정 트랙에 출처(source)가 없습니다");
   if (face.frames.some((r) => !Array.isArray(r) || r.length !== face.channels.length || r.some((x) => typeof x !== "number")))
     err(id, "표정 트랙 줄의 숫자 개수가 채널 수와 다릅니다");
-  if (face.channels.join() !== WORD_FACE_CHANNELS.join()) return;
+  // 단어 표정 트랙은 앞 6개 채널 이름으로 알아본다(뒤에 browSad·pout가 붙을 수 있음, 12-09)
+  if (!WORD_FACE_CHANNELS.every((c, i) => face.channels[i] === c)) return;
   if (face.frames.some((r) => r.some((x) => x < 0 || x > 1))) err(id, "단어 표정 가중치가 0~1 밖입니다");
   const span = (face.frames.length - 1) / face.fps;
   if (Math.abs(span - clip.duration) > 1.5 / face.fps) err(id, `단어 표정 트랙 길이(${span.toFixed(3)}초)가 동작 길이(${clip.duration}초)와 다릅니다`);

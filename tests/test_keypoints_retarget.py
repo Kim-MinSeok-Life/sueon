@@ -993,7 +993,7 @@ class FaceTrack(unittest.TestCase):
     """scripts/face_track.py: 합성 얼굴 점으로 표정 트랙 형식·범위·눈 감음 보정을 본다(표정이 수어로 맞는지는 사람이 본다)"""
 
     @staticmethod
-    def _face(brow_dy=0.0, pinch_dx=0.0, eye_closed=False, mouth=0.002):
+    def _face(brow_dy=0.0, pinch_dx=0.0, eye_closed=False, mouth=0.002, upper=None, lower=None):
         f = [[0.5, 0.45, 0.0] for _ in range(478)]
         for i, x in ((33, 0.40), (133, 0.46), (362, 0.54), (263, 0.60)):
             f[i] = [x, 0.40, 0.0]
@@ -1003,7 +1003,7 @@ class FaceTrack(unittest.TestCase):
             f[i] = [x, 0.35 + brow_dy, 0.0]
         f[55], f[285] = [0.47 + pinch_dx, 0.36, 0.0], [0.53 - pinch_dx, 0.36, 0.0]
         lid = 0.001 if eye_closed else 0.01
-        f[159], f[145] = [0.43, 0.40 - lid, 0.0], [0.43, 0.40 + lid, 0.0]
+        f[159], f[145] = [0.43, 0.40 - (lid if upper is None else upper), 0.0], [0.43, 0.40 + (lid if lower is None else lower), 0.0]
         f[386], f[374] = [0.57, 0.40 - lid, 0.0], [0.57, 0.40 + lid, 0.0]
         f[13], f[14] = [0.5, 0.55, 0.0], [0.5, 0.55 + mouth, 0.0]
         f[61], f[291] = [0.46, 0.56, 0.0], [0.54, 0.56, 0.0]
@@ -1027,12 +1027,12 @@ class FaceTrack(unittest.TestCase):
         faces = [self._face() for _ in range(15)] + [self._face(brow_dy=0.02, pinch_dx=0.01) for _ in range(30)]             + [self._face() for _ in range(15)]
         tr = ft.face_track(self._lm(faces), 5, 50, '0', '2026-12')
         self.assertEqual(set(tr), {'fps', 'channels', 'frames', 'source'})          # 얼굴 점은 저장하지 않음
-        self.assertEqual(tr['channels'], ['browDown', 'browUp', 'squint', 'aa', 'ee', 'ou'])
+        self.assertEqual(tr['channels'], ['browDown', 'browUp', 'squint', 'aa', 'ee', 'ou', 'browSad', 'pout'])
         self.assertEqual(len(tr['frames']), 50 - 5 + 1)                              # 클립 프레임 수와 같음
         a = np.asarray(tr['frames'])
-        self.assertEqual(a.shape[1], 6)
+        self.assertEqual(a.shape[1], 8)
         self.assertTrue(((a >= 0) & (a <= 1)).all())
-        self.assertEqual(a[0].tolist(), [0.0] * 6)                                    # 기준 얼굴은 0
+        self.assertEqual(a[0].tolist(), [0.0] * 8)                                    # 기준 얼굴은 0
         self.assertGreater(a[25 - 5, 0], 0.5)                                         # 눈썹을 내리면 찡그림
         self.assertEqual(a[25 - 5, 1], 0.0)
 
@@ -1042,6 +1042,29 @@ class FaceTrack(unittest.TestCase):
         faces = [self._face() for _ in range(20)] + [self._face(brow_dy=0.02, pinch_dx=0.01, eye_closed=True) for _ in range(5)]             + [self._face() for _ in range(20)]
         tr = ft.face_track(self._lm(faces), 0, 44, '0', '2026-12')
         self.assertEqual(max(r[0] for r in tr['frames']), 0.0)
+
+    def test_squint_is_lower_lid_not_looking_down(self):
+        import face_track as ft
+        # 손을 내려다보듯 위 눈꺼풀만 내려오면 눈 가늘게가 아니고, 아래 눈꺼풀이 올라가면 눈 가늘게
+        down = [self._face() for _ in range(15)] + [self._face(upper=0.002) for _ in range(30)] + [self._face() for _ in range(15)]
+        tr = ft.face_track(self._lm(down), 0, 59, '0', '2026-12')
+        self.assertEqual(max(r[2] for r in tr['frames']), 0.0)
+        sq = [self._face() for _ in range(15)] + [self._face(lower=0.002) for _ in range(30)] + [self._face() for _ in range(15)]
+        tr = ft.face_track(self._lm(sq), 0, 59, '0', '2026-12')
+        self.assertGreater(max(r[2] for r in tr['frames']), 0.4)
+
+    def test_pout_only_for_enabled_words(self):
+        import face_track as ft
+        # 입을 다문 채 입술이 두꺼워지는 값은 단어마다 켠 경우(WORD_STYLE pout)만 쓴다
+        def lips(th):
+            f = self._face()
+            f[0], f[17] = [0.5, 0.55 - th, 0.0], [0.5, 0.552 + th, 0.0]
+            return f
+        faces = [lips(0.01) for _ in range(15)] + [lips(0.016) for _ in range(30)] + [lips(0.01) for _ in range(15)]
+        on = ft.face_track(self._lm(faces), 0, 59, '1086', '2026-12')
+        off = ft.face_track(self._lm(faces), 0, 59, '0', '2026-12')
+        self.assertGreater(max(r[7] for r in on['frames']), 0.5)
+        self.assertEqual(max(r[7] for r in off['frames']), 0.0)
 
     def test_no_face_gives_none(self):
         import face_track as ft
