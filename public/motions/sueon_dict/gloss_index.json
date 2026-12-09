@@ -930,6 +930,96 @@
    "id": "11998",
    "path": "/motions/sueon_dict/11998.json",
    "duration": 3.9706
+  },
+  "돈": {
+   "id": "2374",
+   "path": "/motions/sueon_dict/2374.json",
+   "duration": 3.4368
+  },
+  "값": {
+   "id": "2374",
+   "path": "/motions/sueon_dict/2374.json",
+   "duration": 3.4368
+  },
+  "가격": {
+   "id": "2374",
+   "path": "/motions/sueon_dict/2374.json",
+   "duration": 3.4368
+  },
+  "금액": {
+   "id": "2374",
+   "path": "/motions/sueon_dict/2374.json",
+   "duration": 3.4368
+  },
+  "얼마": {
+   "id": "7806",
+   "path": "/motions/sueon_dict/7806.json",
+   "duration": 3.637
+  },
+  "몇": {
+   "id": "7806",
+   "path": "/motions/sueon_dict/7806.json",
+   "duration": 3.637
+  },
+  "알다": {
+   "id": "6031",
+   "path": "/motions/sueon_dict/6031.json",
+   "duration": 3.7204
+  },
+  "이름": {
+   "id": "7059",
+   "path": "/motions/sueon_dict/7059.json",
+   "duration": 3.5035
+  },
+  "성함": {
+   "id": "7059",
+   "path": "/motions/sueon_dict/7059.json",
+   "duration": 3.5035
+  },
+  "기차": {
+   "id": "6829",
+   "path": "/motions/sueon_dict/6829.json",
+   "duration": 3.8038
+  },
+  "열차": {
+   "id": "6829",
+   "path": "/motions/sueon_dict/6829.json",
+   "duration": 3.8038
+  },
+  "빨리": {
+   "id": "12442",
+   "path": "/motions/sueon_dict/12442.json",
+   "duration": 4.1375
+  },
+  "어서": {
+   "id": "12442",
+   "path": "/motions/sueon_dict/12442.json",
+   "duration": 4.1375
+  },
+  "얼른": {
+   "id": "12442",
+   "path": "/motions/sueon_dict/12442.json",
+   "duration": 4.1375
+  },
+  "좋다": {
+   "id": "9078",
+   "path": "/motions/sueon_dict/9078.json",
+   "duration": 3.5702
+  },
+  "늦다": {
+   "id": "9928",
+   "path": "/motions/sueon_dict/9928.json",
+   "duration": 3.637
+  },
+  "지각": {
+   "id": "9928",
+   "path": "/motions/sueon_dict/9928.json",
+   "duration": 3.637
+  },
+  "느리다": {
+   "id": "9928",
+   "path": "/motions/sueon_dict/9928.json",
+   "duration": 3.637
   }
  }
 }
