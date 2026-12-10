@@ -1,7 +1,7 @@
 // 앱 셸의 기본 캐시만 제공한다. AI API 응답이나 음성 파일은 저장하지 않는다.
-const CACHE = 'sueon-attempt3-appshell';
+const CACHE = 'sueon-appshell-v4'; // 아이콘이 바뀌면 이름을 올려 옛 캐시를 지운다
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'])));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/logo.svg'])));
   self.skipWaiting();
 });
 self.addEventListener('activate', (event) => {

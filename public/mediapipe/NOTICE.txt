@@ -1,0 +1,6 @@
+이 폴더(wasm)와 public/models/mediapipe/*.task 는 Google MediaPipe 배포 파일이다.
+- 실행 파일: @mediapipe/tasks-vision 1.2.2 (npm) 의 wasm 폴더
+- 모델: hand_landmarker.task(손), pose_landmarker_lite.task(몸), face_landmarker.task(얼굴) — Google MediaPipe 공개 모델
+- 변경: 없음. 받은 파일을 그대로 둔다
+라이선스: Apache License 2.0 — 전문은 저장소의 licenses/apache-2.0.txt, 앱의 /licenses 화면
+출처: https://github.com/google-ai-edge/mediapipe

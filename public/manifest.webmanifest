@@ -1,16 +1,38 @@
 {
   "id": "/",
-  "name": "SUEO:N - 수어온 (실험용)",
-  "short_name": "SUEO:N",
-  "description": "한국어 텍스트 및 음성 입력을 지원하는 한국수어 3D 아바타 기술 검증용 웹앱",
+  "name": "수어온 SUEO:N — 수어로 잇는 소통",
+  "short_name": "수어온",
+  "description": "한국어 음성·글을 한국수어 아바타로, 카메라 수어를 글로 바꿔 청인과 농인의 소통을 돕는 웹앱",
   "lang": "ko-KR",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f6f8",
-  "theme_color": "#0f766e",
+  "background_color": "#0b1a1f",
+  "theme_color": "#0b8f86",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }

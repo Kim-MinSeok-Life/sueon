@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { buildLexicon, planSentence, predicateStems, describePlan, numberGloss, strip, type DictEntry } from "../src/lib/ksl/planner.ts";
+import { buildLexicon, planSentence, predicateStems, describePlan, numberGloss, senseContext, strip, type DictEntry } from "../src/lib/ksl/planner.ts";
 import { jamoDistance } from "../src/lib/ksl/hangul.ts";
 
 // 실제 파일 없이도 돌도록 작은 시험용 사전을 쓴다(국립국어원 '배' 항목 구조를 그대로 본뜸).
@@ -35,6 +35,22 @@ test("용언 활용형 복원 규칙", () => {
   assert.ok(predicateStems("내리다").includes("내렸"));
   assert.ok(predicateStems("하다").includes("했"));
   assert.ok(predicateStems("춥다").includes("추워"));
+  // ㅎ 불규칙(빨개요·하얀)과 규칙 활용(좋아요)
+  assert.ok(predicateStems("빨갛다").includes("빨개"));
+  assert.ok(predicateStems("빨갛다").includes("빨간"));
+  assert.ok(predicateStems("하얗다").includes("하얘"));
+  assert.ok(!predicateStems("좋다").includes("조"));
+});
+
+test("목적어가 정해진 뜻(모자를 쓰다)은 그 말이 있을 때만 고른다(안경을 썼어요 ✗ 모자)", () => {
+  const l = buildLexicon({ glossItems: {}, dictionary: [
+    { id: 8317, w: [["쓰다", "모자를"], ["모자", "를 쓰다"]], c: "인간 > 신체 행위", d: true, h: "", j: null },
+    { id: 12104, w: [["사용"], ["쓰다"]], c: "기타", d: true, h: "", j: null },
+    { id: 7000, w: [["안경"]], c: "의생활", d: true, h: "", j: null },
+    { id: 5459, w: [["모자"]], c: "의생활", d: true, h: "", j: null }] });
+  const sense = (s: string) => planSentence(s, l).tokens.find((t) => t.lemma === "쓰다")?.sense?.id;
+  assert.notEqual(sense("안경을 썼어요"), 8317);
+  assert.equal(sense("모자를 썼어요"), 8317);
 });
 
 test("조사·어미를 떼고 수어 단어로 바꾼다 (조사는 수어로 표현하지 않음)", () => {
@@ -47,6 +63,13 @@ test("동음이의어 '배'를 함께 쓰인 말로 구분한다", () => {
   assert.equal(sense("나는 배를 먹었다"), 7845);
   assert.equal(sense("나는 배를 탔다"), 7846);
   assert.equal(sense("나는 배가 아프다"), 7847);
+});
+
+test("'와요'는 사전 표제어 '와'(와·과)가 아니라 오다로 읽는다", () => {
+  const lex2 = buildLexicon({ glossItems, dictionary: [...dictionary,
+    { id: 7, w: [["와"], ["과"]], c: "개념", d: true, h: "", j: null },
+    { id: 8, w: [["오다"]], c: "기타", d: true, h: "", j: null }] });
+  assert.deepEqual(planSentence("비가 와요", lex2).tokens.map((t) => t.lemma), ["비", "오다"]);
 });
 
 test("괄호 문맥 단서 '(비가)내리다'를 쓴다", () => {
@@ -111,6 +134,43 @@ test("실제 국립국어원 사전으로 '배' 구분", { skip: !existsSync(DIC
   assert.equal(sense("배가 아파요"), 7847);
 });
 
+test("실제 사전으로 '눈' 구분: 사이에 '많이'가 있어도 아프다면 신체, 오다면 날씨", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const rl = buildLexicon({ glossItems, dictionary: real });
+  const sense = (t: string) => planSentence(t, rl).tokens.find((x) => x.lemma === "눈")?.sense?.id;
+  assert.equal(sense("눈이 많이 아프고 약국 가야 해요"), 5397);
+  assert.equal(sense("눈이 많이 아파요"), 5397);
+  assert.equal(sense("눈이 많이 와요"), 5398);
+});
+
+test("정도 부사('많이'·'너무')는 수어 단어로 옮기지 않고 이유를 남긴다(「한국수어 문법」 2021, 141쪽)", () => {
+  const p = planSentence("눈이 많이 아파요", lex);
+  assert.ok(!p.tokens.some((t) => t.surface === "많이" || t.lemma === "많다"), p.tokens.map((t) => t.lemma).join(","));
+  assert.ok(p.corrections.some((c) => c.from === "많이" && c.to === ""));
+  assert.ok(p.reasons.some((r) => r.includes("141쪽")));
+  assert.ok(!planSentence("너무 아파요", lex).tokens.some((t) => t.surface === "너무"));
+});
+
+test("수어온사전 단어는 하나만 넣어도 동작의 사전 번호 뜻으로 재생한다(반대·맞다)", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../public/motions/sueon_dict/${p}`, import.meta.url), "utf8"));
+  const rl = buildLexicon({ glossItems: read("gloss_index.json").items, dictionary: real, motionSenses: read("senses.json") });
+  for (const [w, id] of [["반대", 7790], ["맞다", 11077]] as const) {
+    const t = planSentence(w, rl).tokens[0];
+    assert.equal(t.status, "playable");
+    assert.equal(t.sense?.id, id);
+  }
+});
+
+test("받침을 붙인 어간(갈) 뒤에 '아'로 시작하는 말이 오면 가다로 읽지 않는다", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const rl = buildLexicon({ glossItems: { "가다": { path: "/m/go.json" } }, dictionary: real });
+  const lemmas = (t: string) => planSentence(t, rl).tokens.map((x) => x.lemma);
+  assert.ok(!lemmas("갈아타요").includes("가다"));
+  assert.deepEqual(lemmas("갈게요"), ["가다"]);
+  assert.deepEqual(lemmas("갑니다"), ["가다"]);
+});
+
 // ---- 실제 문장 처리 보강 규칙
 const lex2 = buildLexicon({
   glossItems: {
@@ -124,7 +184,7 @@ const lex2 = buildLexicon({
 });
 const g2 = (text: string) => planSentence(text, lex2).order.map((t) => t.lemma);
 
-test("복합명사 나누기 + 유의어(요금→돈)로 외부 데이터 문장 표현에 맞춘다", () => {
+test("복합명사 나누기 + 유의어(요금→돈)로 동작 목록의 표기에 맞춘다", () => {
   assert.deepEqual(g2("택시 기본요금 얼마예요?"), ["택시", "기본", "돈", "얼마"]);
 });
 
@@ -146,20 +206,6 @@ test("다른 뜻으로 촬영된 동작은 재생하지 않는다 (배를 탔다
   assert.match(ride.note ?? "", /다른 뜻/);
   const belly = planSentence("배가 아파요", lex2).tokens.find((t) => t.lemma === "배")!;
   assert.equal(belly.status, "playable");
-});
-
-// 실제 생성된 동작 사전(있을 때만) 검사
-const GLOSS = new URL("../public/motions/extsrc_gloss/index.json", import.meta.url);
-test("수어 단어 동작 사전: 파일 존재·관통 0·문맥 기록", { skip: !existsSync(GLOSS) }, () => {
-  const idx = JSON.parse(readFileSync(GLOSS, "utf8"));
-  assert.equal(idx.format, "sueon-gloss-library/v1");
-  const items = Object.values(idx.items) as { path: string; penetration_after_cm: Record<string, number>; context?: string[] }[];
-  assert.ok(items.length >= 300);
-  for (const it of items) {
-    assert.ok(existsSync(new URL(`../public${it.path}`, import.meta.url)), it.path);
-    assert.ok(Math.max(...Object.values(it.penetration_after_cm)) <= 0.2);
-    assert.ok(Array.isArray(it.context));
-  }
 });
 
 // 하다 용언, 오타 교정 대상, 겹조사
@@ -190,7 +236,7 @@ test("'ㄹ 수 있다/없다'는 수어 가능/불가능으로 바꾼다('수'�
   assert.deepEqual(planSentence("지하철 갈 수 없어요", lx).order.map((t) => t.lemma), ["지하철", "가다", "불가능"]);
 });
 
-test("N호선은 외부 데이터 표기 'N호' 동작으로(있는 노선만), 없으면 지숫자 필요로 남긴다", () => {
+test("N호선은 동작 목록의 'N호' 동작으로(있는 노선만), 없으면 지숫자 필요로 남긴다", () => {
   const lx = buildLexicon({ glossItems: { ...glossItems, "1호": { path: "/m/line1.json" } }, dictionary });
   const one = planSentence("1호선 타요", lx);
   assert.equal(one.order[0].lemma, "1호");
@@ -265,4 +311,30 @@ test("'-셔야 하다'·방향 표현·'조심히'", () => {
   assert.deepEqual(g("강남 방면으로 가셔야 해요"), ["강남", "가다"]);
   assert.deepEqual(g("강남 방향으로 가세요"), ["강남", "가다"]);
   assert.deepEqual(g("조심히 가세요"), ["조심", "가다"]);
+});
+
+test("음성 입력 '?': 의문문에만 쓰는 끝말일 때만", async () => {
+  const { endsWithQuestionEnding } = await import("../src/lib/ksl/planner.ts");
+  for (const q of ["택시 탈까요", "어디 갈까", "여기 입니까", "표 있습니까", "어디 가냐", "괜찮은가요", "여기인가요", "언제 오던가요", "택시 타니"])
+    assert.equal(endsWithQuestionEnding(q, lex), true, q);
+  for (const s of ["학교에 가요", "가요", "도움이 필요하세요", "바쁘니까", "맞죠", "택시 타요", "어머니", "배가 아파요"])
+    assert.equal(endsWithQuestionEnding(s, lex), false, s);
+});
+
+test("같은 말이 두 번 나오면 말마다 바로 뒤 말로 뜻을 고른다(눈이 내려서 눈이 아파요)", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const rl = buildLexicon({ glossItems: { "눈": { path: "/m/eye.json" }, "아프다": { path: "/m/sick.json" } }, dictionary: real });
+  const p = planSentence("눈이 내려서 눈이 아파요", rl);
+  assert.deepEqual(p.tokens.filter((t) => t.lemma === "눈").map((t) => t.sense?.id), [5398, 5397]);
+  assert.ok(!p.tokens.some((t) => t.lemma === "내리다"), "눈(날씨) 뒤 내리다는 날씨 수어에 합침");
+  assert.deepEqual(senseContext(["눈", "내리다", "눈", "아프다"], 0), ["내리다"]);
+  assert.deepEqual(senseContext(["눈", "내리다", "눈", "아프다"], 2), ["아프다"]);
+  assert.deepEqual(senseContext(["가다", "눈", "아프다"], 1), ["가다", "아프다"]);
+});
+
+test("'서울역'은 사전 결합정보대로 서울 + 기차역", { skip: !existsSync(DICT) }, () => {
+  const real = JSON.parse(readFileSync(DICT, "utf8")).entries as DictEntry[];
+  const rl = buildLexicon({ glossItems: { "서울": { path: "/m/seoul.json" }, "기차역": { path: "/m/station.json" } }, dictionary: real });
+  assert.deepEqual(planSentence("서울역", rl).order.map((t) => t.lemma), ["서울", "기차역"]);
+  assert.deepEqual(planSentence("서울역에 가요", rl).tokens.map((t) => t.lemma).slice(0, 2), ["서울", "기차역"]);
 });

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """공유용 ZIP 만들기: 실행에 필요한 파일만 담고 원본 대용량 자료는 뺀다.
 
-빼는 것: node_modules, .next, 외부 데이터 원본 ZIP·폴더(extsrc_data/, 수어 영상/, 004.수어영상/, extsrc_download/),
-         참고 PDF·도구 문서, 외부 데이터 모델 코드(03.AI모델/), 비밀 설정(.env*), IntelliJ 설정(.idea)
+빼는 것: node_modules, .next, ZIP, 로컬 제외 목록(.git/info/exclude)에 적은 폴더,
+         참고 PDF·도구 문서, 비밀 설정(.env*), IntelliJ 설정(.idea)
 담는 것: 소스·스크립트·테스트·문서(개발자참고.pdf 포함), 아바타, 파생 동작 JSON(public/motions), 사전(public/ksl), 발췌 키포인트(data/)
 
 --github: GitHub에 올라갈 파일만 담는다(.gitignore 기준을 git으로 직접 적용). 파생 동작은 담고, 발췌 키포인트·비교표는 빠진다.
@@ -13,6 +13,7 @@
   python scripts/make_release_zip.py ..\\sueon_github.zip --github
 """
 import argparse
+import fnmatch
 import os
 import re
 import subprocess
@@ -22,8 +23,11 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_DIRS = {'node_modules', '.next', '__pycache__', '.git', '.idea', 'test-results',
-             '수어 영상', '004.수어영상', 'extsrc_download', '03.AI모델', 'extsrc_data', 'extsrc_data'}
+SKIP_DIRS = {'node_modules', '.next', '__pycache__', '.git', '.idea', 'test-results'}
+# 로컬 제외 목록(.git/info/exclude, 저장소에 올라가지 않음)에 적은 폴더 이름도 뺀다
+LOCAL_EXCLUDE = ROOT / '.git' / 'info' / 'exclude'
+LOCAL_DIRS = [ln.strip().strip('/') for ln in (LOCAL_EXCLUDE.read_text(encoding='utf-8').splitlines() if LOCAL_EXCLUDE.exists() else [])
+              if ln.strip().endswith('/') and not ln.startswith('#')]
 SKIP_EXT = {'.zip', '.irx638', '.pdf', '.docx', '.pptx', '.csv', '.tsbuildinfo', '.mp4'}
 
 
@@ -43,8 +47,7 @@ def skip(rel: Path) -> bool:
 
 # GitHub용인데 이런 경로가 나오면 .gitignore가 깨진 것이므로 ZIP을 만들지 않는다(원본 데이터·원본 좌표 발췌·비밀 설정)
 GITHUB_FORBIDDEN = re.compile(
-    r'(^|/)(extsrc_data|extsrc_data|extsrc_download|수어 영상|004\.수어영상)/'
-    r'|^data/keypoints/|^data/video_compare\.json$|(^|/)\.env(?!\.example$)|\.(zip|mp4)$')
+    r'^data/keypoints/|^data/video_compare\.json$|(^|/)\.env(?!\.example$)|\.(zip|mp4)$')
 
 
 def github_files() -> list[Path]:
@@ -53,7 +56,8 @@ def github_files() -> list[Path]:
         gitdir = Path(tmp) / 'g'
         subprocess.run(['git', 'init', '-q', '--bare', str(gitdir)], check=True)
         out = subprocess.run(['git', f'--git-dir={gitdir}', f'--work-tree={ROOT}', '-c', 'core.quotepath=false',
-                              'ls-files', '--others', '--cached', '--exclude-standard', '-z'],
+                              'ls-files', '--others', '--cached', '--exclude-standard',
+                              *([f'--exclude-from={LOCAL_EXCLUDE}'] if LOCAL_EXCLUDE.exists() else []), '-z'],
                              check=True, capture_output=True, cwd=ROOT).stdout.decode('utf-8')
     return sorted(Path(x) for x in out.split('\0') if x)
 
@@ -82,7 +86,9 @@ def main(argv=None):
         return 0
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for dp, dns, fns in os.walk(ROOT):
-            dns[:] = [d for d in dns if d not in SKIP_DIRS]
+            rel_dir = Path(dp).relative_to(ROOT).as_posix()
+            dns[:] = [d for d in dns if d not in SKIP_DIRS
+                      and not any(fnmatch.fnmatch(f'{rel_dir}/{d}'.lstrip('./'), g) or fnmatch.fnmatch(d, g) for g in LOCAL_DIRS)]
             for f in fns:
                 p = Path(dp) / f
                 rel = p.relative_to(ROOT)

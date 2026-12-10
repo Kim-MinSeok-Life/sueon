@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""2D 키포인트(정면 카메라 한 대)만 있는 외부 데이터 지문자(CROWD) 데이터를 리타기팅용 3D로 복원한다.
+"""정면 카메라 한 대의 2D 좌표를 리타기팅용 3D로 복원한다.
 
 AI 모델이 아니라 기하 계산이다.
-- 뼈 길이: 실제 농인(REAL02) 3D에서 잰 비율을 쓴다(lift_ref.json).
-- 손바닥: 손목·손가락 뿌리 5점을 실측 손바닥 모양에 맞춰 기울기(회전)를 구한다(정사영 가정).
+- 뼈 길이·손바닥 모양: 기본은 우리 아바타(public/models/avatar.vrm) T-포즈에서 잰 값(lift_ref_avatar.json,
+  scripts/build_lift_ref_vrm.py로 생성)을 쓴다.
+- 손바닥: 손목·손가락 뿌리 5점을 기준 손바닥 모양에 맞춰 기울기(회전)를 구한다(정사영 가정).
   화면에 같게 보이는 기울기가 2개 나오면, 아래팔 방향과 더 자연스럽게 이어지는 쪽을 고른다.
 - 손가락: 마디는 손바닥 쪽으로만 굽는다는 해부학 제약 아래, 화면에 보이는 2D 위치와 가장 맞는 굽힘 각도를 찾는다.
 - 팔: 어깨→팔꿈치→손목의 화면상 길이가 실제 길이보다 짧은 만큼 카메라 쪽으로 나와 있다고 본다.
-정확도는 REAL02(2D와 3D가 모두 있음)로 검증한다: python scripts/lift_2d.py validate <samples.json>
+검증: python scripts/lift_2d.py validate <samples.json> (2D와 3D 정답이 함께 있는 표본 파일)
 """
 from __future__ import annotations
 
@@ -18,12 +19,12 @@ from pathlib import Path
 
 import numpy as np
 
-REF_PATH = Path(__file__).resolve().parent / 'lift_ref.json'
+REF_PATH = Path(__file__).resolve().parent / 'lift_ref_avatar.json'   # 기본: 아바타에서 잰 값(저장소에 포함 가능)
 PALM = [0, 5, 9, 13, 17]                      # 손목 + 검지·중지·약지·소지 뿌리
 FINGERS = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]]
 THUMB = [0, 1, 2, 3, 4]
 BONES = [(0, 1), (1, 2), (2, 3), (3, 4)] + [(f[i], f[i + 1]) for f in FINGERS for i in range(3)]
-DEPTH_M = 2.4          # 카메라~몸통 거리(REAL02 실측 2.3~2.5m)
+DEPTH_M = 2.4          # 카메라~몸통 거리(실측 2.3~2.5m)
 MIN_CONF = 0.15
 TH1 = np.radians(np.arange(-20, 121, 2))     # 첫 마디 굽힘 후보
 PH1 = np.radians(np.arange(-30, 31, 3))      # 첫 마디 좌우 벌림 후보
@@ -51,7 +52,7 @@ def palm_frame(h3):
     return np.stack([x, y, n], axis=1)
 
 
-# ---------------------------------------------------------------- 기준값(REAL02 3D에서 측정)
+# ---------------------------------------------------------------- 기준값(3D 촬영에서 측정)
 def build_ref(samples):
     ref = {}
     for side in ('left', 'right'):
@@ -88,8 +89,9 @@ def build_ref(samples):
     return ref
 
 
-def load_ref():
-    return json.loads(REF_PATH.read_text(encoding='utf-8'))
+def load_ref(path: Path | str | None = None):
+    """기준값 읽기. path를 주지 않으면 아바타 기준값(lift_ref_avatar.json)."""
+    return json.loads(Path(path or REF_PATH).read_text(encoding='utf-8'))
 
 
 # ---------------------------------------------------------------- 손 복원
@@ -124,7 +126,9 @@ def fit_palm(obs, conf, ref, fore_dir, prev_n=None):
         d = R @ unit(T[2])
         score = d @ fore_dir if fore_dir is not None else -abs(d[2])
         if prev_n is not None:   # 촬영본 안에서는 앞 프레임 손바닥 방향과 이어지는 쪽을 더 선호(뒤집힘 떨림 방지)
-            score += row3 @ prev_n
+            # 손바닥 법선(카메라 좌표)은 R의 3열(R @ e3)이다. 예전에는 3행(row3)과 비교해 두 해가 프레임마다 번갈아 뽑혔고
+            # ('화장실' 오른손 소지 뿌리 깊이 +5/-5cm 교대), 이후 깊이 시간 평활이 둘을 평균해 손바닥이 정면으로 납작해졌다
+            score += R[:, 2] @ prev_n
         if best is None or score > best[0]:
             best = (score, R)
     return best[1], s
@@ -189,8 +193,9 @@ def lift_hand(obs, conf, ref, fore_dir, state=None):
 
 
 # ---------------------------------------------------------------- 몸·팔 복원
-def lift_frame(p, ref, m_per_px, center, state=None):
-    """한 프레임(2D px) → 외부 데이터 3D와 같은 축(미터, x 오른쪽, y 아래, z 깊이)의 body25·양손"""
+def lift_frame(p, ref, m_per_px, center, state=None, upper_shrink=0.9):
+    """한 프레임(2D px) → 카메라 축 3D(미터, x 오른쪽, y 아래, z 깊이)의 body25·양손.
+    upper_shrink: 위팔 길이에 곱하는 값(기본 0.9 = 예전 동작). 수어자 본인 비율(body_proportions)을 쓸 때는 1.0"""
     pose, pc = pts(p['pose_keypoints_2d'], 25)
     B = ref['body']
     sw_px = B['shoulder_m'] / m_per_px
@@ -202,8 +207,8 @@ def lift_frame(p, ref, m_per_px, center, state=None):
     hands = {}
     for side, (sh, el, wr), (ur, fr) in (('right', (2, 3, 4), (B['upper_r'], B['fore_r'])),
                                           ('left', (5, 6, 7), (B['upper_l'], B['fore_l']))):
-        # 위팔은 실측상 앞뒤가 반반이라 길이를 10% 줄여 깊이를 덜 준다(REAL02 검증: 오차 8.1°→4.9°)
-        for a, b, r in ((sh, el, ur * 0.9), (el, wr, fr)):
+        # 위팔은 실측상 앞뒤가 반반이라 길이를 10% 줄여 깊이를 덜 준다(검증: 오차 8.1°→4.9°)
+        for a, b, r in ((sh, el, ur * upper_shrink), (el, wr, fr)):
             l = np.linalg.norm(pose[b] - pose[a])
             xyz[b, 2] = xyz[a, 2] - math.sqrt(max((r * sw_px) ** 2 - l * l, 0))   # 카메라 쪽(앞)
         fore = unit(xyz[wr] - xyz[el])
@@ -223,8 +228,9 @@ def lift_frame(p, ref, m_per_px, center, state=None):
     return to_m(xyz), to_m(hands['left']), to_m(hands['right'])
 
 
-def lift_take(frames2d, ref, upper_body):
-    """촬영본 전체(2D 프레임 목록) → sueon-keypoints3d/v1 frames"""
+def lift_take(frames2d, ref, upper_body, shoulder_px=None, upper_shrink=0.9):
+    """촬영본 전체(2D 프레임 목록) → sueon-keypoints3d/v1 frames.
+    shoulder_px: 돌지 않았을 때 어깨폭(px). None이면 예전처럼 어깨폭 중앙값(body_proportions는 90% 분위수를 준다)"""
     sw = []
     for p in frames2d:
         pose, pc = pts(p['pose_keypoints_2d'], 25)
@@ -232,11 +238,11 @@ def lift_take(frames2d, ref, upper_body):
             sw.append(np.linalg.norm(pose[2] - pose[5]))
     if not sw:
         raise ValueError('어깨를 찾지 못함')
-    m_per_px = ref['body']['shoulder_m'] / float(np.median(sw))
+    m_per_px = ref['body']['shoulder_m'] / float(shoulder_px or np.median(sw))
     center = np.median([pts(p['pose_keypoints_2d'], 25)[0][1] for p in frames2d], axis=0)
     out, state = [], {}
     for i, p in frames2d_enum(frames2d):
-        body, left, right = lift_frame(p, ref, m_per_px, center, state)
+        body, left, right = lift_frame(p, ref, m_per_px, center, state, upper_shrink)
         r5 = lambda a: [[round(v, 5) for v in q] for q in a]
         out.append({'i': i, 'body': r5([body[j] for j in upper_body]), 'left': r5(left), 'right': r5(right)})
     return out, m_per_px
@@ -293,16 +299,8 @@ def validate(samples, ref):
 def main(argv=None):
     argv = argv or sys.argv[1:]
     cmd, path = argv[0], argv[1]
-    samples = json.loads(Path(path).read_text())
-    if cmd == 'build-ref':
-        # 앞 절반으로 기준값을 만들고, 뒤 절반은 검증에만 쓴다(같은 데이터로 맞추고 재는 것 방지)
-        takes = sorted({s['take'] for s in samples})
-        train = set(takes[: len(takes) // 2])
-        ref = build_ref([s for s in samples if s['take'] in train])
-        ref['note'] = 'REAL02 단어 3D에서 측정한 뼈 길이·손바닥 모양(scripts/lift_2d.py build-ref)'
-        REF_PATH.write_text(json.dumps(ref, ensure_ascii=False, indent=1), encoding='utf-8')
-        print('기준값 저장:', REF_PATH)
-    elif cmd == 'validate':
+    samples = json.loads(Path(path).read_text(encoding='utf-8'))
+    if cmd == 'validate':
         ref = load_ref()
         takes = sorted({s['take'] for s in samples})
         test = set(takes[len(takes) // 2:])

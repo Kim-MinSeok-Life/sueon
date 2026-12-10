@@ -74,7 +74,7 @@ async def main():
         badge = await pg.inner_text(".seg .badge")
         await pg.wait_for_timeout(500)
         st = await pg.evaluate("window.__SUEON__.playerState().status")
-        check("준비 중" in badge and st == "idle", f"'안녕하세요' → '{badge}', 재생 상태 {st}")
+        check("동작 없음" in badge and st == "idle", f"'안녕하세요' → '{badge}', 재생 상태 {st}")
         bubble = await pg.inner_text(".bubble")
         check("안녕하세요" in bubble, "입력 문장이 말풍선에 유지됨")
 
@@ -107,19 +107,6 @@ async def main():
         for bone, deg in peak.items():
             check(deg >= MIN_DEG, f"#팔테스트 {bone} 최대 회전 {deg:.1f}°")
 
-        # 외부 데이터 원본 3D 좌표에서 생성한 검증 전 클립도 로드 및 관절 회전을 확인한다.
-        await submit(pg, "#WORD1501")
-        await pg.wait_for_function("window.__SUEON__.playerState().status==='playing'")
-        sample = await measure(pg, ["rightUpperArm", "leftLowerArm"], timeout_s=90)
-        check(max(sample.values()) >= 10, f"외부 데이터 유래 실험 모션 관절 회전 관측: {sample}")
-
-        # 실제 뜻이 확인된 표제어라도 움직임 자체는 미검증인 데모로만 재생된다.
-        await submit(pg, "운전면허")
-        await pg.wait_for_function("window.__SUEON__.playerState().status==='playing'")
-        labels = await pg.locator(".seg-word").all_inner_texts()
-        check(any("운전면허" in label for label in labels), f"표제어 운전면허 연결: {labels}")
-        check("정확도 미검증" in await pg.inner_text(".seg .badge"), "정확도 미검증 상태 표시")
-
         # 일반 사용자 모드는 복잡한 실험용 항목을 보여주지 않는다.
         public_pg = await browser.new_page(viewport={"width": 320, "height": 645}, device_scale_factor=1)
         public_errors = []
@@ -133,7 +120,7 @@ async def main():
         public_pg.locator("#sentence")
         await public_pg.fill("#sentence", "안녕하세요")
         await public_pg.get_by_role("button", name="수어로 보기").click()
-        check("준비 중" in (await public_pg.inner_text(".seg .badge")), "검증 전 수어를 재생 가능하다고 표시하지 않음")
+        check("동작 없음" in (await public_pg.inner_text(".seg .badge")), "검증 전 수어를 재생 가능하다고 표시하지 않음")
         check(not public_errors, f"모바일 페이지 런타임 오류 {len(public_errors)}건")
         check(not page_errors, f"페이지 런타임 오류 {len(page_errors)}건 {page_errors[:2]}")
         await public_pg.close()

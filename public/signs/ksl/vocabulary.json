@@ -1,0 +1,306 @@
+{
+ "format": "sueon-sign-vocabulary/v1",
+ "note": "카메라가 알아볼 말. 지금 견본(templates.json) 데이터는 없다. 견본이 있는 말은 모두 알아보고, verified=true(국립국어원 사전 대조 '일치')가 아닌 말은 화면에 '(표준 대조 전)'을 붙인다. korean은 입력칸에 넣을 한국어(없으면 수어 단어 이름 그대로).",
+ "entries": [
+  {
+   "gloss": "맞다",
+   "korean": "맞아요",
+   "verified": true,
+   "evidence": "사전 #11077 일치(2인 판정)"
+  },
+  {
+   "gloss": "여기",
+   "korean": "여기요",
+   "verified": true,
+   "evidence": "사전 #8472 일치(2인 판정)"
+  },
+  {
+   "gloss": "있다",
+   "korean": "있어요",
+   "verified": true,
+   "evidence": "사전 #8966·#6281 두 뜻 모두 일치"
+  },
+  {
+   "gloss": "여기 있다",
+   "korean": "여기 있어요",
+   "verified": true,
+   "evidence": "문장 견본. 여기 #8472, 있다(존재) #6281 일치"
+  },
+  {
+   "gloss": "괜찮다",
+   "korean": "괜찮아요",
+   "verified": true,
+   "evidence": "사전 #9466 일치(소지만 펴서 턱에, 수치 확인)"
+  },
+  {
+   "gloss": "무엇",
+   "korean": "뭐예요?",
+   "verified": true,
+   "evidence": "사전 #7224 일치(수치 확인)"
+  },
+  {
+   "gloss": "곳",
+   "korean": "곳",
+   "verified": true,
+   "evidence": "사전 #4623 일치(2인 판정)"
+  },
+  {
+   "gloss": "내리다",
+   "korean": "내려요",
+   "verified": true,
+   "evidence": "사전 #6177(하차) 일치(2인 판정)"
+  },
+  {
+   "gloss": "감사합니다",
+   "korean": "감사합니다",
+   "verified": true,
+   "evidence": "사전 #2372 일치(2인 판정, 문장 촬영 기준)"
+  },
+  {
+   "gloss": "알다",
+   "korean": "알아요",
+   "verified": false,
+   "evidence": "1인 판정만(독립 검토 전)"
+  },
+  {
+   "gloss": "모르다",
+   "korean": "몰라요",
+   "verified": false,
+   "evidence": "1인 판정만, 견본 1개"
+  },
+  {
+   "gloss": "좋다",
+   "korean": "좋아요",
+   "verified": false,
+   "evidence": "1인 판정만"
+  },
+  {
+   "gloss": "기다리다",
+   "korean": "기다려요",
+   "verified": false,
+   "evidence": "1인 판정만"
+  },
+  {
+   "gloss": "화장실",
+   "korean": "화장실",
+   "verified": false,
+   "evidence": "1인 판정만"
+  },
+  {
+   "gloss": "지하철",
+   "korean": "지하철",
+   "verified": false,
+   "evidence": "1인 판정만"
+  },
+  {
+   "gloss": "시청 내리다",
+   "korean": "시청에서 내려요?",
+   "verified": true,
+   "evidence": "문장 견본. 시청 #7254, 내리다(하차) #6177 일치(2인 판정)"
+  },
+  {
+   "gloss": "지하철 반대 건너다 방법",
+   "korean": "반대편으로 어떻게 건너가요?",
+   "verified": false,
+   "evidence": "문장 견본. 건너다는 애매(움직임 경로 차이) — 시나리오 시험용"
+  },
+  {
+   "gloss": "길 안내하다 도와주다",
+   "korean": "길 안내해 드릴까요?",
+   "verified": true,
+   "evidence": "문장 견본. 길·안내하다·도와주다 일치"
+  },
+  {
+   "gloss": "아니다",
+   "korean": "아니요",
+   "verified": false,
+   "evidence": "문장 견본. 아니다 애매(좌표만 있음)"
+  },
+  {
+   "gloss": "지하철 반대 건너다 가다",
+   "korean": "반대편으로 건너가세요",
+   "verified": false,
+   "evidence": "문장 견본. 건너다·가다 애매"
+  },
+  {
+   "gloss": "유리 내리다",
+   "korean": "창문 내려 드릴게요",
+   "verified": false,
+   "evidence": "문장 견본. 창문 내리다는 사전 표제어 없음"
+  },
+  {
+   "gloss": "유리 올리다",
+   "korean": "창문 올려 드릴게요",
+   "verified": false,
+   "evidence": "문장 견본. 올리다는 사전 표제어 없음"
+  },
+  {
+   "gloss": "여기 내리다 맞다",
+   "korean": "여기서 내리는 거 맞아요",
+   "verified": true,
+   "evidence": "문장 견본. 여기·내리다·맞다 일치"
+  },
+  {
+   "gloss": "지하철 곳 명동 맞다",
+   "korean": "명동 가는 지하철 타는 곳 맞아요?",
+   "verified": false,
+   "evidence": "문장 견본. 명동 애매(줄임형)"
+  },
+  {
+   "gloss": "도착 아직",
+   "korean": "아직 안 왔어요?",
+   "verified": true,
+   "evidence": "문장 견본. 도착 #10336·아직 #3573 일치(작업자·검토자 2인 판정)"
+  },
+  {
+   "gloss": "왜",
+   "korean": "왜요?",
+   "verified": false,
+   "evidence": "문장 견본. 왜 #7713 1인 판정만, 견본 1개"
+  },
+  {
+   "gloss": "시간 지연되다",
+   "korean": "열차 시간이 지연되고 있어요",
+   "verified": false,
+   "evidence": "문장 견본. 시간 #24028 일치, 지연되다는 사전과 다름"
+  },
+  {
+   "gloss": "도착 시간 알려받다",
+   "korean": "도착 시간 알려 주실 수 있어요?",
+   "verified": false,
+   "evidence": "문장 견본. 단어 사전 대조 전, 견본 1개"
+  },
+  {
+   "gloss": "도착 시간 알려주다",
+   "korean": "도착 시간 알려 드릴게요",
+   "verified": false,
+   "evidence": "문장 견본. 단어 사전 대조 전, 견본 1개"
+  },
+  {
+   "gloss": "도움받다 가능",
+   "korean": "도움이 필요하세요?",
+   "verified": false,
+   "evidence": "문장 견본. 도움받다·가능 애매(2인 판정)"
+  },
+  {
+   "gloss": "서울",
+   "korean": "서울",
+   "verified": true,
+   "evidence": "사전 #5407 일치(2인, 촬영자 2명)"
+  },
+  {
+   "gloss": "기차역",
+   "korean": "역",
+   "verified": true,
+   "evidence": "사전 #2760(기차역/역) 일치(2인)"
+  },
+  {
+   "gloss": "필요",
+   "korean": "필요",
+   "verified": true,
+   "evidence": "사전 #1420 일치(2인, 촬영자 2명)"
+  },
+  {
+   "gloss": "가다",
+   "korean": "가요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #11796. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "감사",
+   "korean": "감사합니다",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #2372. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "건너다",
+   "korean": "건너요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #11219. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "길",
+   "korean": "길",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #6724. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "꼭",
+   "korean": "꼭",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #12710. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "눈(날씨)",
+   "korean": "눈",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #5398. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "눈(신체)",
+   "korean": "눈",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #5397. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "돕다",
+   "korean": "도와요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #5447. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "반대",
+   "korean": "반대",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #7790. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "병원",
+   "korean": "병원",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #10964. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "아프다",
+   "korean": "아파요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #5621. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "안경",
+   "korean": "안경",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #7000. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "안내",
+   "korean": "안내해요",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #11012. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "약",
+   "korean": "약",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #11990. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "약국",
+   "korean": "약국",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #7016. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "어떻게",
+   "korean": "어떻게",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #7256. 인식 견본 없음, 표준 대조 전"
+  },
+  {
+   "gloss": "우산",
+   "korean": "우산",
+   "verified": false,
+   "evidence": "국립국어원 한국수어사전 #12059. 인식 견본 없음, 표준 대조 전"
+  }
+ ]
+}
