@@ -19,6 +19,7 @@ import { SignSegmenter } from "@/lib/signRecognition/segmenter";
 import type { Candidate, TemplateSet } from "@/lib/signRecognition/classifier";
 import { scenarioLines, type Block, type WorkerOut } from "@/lib/signRecognition/utterance";
 import { createRecognizer, type Recognizer } from "@/lib/signRecognition/recognizer";
+import { loadTemplates } from "@/lib/signRecognition/signData";
 import { lineTextByGlosses, scenarioGlosses, type ScenarioSet } from "@/lib/scenarios";
 
 // 의문사 수어 이름: 이 단어가 있으면 문장 끝에 '?'를 붙인다
@@ -238,8 +239,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   // (견본이 있는 다른 말도 알아보지만, 옆에 대조 결과를 붙여 구분한다)
   const [known, setKnown] = useState<string[]>([]);
   useEffect(() => {
+    // 견본은 여기서 미리 받아 기억해 둔다(카메라를 켜거나 바꿀 때 다시 받지 않는다: signData.ts)
     Promise.all([
-      fetch(`${basePath}/templates.json`).then((r) => (r.ok ? r.json() : null)),
+      loadTemplates(`${basePath}/templates.json`).then((r) => r.set),
       fetch("/motions/sueon_dict/index.json").then((r) => (r.ok ? r.json() : null)),
     ]).then(([tpl, dict]: [TemplateSet | null, { items: Record<string, DictItem> } | null]) => {
       if (!tpl || !dict) return;
@@ -254,7 +256,12 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   }, [basePath]);
   const knownList = known.length ? <p className="camsign-known">먼저 시험해 볼 말(수어온사전 대조 통과): {known.join(" · ")}</p> : null;
 
+  // 카메라 시작 번호: 켜기·바꾸기·끄기 때마다 올린다. 앞서 시작한 준비·화면 처리는 자기 번호가 지금 번호와 다르면 스스로 그만둔다
+  // (바꾸기를 누른 뒤에도 옛 처리가 남아 판정기 없이 구간을 잡는 일을 막는다)
+  const genRef = useRef(0);
+
   function stop() {
+    genRef.current++;
     stopRef.current = true;
     cancelAnimationFrame(rafRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -280,6 +287,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       return;
     }
     stop(); stopRef.current = false;
+    const gen = genRef.current;
+    /** 이 시작이 끝났는가: 끄기를 눌렀거나, 뒤에 다른 시작(카메라 바꾸기)이 생겼다 */
+    const dead = () => stopRef.current || gen !== genRef.current;
     setPhase("loading"); setMessage("카메라와 인식 모델을 준비하고 있어요…");
     try {
       const video = videoRef.current!;
@@ -292,6 +302,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         // 해상도는 1280×720을 바란다(멀리 선 사람의 손을 잘라 키울 때 화질이 남게). 기기가 못 하면 브라우저가 낮춘다
         const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
         const stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: face, ...size }, audio: false });
+        // 허용을 기다리는 사이에 다른 시작이 생겼으면 방금 연 카메라만 닫고 그만둔다
+        if (gen !== genRef.current) { stream.getTracks().forEach((t) => t.stop()); return; }
         streamRef.current = stream;
         video.srcObject = stream;
         setZoom(null);
@@ -312,19 +324,19 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       }
       // 개발 전용 ?camtpl=: 다른 견본 파일(시험할 촬영을 뺀 것)로 바꿔 '처음 보는 촬영' 조건으로 시험한다
       const camtpl = process.env.NODE_ENV !== "production" ? new URLSearchParams(window.location.search).get("camtpl") : null;
-      const [vision, tplRes, vocabRes, dictRes, scenRes] = await Promise.all([
+      // 견본은 한 번 받으면 기억해 둔 것을 쓴다(카메라를 바꿀 때 다시 받다가 못 받는 일이 없게). 못 받으면 몇 번 더 시도한다
+      const [vision, tpl, vocabRes, dictRes, scenRes] = await Promise.all([
         import("@mediapipe/tasks-vision"),
-        fetch(camtpl && camtpl.startsWith("/_check/") ? camtpl : `${basePath}/templates.json`),
-        fetch(`${basePath}/vocabulary.json`),
+        loadTemplates(camtpl && camtpl.startsWith("/_check/") ? camtpl : `${basePath}/templates.json`),
+        fetch(`${basePath}/vocabulary.json`).catch(() => null),
         fetch("/motions/sueon_dict/index.json").catch(() => null),
         fetch("/scenarios/ksl/scenarios.json").catch(() => null),
       ]);
-      // 단어 견본 파일(templates.json)이 없으면 단어 인식은 하지 않고, 몸·손 찾기와 자리 안내만 한다.
+      if (dead()) return; // 받는 사이에 꺼졌거나 다른 시작이 생김(카메라는 stop()이 이미 닫았다)
+      // 단어 견본 파일(templates.json)을 끝내 못 받으면 단어 인식은 하지 않고, 몸·손 찾기와 자리 안내만 한다.
       // 견본이 없어도 몸·손 찾기, 거리 안내, '자리 잡는 중' 판단은 그대로 돌린다(단어로 바꾸는 단계만 쉰다)
-      let set: TemplateSet | null = null;
-      if (tplRes.ok) { try { set = (await tplRes.json()) as TemplateSet; } catch { set = null; } }
-      if (set && !Object.keys(set.words ?? {}).length) set = null;
-      const vocab = vocabRes.ok ? ((await vocabRes.json()).entries as VocabEntry[]) : [];
+      const set: TemplateSet | null = tpl.set;
+      const vocab = vocabRes?.ok ? ((await vocabRes.json()).entries as VocabEntry[]) : [];
       // 견본이 있는 말은 모두 알아본다. 옆에는 수어온사전 자체 대조 결과를 붙인다(dictMark)
       const dictStatus = dictRes?.ok ? dictStatusByGloss(((await dictRes.json()) as { items: Record<string, DictItem> }).items) : new Map<string, string>();
       dictStatusRef.current = dictStatus;
@@ -363,6 +375,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       const pose: PoseLandmarker = await make((delegate) => vision.PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: "/models/mediapipe/pose_landmarker_lite.task", delegate }, runningMode: "VIDEO",
       }), "pose");
+      // 모델을 만드는 사이에 꺼졌거나 다른 시작이 생겼으면, 방금 만든 모델만 닫고 그만둔다
+      const closeMine = (ms: ({ close(): void } | null)[]) => { for (const m of ms) { try { m?.close(); } catch { /* 이미 닫힘 */ } } };
+      if (dead()) { closeMine([hand, handCrop, pose]); return; }
       // 한 번만 닫는다. 실제 카메라에서는 stop()이 화면 갱신 예약을 취소해 아래 loop가 다시 돌지 않으므로 stop()에서도 부른다
       const closeAll = () => {
         if (closeRef.current !== closeAll) return;
@@ -380,6 +395,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           baseOptions: { modelAssetPath: FACE_MODEL, delegate }, runningMode: "VIDEO", numFaces: 1,
         }), "face").catch(() => null);
       }
+      if (dead()) { closeMine([hand, handCrop, pose, faceLm]); return; }
       // 손을 내린 동안(기준 자세)의 눈썹 높이 최근 15장(1초), 수어 구간 동안의 눈썹 높이
       const restBrow: number[] = [], signBrow: number[] = [];
       // 얼굴 모델은 가까운 얼굴용이라, 몸 전체가 나오는 화면에서는 얼굴이 작아 못 찾는다 → 코 주변(어깨너비 크기)만 잘라 키워서 본다
@@ -409,12 +425,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       const turns = (v: number[]) => { let n = 0, dir = 0; for (let i = 1; i < v.length; i++) { const d = v[i] - v[i - 1]; if (Math.abs(d) < 0.01) continue; const s1 = Math.sign(d); if (dir && s1 !== dir) n++; dir = s1; } return n; };
       setPhase("running");
       setMessage(set ? "자리를 잡고 1초쯤 가만히 서면 인식을 시작해요. 손을 올려 수어를 하고, 한 단어가 끝나면 손을 내려 주세요."
-        : "아직 수어 단어 견본 데이터가 없어 동작을 글로 바꾸지 못해요. 몸·손 찾기와 자리 안내만 됩니다.");
+        : `단어 견본 파일을 받지 못했어요(${tpl.reason}). 페이지를 새로 고친 뒤 카메라를 다시 켜 주세요. 지금은 몸·손 찾기와 자리 안내만 됩니다.`);
       const debug: Record<string, unknown> | null = process.env.NODE_ENV !== "production"
         ? ((window as unknown as { __CAMSIGN__?: Record<string, unknown> }).__CAMSIGN__ = { frames: 0, feats: 0, segments: 0, ms: 0, pending: 0, delegates }) : null;
       // 구간 판정 계산(웹 워커). 견본이 없으면 만들지 않는다(몸짓만 글로 바꾼다). ?noworker(개발 전용): 워커 없이 화면 쪽에서 계산
       const forceLocal = !!debug && new URLSearchParams(window.location.search).has("noworker");
-      recogRef.current = set ? createRecognizer({ set, lines: scen ? scenarioLines(scen) : [], all, splitVocab, maxDistance: MAX_DISTANCE }, onRecog, { forceLocal }) : null;
+      const recog = set ? createRecognizer({ set, lines: scen ? scenarioLines(scen) : [], all, splitVocab, maxDistance: MAX_DISTANCE }, onRecog, { forceLocal }) : null;
+      recogRef.current = recog;
       /** 한 프레임 처리: 관절 → 특징 → 구간 → (구간이 끝나면) 견본 비교. end=true면 진행 중인 구간을 마무리 */
       let lastStepTs = -Infinity;
       const step = (now0: number, end = false) => {
@@ -549,7 +566,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           signBrow.length = 0;
           setAsk(mood === "question");
           const moodNote = mood === "question" ? " · 눈썹 올림: 질문으로 봄" : mood === "statement" ? " · 눈썹 그대로: 평서로 봄" : "";
-          if (!set || !recogRef.current) { setLast("수어 동작은 잡았지만, 단어 견본 데이터가 없어 글로 바꾸지 못했어요."); return; }
+          if (!set) { setLast(`수어 동작은 잡았지만, 단어 견본 파일을 받지 못해(${tpl.reason}) 글로 바꾸지 못했어요. 페이지를 새로 고쳐 주세요.`); return; }
+          if (recogRef.current !== recog) return; // 이 시작의 판정기가 아니면(끄는 중) 구간을 넣지 않는다
           // 판정은 웹 워커에서: ① 이 구간만 보고 단어 정하기 ② 쌓인 구간 전체를 문장표 대사와 맞추기(utterance.ts). 결과는 onRecog로 온다
           if (debug) debug.pending = ((debug.pending as number) ?? 0) + 1;
           setLast("");
@@ -559,9 +577,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       // 시험 영상이 끝났을 때: 워커 판정이 다 올 때까지(최대 2분) 기다린 뒤, 잘라 낸 구간들을 로컬 파일(public/_check/camtrace/)로 남긴다(개발 전용)
       const finishTest = async () => {
         const until = performance.now() + 120000;
-        while (debug && ((debug.pending as number) ?? 0) > 0 && performance.now() < until && !stopRef.current) await new Promise((r) => setTimeout(r, 100));
+        while (debug && ((debug.pending as number) ?? 0) > 0 && performance.now() < until && !dead()) await new Promise((r) => setTimeout(r, 100));
         if (debug) debug.finished = true;
-        if (debug && !stopRef.current && camtest) {
+        if (debug && !dead() && camtest) {
           const name = new URLSearchParams(window.location.search).get("camname") ?? camtest.split("/").pop()!.replace(/\.[^.]+$/, "");
           debug.saved = await fetch("/api/dev/camtrace", {
             method: "POST", headers: { "Content-Type": "application/json" },
@@ -580,7 +598,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         // 영상이 저절로 재생되면(autoPlay) 위치를 옮기는 사이에도 흘러가 다른 장면을 처리한다 → 멈춘 채로 옮긴다
         video.pause();
         const n = Math.floor(video.duration * 1000 / FRAME_MS);
-        for (let i = 0; i <= n && !stopRef.current; i++) {
+        for (let i = 0; i <= n && !dead(); i++) {
           const t = Math.min((i * FRAME_MS) / 1000, video.duration - 0.001);
           // 같은 위치로 옮기면 'seeked'가 오지 않을 수 있어, 같으면 기다리지 않고 다르면 최대 2초만 기다린다
           if (Math.abs(video.currentTime - t) > 1e-4) {
@@ -599,12 +617,13 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           await new Promise((r) => (video.readyState >= 2 ? r(null) : video.addEventListener("loadeddata", r, { once: true })));
           video.pause(); video.currentTime = 0;
           const warm = performance.now();
-          while (performance.now() - warm < 1500 && !stopRef.current) { step(performance.now()); await new Promise((r) => setTimeout(r, FRAME_MS)); }
+          while (performance.now() - warm < 1500 && !dead()) { step(performance.now()); await new Promise((r) => setTimeout(r, FRAME_MS)); }
         }
         await video.play();
+        if (dead()) return; // 재생을 기다리는 사이에 꺼졌거나 다른 시작이 생김(모델·카메라는 stop()이 이미 닫았다)
         let lastT = 0;
         const loop = (now: number) => {
-          if (stopRef.current) { closeAll(); return; }
+          if (dead()) { closeAll(); return; }
           // 시험 영상(camlive)이 끝나면 하던 구간을 마무리하고 멈춘다
           if (camlive && video.ended) { step(now, true); closeAll(); void finishTest(); return; }
           rafRef.current = requestAnimationFrame(loop);
@@ -617,6 +636,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         rafRef.current = requestAnimationFrame(loop);
       }
     } catch (e) {
+      // 이미 끝난 시작(끄기·카메라 바꾸기 뒤)에서 난 오류는 지금 켜진 카메라를 건드리지 않는다
+      if (gen !== genRef.current) return;
       stop();
       const name = (e as { name?: string })?.name;
       if (name === "NotAllowedError" || name === "SecurityError") {
