@@ -270,6 +270,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
 
   // 화면 처리가 멈췄을 때 스스로 다시 시작한 횟수(연달아 두 번까지만. 잘 돌면 0으로 되돌린다)
   const reviveRef = useRef(0);
+  // 그래픽 장치(GPU)로 돌리던 모델이 프레임 처리 중 오류를 낸 기기에서는, 이 화면을 닫을 때까지 모델을 CPU로만 만든다
+  // (일부 휴대폰은 GPU 계산이 손·몸을 찾는 순간 오류를 내고, 한 번 오류가 난 모델은 다시 쓰지 못한다)
+  const cpuOnlyRef = useRef(false);
 
   async function start(face = facing, revived = false) {
     if (!revived) reviveRef.current = 0; // 사람이 누른 시작이면 다시 시작 횟수를 처음부터 센다
@@ -280,6 +283,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       setMessage(window.isSecureContext ? "이 브라우저는 카메라를 지원하지 않습니다." : "카메라는 https 주소에서만 쓸 수 있어요.");
       return;
     }
+    // 개발 전용 ?camcpu: 처음부터 CPU 방식으로 돌려 본다(GPU 오류 뒤 바뀌는 방식의 인식 결과 시험)
+    if (process.env.NODE_ENV !== "production" && new URLSearchParams(window.location.search).has("camcpu")) cpuOnlyRef.current = true;
     stop(); stopRef.current = false;
     const gen = genRef.current;
     /** 이 시작이 끝났는가: 끄기를 눌렀거나, 뒤에 다른 시작(카메라 바꾸기)이 생겼다 */
@@ -343,6 +348,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
       const delegates: Record<string, string> = {}; // 개발 기록용: 모델마다 GPU로 만들어졌는지
       const make = async <T,>(fn: (delegate: "GPU" | "CPU") => Promise<T>, name = "") => {
+        if (cpuOnlyRef.current) { delegates[name] = "CPU"; return fn("CPU"); }
         try { const r = await fn("GPU"); delegates[name] = "GPU"; return r; } catch { delegates[name] = "CPU"; return fn("CPU"); }
       };
       // 손 찾기는 기준을 조금 낮춘다(먼 거리·어두운 옷 앞의 손도 잡게). 일부 휴대폰에서 GPU로 몸과 손을 같이 돌리면
@@ -352,7 +358,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
       });
       let hand: HandLandmarker = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, handOptions(delegate)), "hand");
-      let handOnCpu = false, bodyNoHand = 0, swapping = false;
+      let handOnCpu = cpuOnlyRef.current, bodyNoHand = 0, swapping = false;
       // 손목 주변 잘라 키우기용 손 찾기(한 장씩 따로 보는 방식). 멀리 서서 손이 작게 찍혀도 잡게 한다.
       // 오프라인 실험(사전 영상 20개)에서 전체 화면만 볼 때보다 손 찾는 비율이 올라 넣었다. 만들지 못하면 전체 화면만 쓴다
       const handCrop: HandLandmarker | null = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, {
@@ -654,7 +660,14 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             if (++okRun > 150) reviveRef.current = 0; // 10초쯤 잘 돌았으면 다시 시작 횟수를 되돌린다
           } catch (e) {
             okRun = 0;
-            if (++failRun >= 15) { revive(`프레임 처리 오류: ${e instanceof Error ? e.message : String(e)}`.slice(0, 120)); return; }
+            if (++failRun >= 15) {
+              // GPU로 돌리다 난 오류면 다음 시작부터 CPU로 바꾼다(느리지만 오류가 나지 않는 쪽). 이미 CPU였으면 그대로 다시 시작한다
+              const wasGpu = !cpuOnlyRef.current;
+              cpuOnlyRef.current = true;
+              if (wasGpu) reviveRef.current = 0;
+              revive(`${wasGpu ? "느리지만 안정적인 방식으로 바꿈 · " : ""}프레임 처리 오류: ${e instanceof Error ? e.message : String(e)}`.slice(0, 600));
+              return;
+            }
             return;
           }
           if (debug) ((debug.gaps ??= []) as number[]).push(Math.round(performance.now() - now));
