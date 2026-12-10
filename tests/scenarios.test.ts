@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fixSpelling, lineTextByGlosses, matchScenarioLine, stripParticles, type ScenarioSet } from "../src/lib/scenarios.ts";
 
 const set = JSON.parse(readFileSync(new URL("../public/scenarios/ksl/scenarios.json", import.meta.url), "utf8")) as ScenarioSet;
@@ -52,4 +52,22 @@ test("역방향: 모든 줄의 수어 순서(숙임·쉼 빼고)가 그 줄의 �
     const cam = (l.glosses ?? []).filter((g) => g !== "숙임" && g !== "쉼");
     assert.equal(map.get(cam.join(" ")), l.korean, cam.join(" "));
   }
+});
+
+test("역방향: 서울역 대사는 여섯 단어를 순서대로 다 했을 때만 그 대사로 바뀐다", async () => {
+  const want = ["서울", "기차역", "가다", "곳", "여기", "맞다"];
+  const map = lineTextByGlosses(set);
+  assert.equal(map.get(want.join(" ")), "서울역 가는 방향이 여기예요?");
+  // 한 단어가 빠진 순서는 어느 것도 이 대사로 바뀌지 않는다
+  for (let i = 0; i < want.length; i++) assert.notEqual(map.get(want.filter((_, k) => k !== i).join(" ")), "서울역 가는 방향이 여기예요?", `${want[i]} 빠짐`);
+  // 실제 견본으로도 같은지: 다섯 구간까지는 대사가 정해지지 않고 여섯째 구간에서 정해진다
+  const TPL = "public/signs/ksl/templates.json";
+  if (!existsSync(TPL)) return;
+  const { decodeLine } = await import("../src/lib/signRecognition/lineDecoder.ts");
+  const { scenarioLines } = await import("../src/lib/signRecognition/utterance.ts");
+  const tpl = JSON.parse(readFileSync(TPL, "utf8"));
+  const lines = scenarioLines(set);
+  const items = want.map((w) => tpl.words[w][0].frames as number[][]);
+  for (let n = 1; n < want.length; n++) assert.equal(decodeLine(items.slice(0, n), tpl, lines).line, null, `${n}구간에서 벌써 정해짐`);
+  assert.equal(decodeLine(items, tpl, lines).line?.line.text, "서울역 가는 방향이 여기예요?");
 });
