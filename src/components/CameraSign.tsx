@@ -273,6 +273,10 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   // 그래픽 장치(GPU)로 돌리던 모델이 프레임 처리 중 오류를 낸 기기에서는, 이 화면을 닫을 때까지 모델을 CPU로만 만든다
   // (일부 휴대폰은 GPU 계산이 손·몸을 찾는 순간 오류를 내고, 한 번 오류가 난 모델은 다시 쓰지 못한다)
   const cpuOnlyRef = useRef(false);
+  // 오류 글에 어느 모델인지 적혀 있으면 그 모델만 CPU로 바꾼다(나머지는 빠른 GPU 그대로). 이름: hand·handCrop·pose·face
+  const cpuNamesRef = useRef(new Set<string>());
+  // 얼굴 모델이 CPU에서도 오류를 내면 얼굴(눈썹) 보기를 끄고 손·몸만으로 인식한다(모델 파일이 없을 때와 같은 동작)
+  const faceOffRef = useRef(false);
 
   async function start(face = facing, revived = false) {
     if (!revived) reviveRef.current = 0; // 사람이 누른 시작이면 다시 시작 횟수를 처음부터 센다
@@ -348,7 +352,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
       const delegates: Record<string, string> = {}; // 개발 기록용: 모델마다 GPU로 만들어졌는지
       const make = async <T,>(fn: (delegate: "GPU" | "CPU") => Promise<T>, name = "") => {
-        if (cpuOnlyRef.current) { delegates[name] = "CPU"; return fn("CPU"); }
+        if (cpuOnlyRef.current || cpuNamesRef.current.has(name)) { delegates[name] = "CPU"; return fn("CPU"); }
         try { const r = await fn("GPU"); delegates[name] = "GPU"; return r; } catch { delegates[name] = "CPU"; return fn("CPU"); }
       };
       // 손 찾기는 기준을 조금 낮춘다(먼 거리·어두운 옷 앞의 손도 잡게). 일부 휴대폰에서 GPU로 몸과 손을 같이 돌리면
@@ -358,7 +362,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3,
       });
       let hand: HandLandmarker = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, handOptions(delegate)), "hand");
-      let handOnCpu = cpuOnlyRef.current, bodyNoHand = 0, swapping = false;
+      let handOnCpu = cpuOnlyRef.current || cpuNamesRef.current.has("hand"), bodyNoHand = 0, swapping = false;
       // 손목 주변 잘라 키우기용 손 찾기(한 장씩 따로 보는 방식). 멀리 서서 손이 작게 찍혀도 잡게 한다.
       // 오프라인 실험(사전 영상 20개)에서 전체 화면만 볼 때보다 손 찾는 비율이 올라 넣었다. 만들지 못하면 전체 화면만 쓴다
       const handCrop: HandLandmarker | null = await make((delegate) => vision.HandLandmarker.createFromOptions(fileset, {
@@ -385,7 +389,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       // 얼굴(의문문 표지 = 눈썹 올림). 모델 파일이 없으면 얼굴은 보지 않고 손·몸만으로 인식한다
       const FACE_MODEL = "/models/mediapipe/face_landmarker.task";
       let faceLm: FaceLandmarker | null = null;
-      if (await fetch(FACE_MODEL, { method: "HEAD" }).then((r) => r.ok).catch(() => false)) {
+      if (!faceOffRef.current && await fetch(FACE_MODEL, { method: "HEAD" }).then((r) => r.ok).catch(() => false)) {
         faceLm = await make((delegate) => vision.FaceLandmarker.createFromOptions(fileset, {
           baseOptions: { modelAssetPath: FACE_MODEL, delegate }, runningMode: "VIDEO", numFaces: 1,
         }), "face").catch(() => null);
@@ -661,11 +665,17 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           } catch (e) {
             okRun = 0;
             if (++failRun >= 15) {
-              // GPU로 돌리다 난 오류면 다음 시작부터 CPU로 바꾼다(느리지만 오류가 나지 않는 쪽). 이미 CPU였으면 그대로 다시 시작한다
-              const wasGpu = !cpuOnlyRef.current;
-              cpuOnlyRef.current = true;
-              if (wasGpu) reviveRef.current = 0;
-              revive(`${wasGpu ? "느리지만 안정적인 방식으로 바꿈 · " : ""}프레임 처리 오류: ${e instanceof Error ? e.message : String(e)}`.slice(0, 600));
+              // 오류 글에 모델 이름이 있으면 그 모델만, 없으면 전부를 다음 시작부터 CPU로 바꾼다(느리지만 오류가 나지 않는 쪽).
+              // 얼굴 모델이 CPU에서도 오류를 내면 얼굴 보기를 끈다. 바꿀 것이 더 없으면 그대로 다시 시작한다(두 번까지)
+              const msg = e instanceof Error ? e.message : String(e);
+              const names = /face_landmarker/.test(msg) ? ["face"] : /hand_landmarker/.test(msg) ? ["hand", "handCrop"] : /pose_landmarker/.test(msg) ? ["pose"] : [];
+              const onCpu = (n: string) => cpuOnlyRef.current || cpuNamesRef.current.has(n);
+              let changed = "";
+              if (names.length && !names.every(onCpu)) { for (const n of names) cpuNamesRef.current.add(n); changed = `${names[0] === "face" ? "얼굴" : names[0] === "pose" ? "몸" : "손"} 찾기를 느리지만 안정적인 방식으로 바꿈`; }
+              else if (names[0] === "face" && !faceOffRef.current) { faceOffRef.current = true; changed = "얼굴(눈썹) 보기를 끄고 손·몸만 봄"; }
+              else if (!cpuOnlyRef.current) { cpuOnlyRef.current = true; changed = "느리지만 안정적인 방식으로 바꿈"; }
+              if (changed) reviveRef.current = 0;
+              revive(`${changed ? `${changed} · ` : ""}프레임 처리 오류: ${msg}`.slice(0, 600));
               return;
             }
             return;
@@ -737,6 +747,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             {/* 보낸 말은 지운다: 남겨 두면 다음 대사의 단어가 앞 대사 뒤에 붙어 줄 문장으로 바뀌지 않고, 다시 보낼 때 앞 대사가 두 번 들어간다 */}
             {/* 수어 중이거나 마지막 구간을 판정하는 중에는 보내지 않는다: 덜 된 글이 넘어가고 남은 수어가 다음 말 앞에 붙는다 */}
             <button type="button" className="primary" disabled={!text || signing || items.some((x) => x.found === null)} onClick={() => { onText(text); setSent({ text, signs: liveSigns }); clearUtterance(); }}>입력칸으로 보내기</button>
+            {/* 지금까지 알아본 말을 한 번에 모두 지운다(대사를 처음부터 다시 할 때) */}
+            <button type="button" disabled={!items.length && !last} onClick={clearUtterance}>전부 지우기</button>
             {/* 마지막 동작(손을 내리기 전까지 한 구간 또는 고개 몸짓) 하나를 지운다 */}
             <button type="button" disabled={!items.length} onClick={() => { setItemList(itemsRef.current.slice(0, -1)); recogRef.current?.pop(); setLast(""); }}>한 단어 지우기</button>
             {/* 카메라는 앞·뒤 두 가지만 오간다(뒤 카메라가 여러 개인 기기에서도 브라우저가 고른 기본 뒤 카메라 하나만 쓴다) */}
