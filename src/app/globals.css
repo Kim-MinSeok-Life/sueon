@@ -205,7 +205,7 @@ textarea:focus, .reply-panel input:focus { border-color: var(--ok); outline: non
 .camsign-stage video.mirror { transform: scaleX(-1); }
 .camsign-badge { position: absolute; top: 8px; left: 8px; padding: 4px 10px; border-radius: 20px; font-size: .75rem; background: rgba(0, 0, 0, .55); color: #fff; }
 .camsign-badge.on { background: var(--ok); color: #08231f; }
-.camsign-msg, .camsign-last { margin: 0; font-size: .85rem; color: var(--ink-soft); }
+.camsign-msg, .camsign-last { margin: 0; font-size: .85rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 .camsign-text { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; min-height: 48px; font-size: 1.05rem; }
 .camsign-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .camsign-actions button { flex: 1 1 auto; min-height: 40px; }
