@@ -205,9 +205,6 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   // 앞(셀카) 카메라면 거울처럼 좌우를 뒤집어 보여 준다. 기기가 알려 주는 방향(facingMode)·이름으로 정한다
   const [mirror, setMirror] = useState(false);
-  // 이 기기의 카메라 목록(허용 뒤에야 이름이 보임). 초광각(0.5배) 뒤 카메라가 따로 있으면 여기서 골라 넓게 찍는다
-  const [cams, setCams] = useState<{ id: string; label: string }[]>([]);
-  const [camId, setCamId] = useState<string>("");
   // 거리 안내(어깨너비 ÷ 화면 너비): 좋아요 / 조금 뒤로 / 조금 앞으로. 사람이 안 보이면 빈 값
   const [framing, setFraming] = useState<"" | "ok" | "back" | "forward">("");
   // 몸이 1초쯤 가만히 있어야 인식 시작(자리를 옮기는 움직임을 수어로 잘못 알아보지 않게)
@@ -271,14 +268,11 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
     recogRef.current = null;
   }
 
-  /** 카메라 바꾸기: 목록의 다음 카메라로 다시 시작 */
-  function nextCamera() {
-    if (cams.length < 2) return;
-    const i = cams.findIndex((c) => c.id === camId);
-    void start(facing, cams[(i + 1) % cams.length].id);
-  }
+  // 화면 처리가 멈췄을 때 스스로 다시 시작한 횟수(연달아 두 번까지만. 잘 돌면 0으로 되돌린다)
+  const reviveRef = useRef(0);
 
-  async function start(face = facing, deviceId?: string) {
+  async function start(face = facing, revived = false) {
+    if (!revived) reviveRef.current = 0; // 사람이 누른 시작이면 다시 시작 횟수를 처음부터 센다
     // 개발·자동 시험 전용: ?camtest=<영상 주소> 이면 카메라 대신 그 영상을 넣는다(사람 없이 전체 흐름 시험)
     const camtest = process.env.NODE_ENV !== "production" ? new URLSearchParams(window.location.search).get("camtest") : null;
     if (!camtest && (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)) {
@@ -301,7 +295,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       } else {
         // 해상도는 1280×720을 바란다(멀리 선 사람의 손을 잘라 키울 때 화질이 남게). 기기가 못 하면 브라우저가 낮춘다
         const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
-        const stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: face, ...size }, audio: false });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: face, ...size }, audio: false });
         // 허용을 기다리는 사이에 다른 시작이 생겼으면 방금 연 카메라만 닫고 그만둔다
         if (gen !== genRef.current) { stream.getTracks().forEach((t) => t.stop()); return; }
         streamRef.current = stream;
@@ -309,12 +303,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         setZoom(null);
         const track = stream.getVideoTracks()[0];
         const settings = track.getSettings?.() ?? {};
-        const list = (await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[]))
-          .filter((d) => d.kind === "videoinput" && d.deviceId)
-          .map((d, i) => ({ id: d.deviceId, label: d.label || `카메라 ${i + 1}` }));
-        setCams(list);
-        setCamId(settings.deviceId ?? deviceId ?? "");
-        const label = list.find((c) => c.id === settings.deviceId)?.label ?? track.label ?? "";
+        const label = track.label ?? "";
         setMirror(settings.facingMode ? settings.facingMode === "user" : /front|전면|user|facetime/i.test(label));
         const zc = (track.getCapabilities?.() as { zoom?: { min: number; max: number; step: number } } | undefined)?.zoom;
         if (zc && zc.max > zc.min) {
@@ -619,18 +608,55 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           const warm = performance.now();
           while (performance.now() - warm < 1500 && !dead()) { step(performance.now()); await new Promise((r) => setTimeout(r, FRAME_MS)); }
         }
-        await video.play();
-        if (dead()) return; // 재생을 기다리는 사이에 꺼졌거나 다른 시작이 생김(모델·카메라는 stop()이 이미 닫았다)
         let lastT = 0;
+        // 멈춤 지킴이: 프레임 처리에서 오류가 이어지거나(모델이 죽음) 카메라에서 새 화면이 3초 넘게 안 오면(카메라가 멈춤)
+        // 이유를 화면에 적고 같은 카메라로 다시 시작한다. 연달아 두 번 해도 안 되면 안내만 남기고 멈춘다
+        let failRun = 0, okRun = 0, lastFrameAt = performance.now(), lastLoop = lastFrameAt;
+        // 새 화면이 실제로 그려질 때마다 브라우저가 알려 준다(재생 시각은 화면이 멈춰도 흐르는 브라우저가 있어 쓰지 않는다). 지원하지 않는 브라우저는 이 검사를 건너뛴다
+        type FrameVideo = HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number };
+        const onFrame = typeof (video as FrameVideo).requestVideoFrameCallback === "function"
+          ? () => { lastFrameAt = performance.now(); if (!dead()) (video as FrameVideo).requestVideoFrameCallback!(onFrame!); } : null;
+        if (onFrame) (video as FrameVideo).requestVideoFrameCallback!(onFrame);
+        const revive = (why: string) => {
+          if (reviveRef.current < 2) {
+            reviveRef.current++;
+            setLast(`카메라 처리가 멈춰 다시 시작했어요(${why}).`);
+            void start(face, true);
+          } else {
+            stop();
+            setPhase("error");
+            setMessage(`카메라 처리가 계속 멈춰요(${why}). '다시 시도'를 누르거나 페이지를 새로 고쳐 주세요.`);
+          }
+        };
+        // 카메라가 화면을 한 장도 보내지 않으면 재생 시작이 끝나지 않는다 → 5초만 기다리고 다시 시작한다
+        const played = await Promise.race([video.play().then(() => true), new Promise<boolean>((r) => setTimeout(() => r(camtest ? true : false), camtest ? 600000 : 5000))]);
+        if (dead()) return; // 재생을 기다리는 사이에 꺼졌거나 다른 시작이 생김(모델·카메라는 stop()이 이미 닫았다)
+        if (!played) { revive("카메라 화면이 시작되지 않음"); return; }
+        lastFrameAt = lastLoop = performance.now();
         const loop = (now: number) => {
           if (dead()) { closeAll(); return; }
           // 시험 영상(camlive)이 끝나면 하던 구간을 마무리하고 멈춘다
           if (camlive && video.ended) { step(now, true); closeAll(); void finishTest(); return; }
           rafRef.current = requestAnimationFrame(loop);
           // 화면 새로 고침 간격(60Hz면 16.7ms)의 4배가 1/15초와 거의 같아, 오차로 한 번 더 기다리면 초당 12장이 된다 → 5ms 여유
+          if (!camtest) {
+            // 화면을 가렸다 돌아온 직후(이 함수가 1초 넘게 안 불림)는 멈춤으로 세지 않는다
+            if (debug) { debug.sinceFrame = Math.round(now - lastFrameAt); debug.loopGap = Math.max((debug.loopGap as number) ?? 0, Math.round(now - lastLoop)); }
+            if (now - lastLoop > 1000) lastFrameAt = now;
+            else if (onFrame && now - lastFrameAt > 3000) { revive("카메라에서 새 화면이 3초 넘게 오지 않음"); return; }
+            lastLoop = now;
+          }
           if (now - lastT < procGap - 5 || video.readyState < 2) return;
           lastT = now;
-          step(now);
+          try {
+            step(now);
+            failRun = 0;
+            if (++okRun > 150) reviveRef.current = 0; // 10초쯤 잘 돌았으면 다시 시작 횟수를 되돌린다
+          } catch (e) {
+            okRun = 0;
+            if (++failRun >= 15) { revive(`프레임 처리 오류: ${e instanceof Error ? e.message : String(e)}`.slice(0, 120)); return; }
+            return;
+          }
           if (debug) ((debug.gaps ??= []) as number[]).push(Math.round(performance.now() - now));
         };
         rafRef.current = requestAnimationFrame(loop);
@@ -700,14 +726,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             <button type="button" className="primary" disabled={!text || signing || items.some((x) => x.found === null)} onClick={() => { onText(text); setSent({ text, signs: liveSigns }); clearUtterance(); }}>입력칸으로 보내기</button>
             {/* 마지막 동작(손을 내리기 전까지 한 구간 또는 고개 몸짓) 하나를 지운다 */}
             <button type="button" disabled={!items.length} onClick={() => { setItemList(itemsRef.current.slice(0, -1)); recogRef.current?.pop(); setLast(""); }}>한 단어 지우기</button>
-            {/* 카메라가 셋 이상(예: 뒤 일반·뒤 초광각·앞)이면 목록에서 차례로 고른다. 초광각을 고르면 1배보다 넓게 찍힌다 */}
-            {cams.length > 2 ? (
-              <button type="button" onClick={nextCamera}>
-                카메라 바꾸기 ({Math.max(1, cams.findIndex((c) => c.id === camId) + 1)}/{cams.length} · {cams.find((c) => c.id === camId)?.label ?? "알 수 없음"})
-              </button>
-            ) : (
-              <button type="button" onClick={() => { const f = facing === "user" ? "environment" : "user"; setFacing(f); void start(f); }}>카메라 전환</button>
-            )}
+            {/* 카메라는 앞·뒤 두 가지만 오간다(뒤 카메라가 여러 개인 기기에서도 브라우저가 고른 기본 뒤 카메라 하나만 쓴다) */}
+            <button type="button" onClick={() => { const f = facing === "user" ? "environment" : "user"; setFacing(f); void start(f); }}>카메라 전환 (앞 ↔ 뒤)</button>
             <button type="button" onClick={() => setFitAll(!fitAll)}>{fitAll ? "꽉 채워 보기" : "전체 보기(축소)"}</button>
             {zoom && (
               <div className="camsign-zoom">
@@ -715,9 +735,6 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
                 <span>{zoom.value.toFixed(1)}배</span>
                 <button type="button" onClick={() => changeZoom(1)} disabled={zoom.value >= zoom.max}>＋ 가깝게</button>
               </div>
-            )}
-            {zoom && zoom.value <= zoom.min && zoom.min >= 1 && cams.length > 2 && (
-              <p className="camsign-note">이 카메라는 더 넓게 찍지 못해요. &lsquo;카메라 바꾸기&rsquo;로 넓게 찍히는(초광각) 카메라를 골라 보세요.</p>
             )}
             <button type="button" onClick={() => { stop(); setPhase("intro"); setMessage(""); clearUtterance(); setFraming(""); setReady(false); }}>끄기</button>
           </div>
