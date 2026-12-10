@@ -95,3 +95,21 @@ export function frameFeature(P: Vec3[] | null, hands: { R: Vec3[] | null; L: Vec
   }
   return feat.map(r4);
 }
+
+/**
+ * 검지 끝의 위치(손목 기준, 몸 기준 좌표·어깨너비 단위). 손마다 xyz 3개, 오른손→왼손, 손이 없으면 0.
+ * frameFeature의 44개에는 손가락 끝이 어디를 가리키는지가 없어(굽힘 각도와 손바닥 방향뿐),
+ * 손목은 그대로 두고 손가락으로 원을 그리는 동작('기차역' 앞부분)이 구별되지 않았다. 그 보충값이다.
+ */
+export function fingertipExtra(P: Vec3[] | null, hands: { R: Vec3[] | null; L: Vec3[] | null }): number[] {
+  if (!P) return [0, 0, 0, 0, 0, 0];
+  const { s, X, Y, Z } = bodyFrame(P);
+  const out: number[] = [];
+  for (const side of ["R", "L"] as const) {
+    const h = hands[side];
+    if (!h) { out.push(0, 0, 0); continue; }
+    const d = sub(h[8], h[0]); // 같은 손 안의 차이라 손목 깊이 맞춤(dz)은 상쇄된다
+    out.push(dot(d, X) / s, dot(d, Y) / s, dot(d, Z) / s);
+  }
+  return out.map(r4);
+}

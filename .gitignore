@@ -37,7 +37,7 @@ AGENTS.md
 
 # 로컬에서 다시 만들어 쓰는 시험·점검 파일
 # public/motions/sueon_dict/는 국립국어원 한국수어사전 영상 좌표로 만든 동작만 둔다(추적함)
-/public/signs/ksl/templates.json
+# public/signs/ksl/templates.json(카메라 인식 견본)은 추적한다: 손 특징 숫자만 있고 촬영자 표시는 촬영자A·B·C로 바꿔 둔다
 /tests/fixtures/continuous_signs.json
 /tests/fixtures/sign_feature_parity.json
 /scripts/lift_ref.json

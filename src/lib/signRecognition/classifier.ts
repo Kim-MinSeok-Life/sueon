@@ -49,19 +49,32 @@ function frameDistance(a: number[], b: number[]): number {
   return d;
 }
 
-export function dtwDistance(A: number[][], B: number[][], band = 0.5): number {
+/**
+ * cutoff: 이 값보다 큰 거리는 필요 없을 때(이미 더 가까운 견본을 찾았을 때) 넘긴다.
+ * 표의 한 줄 전체가 cutoff를 넘으면 끝까지 가도 넘으므로(누적값은 줄어들지 않는다) 거기서 그만두고 Infinity를 돌려준다.
+ * cutoff 이하인 거리는 그만두지 않으므로 값이 달라지지 않는다(계산 시간만 줄어든다).
+ */
+export function dtwDistance(A: number[][], B: number[][], band = 0.5, cutoff = Infinity): number {
   const n = A.length, m = B.length;
   if (!n || !m) return Infinity;
   const w = Math.max(Math.ceil(Math.max(n, m) * band), Math.abs(n - m));
-  const D = Array.from({ length: n + 1 }, () => new Float64Array(m + 1).fill(Infinity));
-  D[0][0] = 0;
+  const limit = cutoff * (n + m);
+  // 표 전체 대신 두 줄만 둔다(바로 윗줄과 지금 줄)
+  let prev = new Float64Array(m + 1).fill(Infinity), cur = new Float64Array(m + 1);
+  prev[0] = 0;
   for (let i = 1; i <= n; i++) {
+    cur.fill(Infinity);
     const j0 = Math.max(1, i - w), j1 = Math.min(m, i + w);
+    let rowMin = Infinity;
     for (let j = j0; j <= j1; j++) {
-      D[i][j] = frameDistance(A[i - 1], B[j - 1]) + Math.min(D[i - 1][j], D[i][j - 1], D[i - 1][j - 1]);
+      const v = frameDistance(A[i - 1], B[j - 1]) + Math.min(prev[j], cur[j - 1], prev[j - 1]);
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
     }
+    if (rowMin > limit) return Infinity;
+    const t = prev; prev = cur; cur = t;
   }
-  return D[n][m] / (n + m);
+  return prev[m] / (n + m);
 }
 
 // 견본 전처리 결과를 한 번만 계산해 둔다(여러 단어 나누기에서 같은 견본을 수천 번 비교하므로)
@@ -72,19 +85,48 @@ function preparedTemplate(t: SignTemplate) {
   return p;
 }
 
+/** 전처리한 입력과 한 단어의 견본들 사이의 가장 가까운 거리. cutoff보다 먼 견본은 끝까지 계산하지 않는다 */
+function nearestTemplate(input: number[][], tpls: SignTemplate[], cutoff = Infinity): number {
+  let best = Infinity;
+  for (const t of tpls) {
+    const d = dtwDistance(input, preparedTemplate(t), 0.5, Math.min(best, cutoff));
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/** 구간과 한 단어의 거리(그 단어 견본들 중 가장 가까운 것). 견본이 없는 단어는 Infinity. 문맥으로 기대하는 단어와만 견줄 때 쓴다.
+ *  cutoff를 주면 그보다 먼 것은 끝까지 재지 않고 Infinity(더 멀다는 것만 안다) — 계산을 줄인다 */
+export function wordDistance(seq: number[][], set: TemplateSet, word: string, cutoff = Infinity): number {
+  const tpls = set.words[word];
+  if (!tpls?.length || !seq.length) return Infinity;
+  const d = nearestTemplate(prepareSequence(seq), tpls, cutoff);
+  return d > cutoff ? Infinity : d;
+}
+
 export function classify(seq: number[][], set: TemplateSet, opts: { vocabulary?: string[]; maxDistance?: number } = {}): { best: Candidate | null; ranked: Candidate[] } {
   const ranked: Candidate[] = [];
   const input = prepareSequence(seq);
   for (const [word, tpls] of Object.entries(set.words)) {
     if (opts.vocabulary && !opts.vocabulary.includes(word)) continue;
-    let best = Infinity;
-    for (const t of tpls) best = Math.min(best, dtwDistance(input, preparedTemplate(t)));
-    ranked.push({ word, distance: best });
+    ranked.push({ word, distance: nearestTemplate(input, tpls) });
   }
   ranked.sort((a, b) => a.distance - b.distance);
   const top = ranked[0];
   const ok = top && Number.isFinite(top.distance) && (opts.maxDistance === undefined || top.distance <= opts.maxDistance);
   return { best: ok ? top : null, ranked };
+}
+
+/** 가장 가까운 단어 하나만 필요할 때: 지금까지의 최소 거리보다 먼 단어·견본은 끝까지 계산하지 않는다(결과는 classify의 1순위와 같다) */
+function nearestWord(seq: number[][], set: TemplateSet, vocabulary?: string[]): Candidate | null {
+  const input = prepareSequence(seq);
+  let top: Candidate | null = null;
+  for (const [word, tpls] of Object.entries(set.words)) {
+    if (vocabulary && !vocabulary.includes(word)) continue;
+    const d = nearestTemplate(input, tpls, top ? top.distance : Infinity);
+    if (!top || d < top.distance) top = { word, distance: d };
+  }
+  return top;
 }
 
 /**
@@ -115,7 +157,7 @@ export function classifyContinuous(
   const memo = new Map<string, Candidate | null>();
   const seg = (a: number, b: number) => {
     const k = `${a}:${b}`;
-    if (!memo.has(k)) memo.set(k, classify(seq.slice(a, b), set, { vocabulary: opts.vocabulary }).ranked[0] ?? null);
+    if (!memo.has(k)) memo.set(k, nearestWord(seq.slice(a, b), set, opts.vocabulary));
     return memo.get(k)!;
   };
   // best[c][w]: 처음~cuts[c]를 단어 w개로 나눈 최소 점수

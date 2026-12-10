@@ -235,3 +235,13 @@ textarea:focus, .reply-panel input:focus { border-color: var(--ok); outline: non
 /* 화면 맨 아래 작은 링크(오픈소스 고지) */
 .app-footer { margin: 24px 0 8px; text-align: center; font-size: 13px; }
 .app-footer a { color: #6b7378; }
+
+/* 단어 공부하기(/learn) */
+.learn-back { display: inline-block; margin-bottom: 8px; font-size: .85rem; color: var(--ink-soft); }
+.learn-word { font-size: 1.5rem; }
+.learn-list { grid-template-rows: auto auto 1fr; }
+.learn-list input { width: 100%; box-sizing: border-box; min-width: 0; }
+.learn-speed button[aria-pressed="true"] { border-color: var(--ok); color: var(--ok); font-weight: 700; }
+.learn-open { display: block; margin-top: 10px; width: 100%; box-sizing: border-box; text-align: center; text-decoration: none; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-size: .9rem; font-weight: 600; }
+/* 카메라로 알아본 수어의 순서와 단어 카드(통역 화면의 단어 카드와 같은 모양) */
+.camsign-signs { display: grid; gap: 7px; }

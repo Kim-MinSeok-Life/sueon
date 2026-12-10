@@ -517,6 +517,8 @@ export default function SignTranslator() {
             {EXAMPLES.map((example) => <button type="button" key={example} className="chip" onClick={() => { setText(example); void convert(example); }}>{example}</button>)}
           </div>
         </details>}
+        {/* 단어 공부하기: 수어온사전 단어를 하나씩 아바타로 본다. 동작 경로가 막힌 서버에서는 볼 것이 없어 버튼을 내지 않는다 */}
+        {SHOW_SAMPLES && !motionsMissing && <a className="learn-open" href="/learn">📖 단어 공부하기</a>}
       </section>
 
       <section className="stage-col" aria-labelledby="avatar-title">
@@ -605,7 +607,7 @@ export default function SignTranslator() {
           <input id="reply" value={reply} onChange={(e) => setReply(e.target.value)} maxLength={200} placeholder="답변을 입력하세요" />
           <button type="button" onClick={speakReply} disabled={!reply.trim()}>🔊 입력한 말 읽어주기</button>
           {signLang.data && (cameraOpen
-            ? <CameraSign basePath={signLang.data.signs} onText={(t) => setReply((r) => (r ? `${r} ${t}` : t).slice(0, 200))} />
+            ? <CameraSign basePath={signLang.data.signs} onText={(t) => setReply(t.slice(0, 200))} />
             : <button type="button" className="camsign-open" onClick={() => setCameraOpen(true)}>✋ 수어로 답하기 (카메라)</button>)}
         </section>
         {debugMode && <details className="dev-tools">

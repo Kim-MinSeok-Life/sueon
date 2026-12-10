@@ -43,3 +43,17 @@ export function questionByBrow(rest: number[], sign: number[], rise = QUESTION_R
   const late = median(sign.slice(Math.floor(sign.length / 2)));
   return (late - base) / base > rise ? "question" : "statement";
 }
+
+/** 눈꺼풀 점(위·아래): 오른눈 159·145, 왼눈 386·374 */
+export const LID_RIGHT = [159, 145];
+export const LID_LEFT = [386, 374];
+
+/** 눈 뜬 정도 = 위아래 눈꺼풀 사이 거리 ÷ 두 눈 사이 거리. 지금은 기록만 하고 판단에는 쓰지 않는다 */
+export function eyeOpen(face: P[] | null | undefined): number | null {
+  if (!face || face.length < 468) return null;
+  const pick = (ids: number[]) => ids.map((i) => face[i]);
+  const eR = mean(pick(EYE_RIGHT)), eL = mean(pick(EYE_LEFT));
+  const eye = Math.hypot(eR.x - eL.x, eR.y - eL.y);
+  if (!(eye > 0)) return null;
+  return ((face[LID_RIGHT[1]].y - face[LID_RIGHT[0]].y) + (face[LID_LEFT[1]].y - face[LID_LEFT[0]].y)) / 2 / eye;
+}

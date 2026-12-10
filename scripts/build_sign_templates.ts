@@ -58,6 +58,22 @@ function makeSet(clips: Clip[]): TemplateSet {
   return { format: "sueon-sign-templates-1", sign_language: "ksl", fps: 15, words };
 }
 
+/**
+ * 앱이 내려받는 견본 파일에는 촬영자를 가리키는 말과 촬영 파일 이름을 남기지 않는다.
+ * '사전'(한국수어사전 영상에서 뽑은 견본)은 그대로 두고, 나머지는 이름순으로 촬영자A·B·C…로 바꾼다.
+ * 인식 계산은 frames만 쓰므로 결과는 바뀌지 않는다.
+ */
+function anonymize(set: TemplateSet): TemplateSet {
+  const KEEP = "사전";
+  const names = [...new Set(Object.values(set.words).flat().map((t) => t.signer))].filter((s) => s !== KEEP).sort();
+  const code = new Map(names.map((s, k) => [s, `촬영자${String.fromCharCode(65 + k)}`]));
+  const words: Record<string, SignTemplate[]> = {};
+  for (const [w, list] of Object.entries(set.words)) {
+    words[w] = list.map((t, k) => ({ signer: code.get(t.signer) ?? KEEP, take: `${w}#${k + 1}`, frames: t.frames }));
+  }
+  return { ...set, words };
+}
+
 type Row = { file: string; truth: string; got: string; dist: number; top3: string[] };
 
 /** 맞히기: 단어 영상은 가장 긴 구간 1개, '아님' 영상은 모든 구간이 '모르겠음'이어야 맞음 */
@@ -91,7 +107,7 @@ function report(rows: Row[]) {
 const mode = process.argv[2];
 const clips = loadClips();
 if (mode === "build") {
-  const set = makeSet(clips.filter((c) => has(c.rest, args.only)));
+  const set = anonymize(makeSet(clips.filter((c) => has(c.rest, args.only))));
   const out = args.out === undefined || args.out === "1" ? path.join("public", "signs", "ksl", "templates.json") : args.out;
   mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(set), "utf-8");
