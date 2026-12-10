@@ -257,12 +257,18 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   // (바꾸기를 누른 뒤에도 옛 처리가 남아 판정기 없이 구간을 잡는 일을 막는다)
   const genRef = useRef(0);
 
-  function stop() {
+  /** keepCamera: 카메라와 화면은 그대로 두고 인식 모델·판정기만 닫는다(모델 오류로 다시 시작할 때. 휴대폰은 카메라를 닫자마자 다시 열면 화면이 안 올 때가 있다) */
+  function stop(keepCamera = false) {
     genRef.current++;
     stopRef.current = true;
     cancelAnimationFrame(rafRef.current);
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
+    if (!keepCamera) {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      // 끝난 카메라를 화면 요소가 붙들고 있지 않게 한다
+      const v = videoRef.current;
+      if (v?.srcObject) { v.pause(); v.srcObject = null; }
+    }
     closeRef.current?.();
     recogRef.current?.close();
     recogRef.current = null;
@@ -278,7 +284,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
   // 얼굴 모델이 CPU에서도 오류를 내면 얼굴(눈썹) 보기를 끄고 손·몸만으로 인식한다(모델 파일이 없을 때와 같은 동작)
   const faceOffRef = useRef(false);
 
-  async function start(face = facing, revived = false) {
+  async function start(face = facing, revived = false, keepCamera = false) {
     if (!revived) reviveRef.current = 0; // 사람이 누른 시작이면 다시 시작 횟수를 처음부터 센다
     // 개발·자동 시험 전용: ?camtest=<영상 주소> 이면 카메라 대신 그 영상을 넣는다(사람 없이 전체 흐름 시험)
     const camtest = process.env.NODE_ENV !== "production" ? new URLSearchParams(window.location.search).get("camtest") : null;
@@ -289,7 +295,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
     }
     // 개발 전용 ?camcpu: 처음부터 CPU 방식으로 돌려 본다(GPU 오류 뒤 바뀌는 방식의 인식 결과 시험)
     if (process.env.NODE_ENV !== "production" && new URLSearchParams(window.location.search).has("camcpu")) cpuOnlyRef.current = true;
-    stop(); stopRef.current = false;
+    // 모델 오류로 다시 시작할 때는 살아 있는 카메라를 그대로 쓴다(닫았다 다시 열지 않는다)
+    const kept = revived && keepCamera && !camtest && streamRef.current?.getVideoTracks()[0]?.readyState === "live" ? streamRef.current : null;
+    stop(!!kept); stopRef.current = false;
     const gen = genRef.current;
     /** 이 시작이 끝났는가: 끄기를 눌렀거나, 뒤에 다른 시작(카메라 바꾸기)이 생겼다 */
     const dead = () => stopRef.current || gen !== genRef.current;
@@ -301,7 +309,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         video.src = URL.createObjectURL(await (await fetch(camtest)).blob());
         video.muted = true;
         setMirror(false);
-      } else {
+      } else if (!kept) {
+        // 카메라를 닫은 직후 다시 열 때는 잠깐 기다린다(휴대폰이 카메라를 놓아주는 시간)
+        if (revived) { await new Promise((r) => setTimeout(r, 500)); if (dead()) return; }
         // 해상도는 1280×720을 바란다(멀리 선 사람의 손을 잘라 키울 때 화질이 남게). 기기가 못 하면 브라우저가 낮춘다
         const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: face, ...size }, audio: false });
@@ -351,6 +361,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
       setItemList([]); setBlocks([]); // 지난 말은 비우고 시작
       const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
       const delegates: Record<string, string> = {}; // 개발 기록용: 모델마다 GPU로 만들어졌는지
+      // 안드로이드 휴대폰은 얼굴 모델을 처음부터 CPU로 만든다: 일부 휴대폰 그래픽 칩에서 얼굴 모델의 GPU 계산이
+      // 숫자가 아닌 값(NaN)을 내고 죽는다(화면 글 "ROI contains NaN values"). 처음부터 CPU면 오류도 다시 시작도 없다
+      if (/Android/i.test(navigator.userAgent)) cpuNamesRef.current.add("face");
       const make = async <T,>(fn: (delegate: "GPU" | "CPU") => Promise<T>, name = "") => {
         if (cpuOnlyRef.current || cpuNamesRef.current.has(name)) { delegates[name] = "CPU"; return fn("CPU"); }
         try { const r = await fn("GPU"); delegates[name] = "GPU"; return r; } catch { delegates[name] = "CPU"; return fn("CPU"); }
@@ -455,7 +468,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           bodyNoHand = hr.landmarks.length ? -1e9 : wristSeen ? bodyNoHand + 1 : bodyNoHand;
           if (bodyNoHand > 60) {
             swapping = true;
-            vision.HandLandmarker.createFromOptions(fileset, handOptions("CPU")).then((h) => { hand.close(); hand = h; handOnCpu = true; }).catch(() => {}).finally(() => { swapping = false; });
+            vision.HandLandmarker.createFromOptions(fileset, handOptions("CPU")).then((h) => { if (dead()) { h.close(); return; } hand.close(); hand = h; handOnCpu = true; }).catch(() => {}).finally(() => { swapping = false; });
           }
         }
         // 몸: 상반신(코·두 어깨)만 화면 안에 보이면 된다. 엉덩이는 가까이 서면 화면 밖이라 보지 않는다
@@ -621,17 +634,23 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
         let lastT = 0;
         // 멈춤 지킴이: 프레임 처리에서 오류가 이어지거나(모델이 죽음) 카메라에서 새 화면이 3초 넘게 안 오면(카메라가 멈춤)
         // 이유를 화면에 적고 같은 카메라로 다시 시작한다. 연달아 두 번 해도 안 되면 안내만 남기고 멈춘다
+        let frameCount = 0;
         let failRun = 0, okRun = 0, lastFrameAt = performance.now(), lastLoop = lastFrameAt;
         // 새 화면이 실제로 그려질 때마다 브라우저가 알려 준다(재생 시각은 화면이 멈춰도 흐르는 브라우저가 있어 쓰지 않는다). 지원하지 않는 브라우저는 이 검사를 건너뛴다
         type FrameVideo = HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number };
         const onFrame = typeof (video as FrameVideo).requestVideoFrameCallback === "function"
-          ? () => { lastFrameAt = performance.now(); if (!dead()) (video as FrameVideo).requestVideoFrameCallback!(onFrame!); } : null;
+          ? () => { lastFrameAt = performance.now(); frameCount++; if (!dead()) (video as FrameVideo).requestVideoFrameCallback!(onFrame!); } : null;
         if (onFrame) (video as FrameVideo).requestVideoFrameCallback!(onFrame);
-        const revive = (why: string) => {
+        // 멈춘 이유를 가를 수 있게 카메라와 화면 요소의 상태를 글로 적는다
+        const camState = () => {
+          const t = streamRef.current?.getVideoTracks()[0];
+          return `카메라 ${t ? `${t.readyState}${t.muted ? "·멈춤(muted)" : ""}` : "없음"} · 화면 ${video.readyState}단계 ${video.videoWidth}×${video.videoHeight}${video.paused ? "·일시정지" : ""} · 받은 화면 ${frameCount}장`;
+        };
+        const revive = (why: string, keepCam = false) => {
           if (reviveRef.current < 2) {
             reviveRef.current++;
             setLast(`카메라 처리가 멈춰 다시 시작했어요(${why}).`);
-            void start(face, true);
+            void start(face, true, keepCam);
           } else {
             stop();
             setPhase("error");
@@ -639,9 +658,9 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
           }
         };
         // 카메라가 화면을 한 장도 보내지 않으면 재생 시작이 끝나지 않는다 → 5초만 기다리고 다시 시작한다
-        const played = await Promise.race([video.play().then(() => true), new Promise<boolean>((r) => setTimeout(() => r(camtest ? true : false), camtest ? 600000 : 5000))]);
+        const played = await Promise.race([video.play().then(() => true, () => false), new Promise<boolean>((r) => setTimeout(() => r(camtest ? true : false), camtest ? 600000 : 5000))]);
         if (dead()) return; // 재생을 기다리는 사이에 꺼졌거나 다른 시작이 생김(모델·카메라는 stop()이 이미 닫았다)
-        if (!played) { revive("카메라 화면이 시작되지 않음"); return; }
+        if (!played) { revive(`카메라 화면이 시작되지 않음 · ${camState()}`); return; }
         lastFrameAt = lastLoop = performance.now();
         const loop = (now: number) => {
           if (dead()) { closeAll(); return; }
@@ -653,7 +672,7 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
             // 화면을 가렸다 돌아온 직후(이 함수가 1초 넘게 안 불림)는 멈춤으로 세지 않는다
             if (debug) { debug.sinceFrame = Math.round(now - lastFrameAt); debug.loopGap = Math.max((debug.loopGap as number) ?? 0, Math.round(now - lastLoop)); }
             if (now - lastLoop > 1000) lastFrameAt = now;
-            else if (onFrame && now - lastFrameAt > 3000) { revive("카메라에서 새 화면이 3초 넘게 오지 않음"); return; }
+            else if (onFrame && now - lastFrameAt > 3000) { revive(`카메라에서 새 화면이 3초 넘게 오지 않음 · ${camState()}`); return; }
             lastLoop = now;
           }
           if (now - lastT < procGap - 5 || video.readyState < 2) return;
@@ -675,7 +694,8 @@ export default function CameraSign({ basePath, onText }: { basePath: string; onT
               else if (names[0] === "face" && !faceOffRef.current) { faceOffRef.current = true; changed = "얼굴(눈썹) 보기를 끄고 손·몸만 봄"; }
               else if (!cpuOnlyRef.current) { cpuOnlyRef.current = true; changed = "느리지만 안정적인 방식으로 바꿈"; }
               if (changed) reviveRef.current = 0;
-              revive(`${changed ? `${changed} · ` : ""}프레임 처리 오류: ${msg}`.slice(0, 600));
+              // 모델 오류는 카메라와 상관없다 → 카메라는 그대로 두고 모델만 다시 만든다
+              revive(`${changed ? `${changed} · ` : ""}프레임 처리 오류: ${msg}`.slice(0, 600), true);
               return;
             }
             return;
