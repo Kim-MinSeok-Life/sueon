@@ -27,6 +27,13 @@ export interface MotionRef {
   /** 원래 촬영 문장의 문맥으로 정한 수어사전 의미 번호(동음이의어 판별용) */
   senseId?: number;
   senseCategory?: string;
+  /** 국립국어원 사전 영상과 대조한 판정(senses.json). '다름'은 재생하지 않는다. 없으면 아직 대조 안 함 */
+  verdict?: "일치" | "애매" | "다름";
+}
+/** 동작별 뜻 번호·판정 파일(signLanguages의 motionSenses, 지금 데이터 없음): 사람이 사전 영상과 대조해 정한 동작별 뜻 번호와 판정, 같은 단어의 다른 뜻 동작 */
+export interface MotionSenses {
+  motions: Record<string, { sense_id: number | null; verdict: string }>;
+  variants: { gloss: string; id: string; path: string; sense_id: number; verdict: string; duration?: number }[];
 }
 export interface Lexicon {
   motions: Map<string, MotionRef[]>;
@@ -100,6 +107,11 @@ export function predicateStems(lemma: string): string[] {
     if (jong === "ㅂ") { const d = dropJong(S); if (d) forms.push(d + (S === "돕" || S === "곱" ? "와" : "워"), d + "우"); }
     if (jong === "ㄷ") { const d = dropJong(S); const l = d && addJong(d, "ㄹ"); if (l) forms.push(l + (bright ? "아" : "어"), l); }
     if (jong === "ㅅ") { const d = dropJong(S); if (d) forms.push(d + (bright ? "아" : "어")); }
+    // ㅎ 불규칙: 빨갛다→빨개·빨간, 하얗다→하얘. 좋다·놓다·넣다·낳다·닿다·쌓다는 규칙 활용(좋아)
+    if (jong === "ㅎ" && !/(좋|놓|넣|낳|닿|쌓)$/.test(S)) {
+      const d = dropJong(S);
+      if (d) forms.push(setJung(d, v === "ㅑ" ? "ㅒ" : "ㅐ"), addJong(d, "ㄴ"), addJong(d, "ㄹ"));
+    }
     if (jong === "ㄹ") { const d = dropJong(S); if (d) { forms.push(d); for (const j of ["ㄴ", "ㅂ"]) forms.push(addJong(d, j)); } }
   }
   for (const f of forms) {
@@ -123,10 +135,17 @@ const COMMON_PARTICLE = new Set(["이", "가", "을", "를", "은", "는", "도"
 const ENDING_HEAD = /^(다|요|고|서|니|는|은|을|면|으|지|죠|네|나|까|세|시|셔|습|ㅂ|어|아|야|도|게|기|던|든|자|려|러|며|냐|래|군|구|ㄴ|ㄹ|드리|드릴|드려|드립|드렸)/;
 const NOUN_VERB = /^(하|해|했|합|한|할|함|하세|되|돼|됐|된|될|됩|나|났|난|날)/;
 // 요청·보조 표현: 수어 단어가 아니라 높임·부탁의 말씨(표정·자세로 표현)
-const AUX = new Set(["주세요", "줘요", "줘", "주십시오", "주실래요", "주시겠어요", "주실", "주시면", "줄래요", "주세용", "있어요", "있습니까"]);
-// 외부 데이터 교통 문장에서 같은 뜻을 나타낸 수어 단어(동작이 있는 쪽)로 바꾼다
+const AUX = new Set(["주세요", "줘요", "줘", "주십시오", "주실래요", "주시겠어요", "주실", "주시면", "줄래요", "주세용", "있어요", "있습니까",
+  // 띄어 쓴 높임 보조용언("안내해 드릴게요"): 붙여 쓴 꼴은 ENDING_HEAD가 뗀다
+  "드릴게요", "드릴게", "드릴까요", "드려요", "드립니다", "드리겠습니다", "드렸어요", "드릴께요",
+  // 용언 뒤 의존명사("내리는 거 맞아요", "가는 게 좋아요"): 한국어 문법 장치라 수어 단어로 옮기지 않는다
+  "거", "것", "게", "건", "걸"]);
+// 동작이 없는 말을 같은 뜻의 수어 단어(동작이 있는 쪽)로 바꾼다.
+// ※ 이 표의 일부(오다→오다오다, 요금→돈, 역→곳 등)는 근거를 다시 확인해야 한다
 // 도움·구매·구입: 국립국어원 사전에서 '돕다', '사다'와 같은 항목(같은 수어)
-export const SYNONYMS: Record<string, string> = { "돕다": "도와주다", "도움": "도와주다", "구매": "사다", "구입": "사다", "구매하다": "사다", "구입하다": "사다", "오다": "오다오다", "요금": "돈", "운임": "돈", "역": "곳", "정류장": "곳", "정거장": "곳", "이후": "후", "뒤": "후", "어떻게": "방법" };
+// 휴대폰·휴대전화(#4399), 승강기(#10772), 승차권(#2647): 국립국어원 한국수어사전에서 핸드폰·엘리베이터·표와 같은 항목
+export const SYNONYMS: Record<string, string> = { "돕다": "도와주다", "도움": "도와주다", "구매": "사다", "구입": "사다", "구매하다": "사다", "구입하다": "사다", "오다": "오다오다", "요금": "돈", "운임": "돈", "역": "곳", "정류장": "곳", "정거장": "곳", "이후": "후", "뒤": "후", "어떻게": "방법",
+  "휴대폰": "핸드폰", "휴대전화": "핸드폰", "승강기": "엘리베이터", "승차권": "표" };
 
 function isEnding(rest: string) {
   return rest === "" || (rest.length <= 6 && ENDING_HEAD.test(rest));
@@ -134,26 +153,49 @@ function isEnding(rest: string) {
 
 // ---------------------------------------------------------------- 사전 구성
 export function buildLexicon(input: {
-  glossItems: Record<string, { path: string; duration?: number; context?: string[] }>;
+  glossItems: Record<string, { id?: string; path: string; duration?: number; context?: string[] }>;
   words?: { korean: string; motion_path: string | null }[];
   dictionary?: DictEntry[];
+  motionSenses?: MotionSenses;
 }): Lexicon {
   const senses = new Map<string, DictEntry[]>();
-  for (const e of input.dictionary ?? []) for (const [w] of e.w) {
-    const k = strip(w);
-    if (k) senses.set(k, [...(senses.get(k) ?? []), e]);
+  const byId = new Map<number, DictEntry>();
+  for (const e of input.dictionary ?? []) {
+    byId.set(e.id, e);
+    for (const [w] of e.w) {
+      const k = strip(w);
+      if (k) senses.set(k, [...(senses.get(k) ?? []), e]);
+    }
   }
   const lex: Lexicon = { motions: new Map(), senses, nouns: new Set(), predStems: new Map(), predLemmas: new Set() };
-  const add = (g: string, ref: MotionRef, context: string[] = []) => {
+  /** 사람이 사전 영상과 대조해 정한 뜻 번호를 동작에 붙인다(자동 추정보다 우선).
+   *  사전에서 그 뜻이 다른 표제어로 올라 있으면(예: 자동차 = '승용차' #6956) 이 단어의 뜻 후보에도 넣는다 */
+  const applyVerified = (k: string, ref: MotionRef, v: { sense_id: number | null; verdict: string }) => {
+    ref.verdict = (["일치", "애매", "다름"].includes(v.verdict) ? v.verdict : undefined) as MotionRef["verdict"];
+    const e = v.sense_id != null ? byId.get(v.sense_id) : undefined;
+    if (!e) return false;
+    ref.senseId = e.id; ref.senseCategory = e.c;
+    const list = senses.get(k) ?? [];
+    if (!list.some((x) => x.id === e.id)) senses.set(k, [...list, e]);
+    return true;
+  };
+  const add = (g: string, ref: MotionRef, context: string[] = [], verified?: { sense_id: number | null; verdict: string }) => {
     const k = strip(g);
     if (!k) return;
-    const s = chooseSense(k, context, lex, ref.source === "sentence-gloss" ? /교통/ : undefined);
-    // 단서도 영역 기본값도 없으면 뜻을 정하지 않는다(재생을 막지 않음)
-    if (s.sense && (s.cued || s.domain)) { ref.senseId = s.sense.id; ref.senseCategory = s.sense.category; }
+    if (!(verified && applyVerified(k, ref, verified))) {
+      const s = chooseSense(k, context, lex, ref.source === "sentence-gloss" ? /교통/ : undefined);
+      // 단서도 영역 기본값도 없으면 뜻을 정하지 않는다(재생을 막지 않음)
+      if (s.sense && (s.cued || s.domain)) { ref.senseId = s.sense.id; ref.senseCategory = s.sense.category; }
+    }
     lex.motions.set(k, [...(lex.motions.get(k) ?? []), ref]);
   };
   for (const [g, it] of Object.entries(input.glossItems)) {
-    add(g, { gloss: g, path: it.path, source: "sentence-gloss", duration: it.duration }, (it.context ?? []).map(strip));
+    add(g, { gloss: g, path: it.path, source: "sentence-gloss", duration: it.duration }, (it.context ?? []).map(strip),
+      it.id ? input.motionSenses?.motions[it.id] : undefined);
+  }
+  // 같은 단어의 다른 뜻 동작(예: 눈(신체) v0001 — 기본 '눈' 동작은 눈(날씨))
+  for (const v of input.motionSenses?.variants ?? []) {
+    add(v.gloss, { gloss: v.gloss, path: v.path, source: "word", duration: v.duration }, [], v);
   }
   for (const w of input.words ?? []) if (w.motion_path && !w.korean.startsWith("#")) add(w.korean, { gloss: w.korean, path: w.motion_path, source: "word" });
   for (const w of new Set([...lex.motions.keys(), ...senses.keys()])) {
@@ -189,7 +231,7 @@ export function normalizeTokens(text: string, corrections: Correction[]): { toke
 interface Parsed { lemma: string; kind: PlanToken["kind"]; rest: string }
 
 /**
- * 숫자+단위를 동작 목록의 표기로 맞춘다. 외부 데이터 문장은 "1호선"을 수어 '1호'로 표기했다(1·2·3·5·8·9호 동작 있음).
+ * 숫자+단위를 동작 목록의 표기로 맞춘다("1호선" → 동작 목록에 '1호'가 있으면 '1호').
  * 맞는 동작이 없으면 그대로 두고, 화면에는 "지숫자 동작 필요"로 표시된다.
  */
 export function numberGloss(lemma: string, lex: Pick<Lexicon, "motions">): string {
@@ -211,6 +253,7 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
   }
   let noun: Parsed | null = null;
   let pred: Parsed | null = null;
+  let predLen = 0; // 처음 찾은(가장 긴) 용언 어간의 길이
   for (let n = tok.length; n >= 1 && !noun; n--) {
     const p = tok.slice(0, n);
     const rest = tok.slice(n);
@@ -223,9 +266,15 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
     const lemma = lex.predStems.get(p);
     // '시' 하나로 끝나는 말은 어미가 아니다("다시"를 '달다+시'로 읽지 않게. 높임은 "가시면·가세요"처럼 뒤에 어미가 붙음)
     if (!lemma || !isEnding(rest) || rest === "시") continue;
-    if (!pred) pred = { lemma, kind: "pred", rest };
+    // 받침 ㄴ·ㄹ·ㅂ을 붙인 어간(가다 → 간·갈·갑) 뒤에는 '아·어·으'로 시작하는 어미가 오지 않는다("갈아타요"를 가다로 읽지 않게)
+    if (/^[아어으]/.test(rest) && ["ㄴ", "ㄹ", "ㅂ"].includes(jongOf(p.at(-1)!)) && !jongOf(lemma.slice(0, -1).at(-1)!)) continue;
+    if (!pred) { pred = { lemma, kind: "pred", rest }; predLen = n; }
     if (lex.motions.has(pred.lemma)) break;
+    // 사전에 있는 긴 용언이 짧은 용언보다 두 글자 넘게 길면 다른 말이다("갈아타요"를 가다+'아타요'로 읽지 않게)
+    if (predLen - n >= 2) break;
     if (lex.motions.has(lemma) && /^(시|셔|세)/.test(rest)) { pred = { lemma, kind: "pred", rest }; break; }
+    // "가는 게": 긴 어간 '가늘다'(동작 없음)보다 짧은 어간 '가다'+'-는'(동작 있음)을 쓴다
+    if (lex.motions.has(lemma) && !lex.motions.has(pred.lemma) && rest) { pred = { lemma, kind: "pred", rest }; break; }
   }
   if (noun && pred) {
     // "전하기·위해": '전(앞)+하기', '위(신체)+해'가 아니라 사전에 있는 용언 '전하다·위하다'. 명사 동작은 findMotion이 뜻이 같을 때만 빌려 씀
@@ -236,9 +285,26 @@ function parseExact(tok: string, lex: Lexicon): Parsed | null {
     const nm = hasMotion(noun.lemma), pm = hasMotion(pred.lemma);
     if (pm && !nm) return pred;
     if (nm && !pm) return noun;
+    // "와요·와서": 사전 표제어 '와'(와·과, 잇는 말)는 문장에서 홀로 쓰는 명사가 아니므로 오다의 활용형으로 본다.
+    // 둘 다 동작이 없을 때 길이로 고르면 '와'가 뽑혀 "눈이 와요"가 '와·과'로 풀렸다
+    if (noun.lemma === "와") return pred;
     return noun.lemma.length > pred.lemma.length - 1 && noun.rest === "" && pred.rest !== "" ? pred : noun;
   }
   return noun ?? pred;
+}
+
+// 사전이 두 수어를 이어 쓴다고 적은 말(국립국어원 한국수어사전 결합정보: #10132 '반대쪽' = 반대²+곳, #8569 '서울역' = 서울+기차역).
+// '반대편'은 사전 표제어가 없어 같은 뜻의 '반대쪽'을 따른다
+const SPLIT_WORDS: Record<string, string[]> = { "반대쪽": ["반대", "곳"], "반대편": ["반대", "곳"], "서울역": ["서울", "기차역"] };
+
+function parseSplit(tok: string, lex: Lexicon): Parsed[] | null {
+  for (const [w, parts] of Object.entries(SPLIT_WORDS)) {
+    const rest = tok.startsWith(w) ? tok.slice(w.length) : null;
+    if (rest !== null && (rest === "" || PARTICLES.has(rest)) && parts.every((p) => lex.motions.has(p))) {
+      return parts.map((p, i) => ({ lemma: p, kind: "noun" as const, rest: i === parts.length - 1 ? rest : "" }));
+    }
+  }
+  return null;
 }
 
 /** 복합명사: "기본요금이" → [기본, 요금] (앞 명사 2음절 이상) */
@@ -279,9 +345,36 @@ function parseFuzzy(tok: string, lex: Lexicon): Parsed | null {
 const CATEGORY_CUES: [RegExp, string[]][] = [
   [/교통/, ["타다", "내리다", "차내리다", "갈아타다", "가다", "오다", "운전", "항구", "바다", "섬", "여행", "출발", "도착", "버스", "지하철", "택시", "기차", "곳", "역"]],
   [/식생활|과일|음식/, ["먹다", "맛있다", "맛없다", "사다", "깎다", "달다", "시다", "과일", "마시다", "요리", "맛", "디저트"]],
-  [/신체/, ["아프다", "고프다", "부르다", "다치다", "병원", "약", "통증", "배부르다", "배고프다", "수술", "위쪼이다"]],
+  [/신체/, ["아프다", "고프다", "부르다", "다치다", "병원", "약", "통증", "배부르다", "배고프다", "수술", "위쪼이다", "감다", "뜨다", "깜빡이다", "가렵다", "충혈", "안경",
+    // 눈·얼굴 색이 변한 상태("눈이 빨개요", "얼굴이 붓다")
+    "빨갛다", "붓다", "부시다", "따갑다"]],
+  // '많이'는 아무 말이나 꾸미므로 날씨 단서로 쓰지 않는다("눈이 많이 아파요"가 날씨로 가던 문제)
+  [/날씨/, ["오다", "내리다", "쌓이다", "춥다", "겨울", "녹다", "하얗다", "그치다", "펑펑"]],
   [/개념 > 수/, ["두", "세", "몇", "숫자", "곱하다", "많다"]],
 ];
+
+/**
+ * 단어별 뜻 단서(국립국어원 사전 번호 → 함께 쓰이면 그 뜻으로 보는 말).
+ * 사전 분류만으로 갈리지 않는 경우에 쓴다. 예: '있다' — 장소에 있음(존재·머무르다 #6281, 두 주먹을 내림)과
+ * 사전의 '있다'(#8966, 엄지·새끼를 코끝에)가 다른 수어다.
+ */
+const LEMMA_CUES: Record<string, { id: number; cues: string[]; label?: string }[]> = {
+  "있다": [{ id: 6281, label: "장소", cues: ["여기", "저기", "거기", "곳", "안", "밖", "집", "화장실", "역", "학교", "앞", "뒤", "옆", "위", "아래", "엘리베이터", "계단", "어디"] }],
+  // '시간'은 두 수어가 같은 분류(개념 > 시간)라 분류로는 못 가른다.
+  // 걸리는 길이·늦어짐(#24028, 왼 주먹 손목등에서 검지를 한 바퀴 돌림)과 정해진 시각(#11301, 왼 손바닥에 대고 검지를 돌림).
+  "시간": [
+    { id: 24028, label: "걸리는 길이", cues: ["지연되다", "지연", "늦다", "늦어지다", "걸리다", "동안", "기다리다", "오래", "길다", "짧다", "한", "두", "세", "몇", "반", "더", "넘다"] },
+    { id: 11301, label: "정해진 시각", cues: ["도착", "도착하다", "출발", "출발하다", "막차", "첫차", "언제", "알려주다", "알려받다", "알다", "모르다", "확인", "약속", "급하다", "맞다", "시계", "정하다", "바뀌다"] },
+  ],
+};
+
+/** 사전 뜻 번호 → 문장에 있어야 그 뜻으로 볼 수 있는 말(국립국어원 사전의 뜻풀이 문맥) */
+const SENSE_REQUIRES: Record<number, string[]> = { 8317: ["모자"], 8316: ["맛", "약", "커피", "음식", "먹다", "마시다"] };
+
+/** 분류로 갈리지 않는 말의 뜻 이름(예: 시간 → 걸리는 길이 #24028 / 정해진 시각 #11301). LLM 뜻 힌트 확인용 */
+export function senseLabels(lemma: string): { id: number; label: string }[] {
+  return (LEMMA_CUES[lemma] ?? []).filter((r) => r.label).map((r) => ({ id: r.id, label: r.label! }));
+}
 
 export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon, "senses">, domain?: RegExp):
   Pick<PlanToken, "sense" | "alternatives"> & { ambiguous: boolean; cued: boolean; domain?: boolean } {
@@ -297,13 +390,25 @@ export function chooseSense(lemma: string, context: string[], lex: Pick<Lexicon,
       const cue = ctx.replace(/(의|이|가|을|를|은|는)$/, "");
       if (context.some((c) => c === cue || c.startsWith(cue))) { score += 3; reasons.push(`문맥 '${cue}'`); }
     }
+    // 사전이 목적어를 정해 둔 뜻(쓰다 #8317 = '모자를' 쓰다)은 그 말이 없으면 분류 단서를 주지 않는다
+    // ("안경을 썼어요"가 '안경'(신체 단서) 때문에 모자를 쓰다로 가던 문제. 사전에 '안경을 쓰다' 뜻은 없음)
+    const required = SENSE_REQUIRES[e.id];
+    const blocked = !!required && !context.some((c) => required.includes(c));
     for (const [re, cues] of CATEGORY_CUES) {
-      if (!re.test(e.c)) continue;
+      if (blocked || !re.test(e.c)) continue;
       const hit = context.find((c) => cues.includes(c));
       if (hit) { score += 2; reasons.push(`'${hit}'와 함께 쓰임`); }
     }
-    if (strip(e.w[0][0]) === lemma) score += 0.3;
-    // 외부 데이터 문장은 교통·길 안내 영역: 단서가 없을 때만 영역 뜻을 약하게 우선
+    for (const rule of LEMMA_CUES[lemma] ?? []) {
+      if (rule.id !== e.id) continue;
+      // 단서가 여러 개면 조금 더 믿는다("도착까지 몇 시간 걸려요": 몇·걸리다 2개 > 도착 1개)
+      const hits = context.filter((c) => rule.cues.includes(c));
+      if (hits.length) { score += 3 + (hits.length - 1) * 0.5; reasons.push(`'${hits.join("·")}'와 함께 쓰임${rule.label ? `(${rule.label})` : ""}`); }
+    }
+    if (strip(e.w[0][0]) === lemma && !blocked) score += 0.3;
+    // 정해진 목적어가 없는 뜻은 단서가 없을 때 다른 뜻보다 뒤로
+    if (blocked) score -= 1;
+    // 대화 상황은 주로 교통·길 안내 영역: 단서가 없을 때만 영역 뜻을 약하게 우선
     if (domain?.test(e.c)) score += 1;
     return { e, score, reasons };
   }).sort((a, b) => b.score - a.score);
@@ -336,10 +441,69 @@ export function findMotion(lemma: string, lex: Pick<Lexicon, "motions" | "senses
 // ---------------------------------------------------------------- 6. 어순
 const TIME_WORDS = new Set(["오늘", "내일", "어제", "지금", "아침", "점심", "저녁", "밤", "낮", "새벽", "주말", "평일", "이번", "지난", "모레", "요즘"]);
 const WH_WORDS = new Set(["무엇", "뭐", "어디", "언제", "누구", "왜", "어떻게", "얼마", "몇", "방법"]);
+/**
+ * 정도 부사: 수어 단어로 옮기지 않는다. 근거: 국립국어원 「한국수어 문법」(2021) 141쪽
+ * "'매우', '너무' 등 정도를 나타낼 때는 어휘보다 비수지표지로 표현하는 것이 자연스럽다".
+ * 그 비수지 표지(표정)는 아직 만들지 않았다(미구현).
+ */
+export const DEGREE_ADVERBS = new Set(["많이", "매우", "너무", "아주", "정말", "진짜", "엄청", "되게", "무척", "몹시", "굉장히"]);
 // 부사: 동작 있는 같은 뜻 단어로("조심히 가세요" → 조심 · 가다)
 const ADVERB: Record<string, string> = { "조심히": "조심", "조심해서": "조심" };
 const PRONOUN: Record<string, string> = { "저": "나", "제": "나", "내": "나", "뭐": "무엇" };
 const QUESTION_END = /(까|까요|나요|니|냐|가요|ㄹ까|죠)$/;
+/**
+ * 문장 끝 문장부호로 가른 문장 종류: 물음표 = 의문문, 마침표 = 평서문.
+ * 문장부호가 없으면(브라우저 음성 인식 결과 등) null = 글만으로는 아직 가를 수 없음.
+ */
+export function sentenceMood(text: string): "question" | "statement" | null {
+  const t = text.trim();
+  return /[?？]$/.test(t) ? "question" : /[.。]$/.test(t) ? "statement" : null;
+}
+/** 음절의 받침 번호(0 = 없음, 4 = ㄴ, 17 = ㅂ). 한글 음절이 아니면 -1 */
+function jongseong(ch: string): number {
+  const c = ch.charCodeAt(0) - 0xac00;
+  return c >= 0 && c < 11172 ? c % 28 : -1;
+}
+/**
+ * 의문문에만 쓰는 끝말(어미)로 끝나는가. 문장부호 없이 들어오는 음성 입력에 "?"를 붙일 때만 쓴다.
+ * 넣는 것: -까/-까요(갈까요), -ㅂ니까/-습니까(입니까), -냐, -니(가니), -나요(있나요), -ㄴ가요/-는가요/-던가요(괜찮은가요).
+ * 넣지 않는 것(평서문에도 쓰임): -가요(학교에 가요), -어요/-세요, -죠, -니까(바쁘니까 = 이유).
+ * '-나요'·'-니'는 어간 뒤 어미일 때만: '열이 나요'(나다+요), '어머니'(명사)는 걸리지 않게 사전 분석으로 가른다.
+ */
+export function endsWithQuestionEnding(text: string, lex?: Lexicon): boolean {
+  const w = text.trim().replace(/[\s.,!~…"'”’]+$/, "").split(/\s+/).at(-1) ?? "";
+  if (w.length < 2) return false;
+  const pre = (suffix: string) => w.at(-suffix.length - 1) ?? "";
+  if (/니까요?$/.test(w)) return jongseong(pre(w.endsWith("요") ? "니까요" : "니까")) === 17; // 입니까·있습니까 / 바쁘니까
+  if (/(까|까요)$/.test(w)) return true;
+  if (/(냐|냐고요?)$/.test(w)) return true;
+  if (/(던가요|는가요)$/.test(w)) return true;
+  if (/가요$/.test(w)) return jongseong(pre("가요")) === 4;                                      // 괜찮은가요·인가요·큰가요
+  if (/(나요|니)$/.test(w)) {
+    if (!lex) return w !== "나요";
+    const p = parseExact(w, lex);
+    return !!p && p.kind === "pred" && /(나요|니)$/.test(p.rest);
+  }
+  return false;
+}
+
+// 내리는 동작이 수어 안에 들어 있는 날씨 표제어(국립국어원 사전 번호): 눈(날씨) #5398
+const WEATHER_FALL = new Set([5398]);
+
+/** 날씨 수어 합치기: 눈(날씨, 사전 #5398)은 '손가락을 움직이며 아래로 내린다'까지가 한 수어라
+ *  "눈이 와요/내려요"의 '오다·내리다'를 따로 하면 한국어를 그대로 옮긴 꼴이 된다 → 앞 수어에 포함시키고 뺀다.
+ *  규칙 분석과 LLM 후보 검사가 같이 쓴다. tokens를 바로 고치고, 뺀 말과 이유를 돌려준다 */
+export function mergeWeatherFall(tokens: PlanToken[]): { surface: string; reason: string }[] {
+  const out: { surface: string; reason: string }[] = [];
+  for (let i = tokens.length - 1; i > 0; i--) {
+    const prev = tokens[i - 1], cur = tokens[i];
+    if (WEATHER_FALL.has(prev.sense?.id ?? -1) && (cur.lemma === "오다" || cur.lemma === "내리다")) {
+      out.push({ surface: cur.surface, reason: `'${prev.lemma}' 수어에 내리는 동작이 들어 있어 '${cur.lemma}'를 따로 하지 않음(사전 #${prev.sense!.id})` });
+      tokens.splice(i, 1);
+    }
+  }
+  return out;
+}
 
 export function planSentence(text: string, lex: Lexicon): SignPlan {
   const corrections: Correction[] = [];
@@ -348,6 +512,11 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
   const parsed: { surface: string; p: Parsed | null; typo: boolean }[] = [];
   for (let i = 0; i < words.length; i++) {
     let w = words[i];
+    // "한 시간": 사전 #24028 수어 하나가 '한 시간'을 뜻하므로 '한'을 따로 하지 않는다
+    if (w === "한" && words[i + 1]?.startsWith("시간")) {
+      reasons.push("'한 시간'은 수어 하나(사전 #24028)로 나타냄");
+      continue;
+    }
     // 더듬은 조각: "택 택시" → 뒤 단어만, "택택시" → "택시"
     if (i + 1 < words.length && words[i + 1].startsWith(w) && w.length < words[i + 1].length && !parseExact(w, lex)) {
       corrections.push({ from: w, to: "", reason: "stutter" });
@@ -371,14 +540,21 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
     // "타고 가시면 됩니다 / 기다리시면 돼요": '-면 되다'는 권유하는 말씨라 수어 단어로 옮기지 않는다
     if ((/^(됩니다|돼요|되요|됩니까|되세요|돼)$/.test(w) && i > 0 && words[i - 1].endsWith("면")) ||
       // "가셔야 해요 / 타셔야 합니다": '-야 하다'(해야 함)도 말씨
-      (/^(해요|합니다|해|하죠)$/.test(w) && i > 0 && words[i - 1].endsWith("야"))) {
+      (/^(해요|합니다|해|하죠|돼요|되요|됩니다|돼)$/.test(w) && i > 0 && words[i - 1].endsWith("야"))) {
       corrections.push({ from: w, to: "", reason: "aux" }); continue;
     }
     // "종합운동장 방면으로 가세요": 방향은 수어에서 '가다'의 손 방향으로 나타내므로 따로 옮기지 않는다
     // (사전에 없는 '방향'을 오타로 보고 '방황'으로 바꾸던 문제)
     if (/^(방향|방면|쪽)(으로|으로는|에|에서|은|는|이|가)?$/.test(w) && parsed.length) { corrections.push({ from: w, to: "", reason: "aux" }); continue; }
+    if (DEGREE_ADVERBS.has(w)) {
+      corrections.push({ from: w, to: "", reason: "aux" });
+      reasons.push(`'${w}'는 수어 단어로 옮기지 않음: 정도는 어휘보다 비수지 표지로 나타내는 것이 자연스러움(「한국수어 문법」 2021, 141쪽). 그 표정은 미구현`);
+      continue;
+    }
     const mapped = PRONOUN[w.replace(/(가|는|도)$/, "")] ?? ADVERB[w];
     if (mapped) { parsed.push({ surface: w, p: { lemma: mapped, kind: "noun", rest: "" }, typo: false }); continue; }
+    const split = parseSplit(w, lex);
+    if (split) { for (const c of split) parsed.push({ surface: c.lemma, p: c, typo: false }); continue; }
     const exact = parseExact(w, lex);
     // "충전은 여기서 하시면 됩니다": 따로 떨어진 '하다'는 앞 명사(충전)의 동사 꼬리라 수어 단어로 옮기지 않는다
     if (exact?.lemma === "하다" && !lex.motions.has("하다") && parsed.some((x) => x.p?.kind === "noun")) {
@@ -409,7 +585,7 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
     if (x.p?.lemma === "않다" || /^않/.test(x.surface)) { negation = true; continue; }
     content.push(x);
   }
-  // 유의어: 동작이 없는 말을 외부 데이터 문장에서 같은 뜻으로 쓴 수어 단어로 바꿈
+  // 유의어: 동작이 없는 말을 유의어 표(SYNONYMS)의 수어 단어로 바꿈
   for (const x of content) {
     const syn = x.p && SYNONYMS[x.p.lemma];
     if (syn && !findMotion(x.p!.lemma, lex) && findMotion(syn, lex)) {
@@ -419,20 +595,30 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
   }
   const lemmas = content.map((x) => x.p?.lemma ?? x.surface);
   let ambiguousCount = 0;
-  const tokens: PlanToken[] = content.map((x) => {
-    const r = resolveToken(x.surface, x.p, lemmas.filter((l) => l !== (x.p?.lemma ?? x.surface)), lex, x.typo);
+  const tokens: PlanToken[] = content.map((x, i) => {
+    let r = resolveToken(x.surface, x.p, senseContext(lemmas, i), lex, x.typo);
+    // 바로 뒤 말에 단서가 없으면 문장 전체를 단서로 다시 고른다
+    if (r.ambiguous && isRepeated(lemmas, i)) r = resolveToken(x.surface, x.p, lemmas.filter((l) => l !== lemmas[i]), lex, x.typo);
     if (r.ambiguous) ambiguousCount++;
     return r.token;
   });
   // 단어 하나만 입력하면 단독 촬영(word) 동작을 우선
   if (tokens.length === 1 && tokens[0].status === "playable") {
-    const word = findMotion(tokens[0].lemma, lex)?.find((m) => m.source === "word");
+    // 뜻이 정해진 동작이면 같은 뜻의 단독 동작만(눈(날씨)를 눈(신체) 단독 동작으로 바꾸지 않도록)
+    const sid = tokens[0].motion?.senseId;
+    const word = findMotion(tokens[0].lemma, lex)?.find((m) => m.source === "word" && m.verdict !== "다름" && (!sid || m.senseId === sid));
     if (word) tokens[0].motion = word;
+  }
+  // 날씨 수어 합치기(mergeWeatherFall 설명)
+  for (const m of mergeWeatherFall(tokens)) {
+    corrections.push({ from: m.surface, to: "", reason: "aux" });
+    reasons.push(m.reason);
   }
   const order = orderTokens(tokens, negation, lex);
   const wh = tokens.filter((t) => WH_WORDS.has(t.lemma));
   const lastRest = parsed.at(-1)?.p?.rest ?? parsed.at(-1)?.surface ?? "";
-  const question = wh.length ? "wh" : questionMark || QUESTION_END.test(lastRest) ? "yesno" : null;
+  // 마침표로 끝난 입력은 평서문: 의문사가 들어 있어도(예: 어디인지 몰라요.) 질문 표정을 넣지 않는다
+  const question = sentenceMood(text) === "statement" ? null : wh.length ? "wh" : questionMark || QUESTION_END.test(lastRest) ? "yesno" : null;
   if (question === "yesno") reasons.push("의문문: 눈썹 올림 표정은 규칙으로 근사한 것(얼굴 데이터·검수 없음)");
 
   const typos = corrections.filter((c) => c.reason === "typo").length;
@@ -442,6 +628,24 @@ export function planSentence(text: string, lex: Lexicon): SignPlan {
   if (ambiguousCount) reasons.push(`뜻이 여러 개인데 문맥 단서가 없는 말 ${ambiguousCount}개`);
   const confidence = unknown || !tokens.length ? "low" : typos || ambiguousCount ? "medium" : "high";
   return { input: text, tokens, order, question, negation, corrections, confidence, needsConfirm: confidence !== "high", reasons, source: "rules" };
+}
+
+/** 같은 말이 문장에 두 번 이상 나오는가 */
+export const isRepeated = (lemmas: string[], i: number) => lemmas.filter((l) => l === lemmas[i]).length > 1;
+
+/**
+ * 뜻 고르기 단서로 쓸 말. 같은 말이 여러 번 나오면("눈이 내려서 눈이 아파요") 그 말 바로 뒤에서 다음 같은 말 앞까지를 쓴다
+ * (한국어는 서술어가 뒤에 오므로). 뒤에 아무 말도 없으면 앞의 같은 말 뒤부터 그 말 앞까지를 쓴다.
+ */
+export function senseContext(lemmas: string[], i: number): string[] {
+  const me = lemmas[i];
+  const others = (arr: string[]) => arr.filter((l) => l !== me);
+  if (!isRepeated(lemmas, i)) return others(lemmas);
+  const next = lemmas.indexOf(me, i + 1);
+  const after = others(lemmas.slice(i + 1, next < 0 ? lemmas.length : next));
+  if (after.length) return after;
+  const prev = i > 0 ? lemmas.lastIndexOf(me, i - 1) : -1;
+  return others(lemmas.slice(prev + 1, i));
 }
 
 /**
@@ -455,13 +659,20 @@ export function resolveToken(surface: string, p: { lemma: string; kind: PlanToke
   const t: PlanToken = { surface, lemma, kind, status: "no_motion" };
   let ambiguous = false;
   const s = chooseSense(lemma, context, lex);
-  const motions = findMotion(lemma, lex);
+  const found = findMotion(lemma, lex);
+  // 국립국어원 사전과 대조해 '다름'으로 판정된 동작은 재생하지 않는다(표준과 다른 수어를 보여 주지 않음)
+  const motions = found?.filter((m) => m.verdict !== "다름");
   let motion = motions?.[0];
+  if (found?.length && !motions?.length) t.note = "표준 사전(국립국어원)과 다른 동작이라 재생하지 않음";
   if (s.sense) {
     // 의미가 여러 개인 단어: 문맥 단서가 없으면 보유 동작의 의미(교통 문장 영역)를 기본값으로 따른다
     // 단, 단어 하나만 입력해 문맥이 전혀 없으면 기본값을 쓰지 않고 확인을 요청한다("배" 단독)
-    const fallback = !s.cued && context.length > 0 && motion?.senseId ? lex.senses.get(lemma)?.find((e) => e.id === motion!.senseId) : undefined;
-    t.sense = fallback ? { id: fallback.id, category: fallback.c, handshape: fallback.h, reason: "보유 동작의 의미(문맥 단서 없음)" } : s.sense;
+    // 예외: 문맥이 전혀 없어도, 보유 동작이 표준 사전과 '일치'로 확인된 뜻이면 그 뜻을 쓴다
+    //   ("맞아요" 단독 → 사실·맞다 #11077. 대답으로 쓰는 뜻이고 검증된 동작이 있음. '애매'·'다름' 동작은 해당 없음)
+    // 수어온사전 동작은 만들 때 국립국어원 사전 번호(뜻)를 정해 두었으므로, 단어 하나만 넣어도 그 뜻으로 재생한다('애매' 판정은 제외)
+    const verifiedAlone = context.length === 0 && (motion?.verdict === "일치" || (!!motion?.senseId && motion.verdict !== "애매"));
+    const fallback = !s.cued && (context.length > 0 || verifiedAlone) && motion?.senseId ? lex.senses.get(lemma)?.find((e) => e.id === motion!.senseId) : undefined;
+    t.sense = fallback ? { id: fallback.id, category: fallback.c, handshape: fallback.h, reason: context.length ? "보유 동작의 의미(문맥 단서 없음)" : "문맥 없음: 표준 대조 '일치' 동작의 뜻" } : s.sense;
     t.alternatives = s.alternatives?.filter((a) => a.id !== t.sense!.id);
     // 동작은 있는데 그 동작의 뜻이 정해지지 않았다면 어느 뜻이든 같은 동작을 재생하므로 확인하지 않는다
     if (s.ambiguous && !fallback && !(motion && !motion.senseId)) ambiguous = true;

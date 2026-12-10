@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildLexicon, planSentence, type DictEntry } from "../src/lib/ksl/planner.ts";
-import { buildSystemPrompt, parseCandidate, ruleIsConfident, verifyCandidate } from "../src/lib/ksl/llm.ts";
+import { buildSystemPrompt, changesKeyWords, parseCandidate, ruleIsConfident, verifyCandidate } from "../src/lib/ksl/llm.ts";
 import { getLlmProvider } from "../src/lib/ksl/llmProviders.ts";
 
 // LLM 응답을 흉내 낸 후보로 검증 규칙만 시험한다(실제 API 호출 없음).
@@ -26,6 +26,16 @@ const glossItems = {
 };
 const lex = buildLexicon({ glossItems, dictionary });
 const verify = (text: string, raw: unknown) => verifyCandidate(text, parseCandidate(raw), lex, planSentence(text, lex));
+
+test("LLM 후보에도 날씨 수어 합치기(눈(날씨) + 오다 → 눈 하나)를 규칙 분석과 같이 쓴다", () => {
+  const l = buildLexicon({ glossItems: { "눈": { path: "/m/snow.json" }, "오늘": { path: "/m/today.json" } },
+    dictionary: [...dictionary, { id: 5398, w: [["눈", "날씨"]], c: "자연", d: true, h: "", j: null },
+      { id: 9, w: [["오늘"]], c: "시간", d: true, h: "", j: null }] });
+  const input = "오늘 눈이 와요";
+  const r = verifyCandidate(input, parseCandidate({ glosses: [{ word: "오늘" }, { word: "눈" }, { word: "오다" }] }), l, planSentence(input, l));
+  assert.deepEqual(r.plan.tokens.map((t) => t.lemma), ["오늘", "눈"]);
+  assert.ok(r.notes.some((n) => n.includes("내리는 동작이 들어 있어")));
+});
 
 test("응답 정리: 코드 블록·설명이 섞여도 JSON만 꺼내고, 형식이 틀리면 null", () => {
   const c = parseCandidate('여기 결과입니다\n```json\n{"glosses":[{"word":"택시"},"돈",{"word":"<script>"}],"question":"wh"}\n```');
@@ -102,7 +112,7 @@ test("실측 보완(11/5): 떨어진 반복 단어는 각자 뜻 유지, 겹쳐 
   const doubled = verify("버스 언제 와요?", { glosses: [{ word: "택시" }, { word: "오다오다" }] });
   assert.ok(doubled.plan.tokens.some((t) => t.lemma === "오다"));
   assert.ok(doubled.notes.some((n) => n.includes("겹쳐 쓴 말 정리")));
-  // 동작 목록에 겹친 모양 그대로 있으면(외부 데이터 표기 '오다오다') 바꾸지 않는다
+  // 동작 목록에 겹친 모양 그대로 있으면(동작 목록의 표기가 '오다오다') 바꾸지 않는다
   const lexDup = buildLexicon({ glossItems: { ...glossItems, "오다오다": { path: "/m/come.json" } }, dictionary });
   const kept = verifyCandidate("택시 언제 와요?", parseCandidate({ glosses: [{ word: "택시" }, { word: "오다오다" }] }), lexDup, planSentence("택시 언제 와요?", lexDup));
   assert.equal(kept.accepted, true); // '와요'가 '오다오다'의 근거로 인정됨(활용형 와)
@@ -125,11 +135,10 @@ test("실측 보완(11/5): 떨어진 반복 단어는 각자 뜻 유지, 겹쳐 
 
 test("공급자 선택: 키가 없으면 null(규칙 분석), mock은 개발에서만", () => {
   assert.equal(getLlmProvider({ NODE_ENV: "development" } as NodeJS.ProcessEnv), null);
-  assert.equal(getLlmProvider({ NODE_ENV: "development", SUEON_LLM_PROVIDER: "anthropic" } as NodeJS.ProcessEnv), null);
   assert.equal(getLlmProvider({ NODE_ENV: "development", SUEON_LLM_PROVIDER: "mock" } as NodeJS.ProcessEnv)?.id, "mock");
   assert.equal(getLlmProvider({ NODE_ENV: "production", SUEON_LLM_PROVIDER: "mock" } as NodeJS.ProcessEnv), null);
-  assert.equal(getLlmProvider({ NODE_ENV: "development", OPENAI_API_KEY: "x" } as NodeJS.ProcessEnv)?.id, "openai");
-  assert.equal(getLlmProvider({ NODE_ENV: "development", ANTHROPIC_API_KEY: "x" } as NodeJS.ProcessEnv)?.model, "claude-opus-5-5");
+  // 유료 API 키 이름이 환경에 있어도 쓰지 않는다(Gemini 무료 등급만)
+  assert.equal(getLlmProvider({ NODE_ENV: "development", OPENAI_API_KEY: "x", ANTHROPIC_API_KEY: "x" } as NodeJS.ProcessEnv), null);
   // 무료 등급용 Gemini: 키만 있으면 자동 선택, 모델은 SUEON_LLM_MODEL로 바꿀 수 있음
   assert.equal(getLlmProvider({ NODE_ENV: "development", GEMINI_API_KEY: "x" } as NodeJS.ProcessEnv)?.id, "gemini");
   assert.equal(getLlmProvider({ NODE_ENV: "development", SUEON_LLM_PROVIDER: "gemini" } as NodeJS.ProcessEnv), null);
@@ -166,4 +175,46 @@ test("LLM 교정 문장(text)과 말 순서가 뒤바뀐 문장", () => {
 
 test("LLM 후보의 방향·방면·쪽은 수어 단어에서 뺌", () => {
   assert.deepEqual(parseCandidate('{"glosses":[{"word":"종합운동장"},{"word":"방면"},{"word":"가다"}]}')?.glosses.map((g) => g.word), ["종합운동장", "가다"]);
+});
+
+test("뜻 힌트: 분류가 같은 '시간'은 LLM의 '길이/시각' 힌트로 뜻을 고른다(사전 번호로 확인)", () => {
+  const lex2 = buildLexicon({
+    glossItems: { "시간": { path: "/m/time.json" } },
+    dictionary: [
+      { id: 24028, w: [["시간"], ["한 시간"]], c: "개념 > 시간", d: true, h: "", j: null },
+      { id: 11301, w: [["시", "시간"], ["시간"]], c: "개념 > 시간", d: true, h: "", j: null },
+    ],
+  });
+  const r = verifyCandidate("시간", parseCandidate({ text: "시간", glosses: [{ word: "시간", sense: "시각" }], question: null, negation: false }), lex2, planSentence("시간", lex2));
+  const t = r?.plan.order.find((x) => x.lemma === "시간");
+  assert.equal(t?.sense?.id, 11301);
+  assert.match(t?.sense?.reason ?? "", /LLM 뜻 제안/);
+});
+
+test("의문사·가리키는 말을 바꾼 LLM 고침은 쓰지 않는다(어디예요 → 여기에요 ✗)", () => {
+  assert.equal(changesKeyWords("서울역 가는 방향이 어디예요", "서울역 가는 방향이 여기에요?"), true);
+  assert.equal(changesKeyWords("택씨 어디서 타요", "택시 어디서 타요?"), false);
+  const input = "서울역 가는 방향이 어디예요?";
+  const r = verifyCandidate(input, parseCandidate({ text: "서울역 가는 방향이 여기예요?", glosses: [{ word: "택시" }] }), lex, planSentence(input, lex));
+  assert.equal(r.accepted, false);
+  assert.equal(r.plan.correctedText, undefined);
+});
+test("같은 수어를 다른 이름으로 준 LLM 후보에 규칙의 말을 다시 넣지 않는다(돕다·도와주다 = 같은 사전 번호)", () => {
+  const l = buildLexicon({ glossItems: { "돕다": { path: "/m/help.json" }, "도와주다": { path: "/m/help.json" }, "친구": { path: "/m/friend.json" } },
+    dictionary: [...dictionary, { id: 5447, w: [["돕다"], ["도와주다"]], c: "사회생활", d: true, h: "", j: null },
+      { id: 7028, w: [["친구"]], c: "인간", d: true, h: "", j: null }] });
+  const input = "친구를 도와요";
+  const r = verifyCandidate(input, parseCandidate({ glosses: [{ word: "친구" }, { word: "도와주다" }] }), l, planSentence(input, l));
+  assert.deepEqual(r.plan.order.map((t) => t.lemma), ["친구", "도와주다"]);
+});
+
+test("LLM이 negation을 붙여도 입력에 안·못·않이 없으면 부정 수어를 더하지 않는다(아니요, 몰라요)", () => {
+  const { "아니다": _no, ...rest } = glossItems; void _no;
+  const l = buildLexicon({ glossItems: { ...rest, "아니요": { path: "/motions/gesture/headshake.json" }, "모르다": { path: "/m/dontknow.json" } },
+    dictionary: [...dictionary, { id: 11931, w: [["모르다"]], c: "인간", d: true, h: "", j: null }] });
+  const input = "아니요, 몰라요";
+  const r = verifyCandidate(input, parseCandidate({ glosses: [{ word: "아니요" }, { word: "모르다" }], negation: true }), l, planSentence(input, l));
+  assert.deepEqual(r.plan.order.map((t) => t.lemma), ["아니요", "모르다"]);
+  const r2 = verify("택시 안 타요", { glosses: [{ word: "택시" }, { word: "타다" }], negation: true });
+  assert.ok(r2.plan.order.some((t) => t.lemma === "아니다"));
 });
